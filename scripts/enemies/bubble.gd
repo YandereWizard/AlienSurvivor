@@ -1,0 +1,252 @@
+class_name Bubble
+extends CharacterBody2D
+## Bloons-style layered soap bubble. Outer pop shrinks to the next layer.
+
+const TEX := {
+	1: "res://art/characters/bubble/bubble_cyan.png",
+	2: "res://art/characters/bubble/bubble_pink.png",
+	3: "res://art/characters/bubble/bubble_gold.png",
+}
+const POP_TEX := "res://art/characters/bubble/bubble_pop.png"
+const SHADOW := "res://art/vfx/shadow.png"
+
+var data: EnemyData
+var hp: float = 12.0
+var layers_left: int = 1
+var _iframes: float = 0.0
+var _flash: float = 0.0
+var _bob_t: float = 0.0
+var _wobble: float = 0.0
+var _touch_cd: float = 0.0
+var _knock: Vector2 = Vector2.ZERO
+var _dead: bool = false
+var _on_out: Callable
+var _body: Sprite2D
+var _inner: Sprite2D
+var _core: Sprite2D
+var _shine: Sprite2D
+var _visual: Node2D
+var _col: CollisionShape2D
+var _radius: float = 22.0
+
+
+func _ready() -> void:
+	_ensure_visuals()
+
+
+func _ensure_visuals() -> void:
+	if _visual != null:
+		return
+	add_to_group("enemies")
+	add_to_group("bubbles")
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	collision_layer = 2
+	collision_mask = 4
+	_visual = Node2D.new()
+	_visual.name = "Visual"
+	add_child(_visual)
+	_core = _mk_spr(0)
+	_inner = _mk_spr(1)
+	_body = _mk_spr(2)
+	_shine = _mk_spr(3)
+	_shine.modulate = Color(1.2, 1.2, 1.2, 0.78)
+	var hi := Image.create(18, 14, false, Image.FORMAT_RGBA8)
+	for y in 14:
+		for x in 18:
+			var u := (float(x) - 8.0) / 7.0
+			var v := (float(y) - 6.0) / 5.0
+			var d2 := u * u + v * v
+			if d2 < 1.0:
+				hi.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - d2, 0.0, 1.0) * 0.9))
+	_shine.texture = ImageTexture.create_from_image(hi)
+	_shine.position = Vector2(-9, -11)
+	var sh := Sprite2D.new()
+	sh.texture = load(SHADOW) as Texture2D
+	sh.z_index = -2
+	sh.position = Vector2(0, 14)
+	sh.modulate.a = 0.45
+	add_child(sh)
+	_col = CollisionShape2D.new()
+	var circ := CircleShape2D.new()
+	circ.radius = 22.0
+	_col.shape = circ
+	add_child(_col)
+	_bob_t = randf() * TAU
+	_wobble = randf() * TAU
+
+
+func _mk_spr(z: int) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.centered = true
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.z_index = z
+	_visual.add_child(s)
+	return s
+
+
+func configure(p_data: EnemyData, on_out: Callable) -> void:
+	_ensure_visuals()
+	data = p_data
+	_on_out = on_out
+	_dead = false
+	visible = true
+	layers_left = maxi(p_data.bubble_layers, 1) if p_data else 1
+	_apply_layer(true)
+	set_physics_process(true)
+
+
+func _apply_layer(snap: bool = false) -> void:
+	var d := _layer_data(layers_left)
+	hp = d.max_hp if d else 12.0
+	var sc := d.bubble_scale if d else 1.0
+	_radius = 18.0 * sc + 6.0
+	if _col and _col.shape is CircleShape2D:
+		(_col.shape as CircleShape2D).radius = _radius
+	# Outer soap is translucent so inner colors show through (pink-in-gold, cyan-in-pink).
+	_paint(_body, layers_left, 1.0, 0.78 if layers_left > 1 else 0.92)
+	if layers_left >= 2:
+		_paint(_inner, layers_left - 1, 0.62, 0.9)
+		_inner.visible = true
+	else:
+		_inner.visible = false
+	if layers_left >= 3:
+		_paint(_core, 1, 0.36, 1.0)
+		_core.visible = true
+	else:
+		_core.visible = false
+	if snap:
+		_visual.scale = Vector2.ONE * sc
+	else:
+		var tw := create_tween()
+		tw.tween_property(_visual, "scale", Vector2.ONE * sc, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _layer_data(n: int) -> EnemyData:
+	if n <= 1:
+		return load("res://data/enemies/bubble_1.tres") as EnemyData
+	if n == 2:
+		return load("res://data/enemies/bubble_2.tres") as EnemyData
+	return load("res://data/enemies/bubble_3.tres") as EnemyData
+
+
+func _paint(spr: Sprite2D, layer: int, sc: float, alpha: float = 1.0) -> void:
+	if spr == null:
+		return
+	var path: String = TEX.get(clampi(layer, 1, 3), TEX[1])
+	if ResourceLoader.exists(path):
+		spr.texture = load(path) as Texture2D
+	spr.scale = Vector2.ONE * sc * 0.72
+	spr.modulate = Color(1, 1, 1, alpha)
+	spr.visible = true
+
+
+func is_targetable() -> bool:
+	return not _dead and _iframes <= 0.0
+
+
+func is_elite() -> bool:
+	return false
+
+
+func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: StringName = &"", _status: Dictionary = {}) -> void:
+	if _dead or _iframes > 0.0:
+		return
+	hp = maxf(hp - amount, 0.0)
+	_flash = 0.1
+	_knock = (global_position - from).normalized() * 140.0
+	Vfx.damage_number(global_position + Vector2(0, -16), amount, false)
+	Vfx.sparks(global_position, 3)
+	if hp > 0.0:
+		return
+	_pop(from)
+
+
+func _pop(from: Vector2) -> void:
+	_burst()
+	AudioMgr.play_at(&"bubble_pop", global_position, 0.06, -4.0)
+	var xp := 6
+	var d := _layer_data(layers_left)
+	if d:
+		xp = d.xp_value
+	XpGem.spawn(get_tree(), global_position + Vector2(0, -6), float(xp))
+	Game.register_kill()
+	if layers_left > 1:
+		layers_left -= 1
+		_iframes = 0.38
+		_knock = (global_position - from).normalized() * 220.0
+		_apply_layer(false)
+		return
+	_die()
+
+
+func _burst() -> void:
+	var s := Sprite2D.new()
+	if ResourceLoader.exists(POP_TEX):
+		s.texture = load(POP_TEX) as Texture2D
+	s.centered = true
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.z_index = 12
+	s.global_position = global_position
+	var parent := get_parent()
+	if parent:
+		parent.add_child(s)
+	else:
+		add_child(s)
+	var tw := s.create_tween()
+	tw.tween_property(s, "scale", Vector2(1.6, 1.6), 0.18)
+	tw.parallel().tween_property(s, "modulate:a", 0.0, 0.2)
+	tw.tween_callback(s.queue_free)
+	Vfx.sparks(global_position, 8)
+	Vfx.smoke(global_position, 2)
+
+
+func _die() -> void:
+	if _dead:
+		return
+	_dead = true
+	visible = false
+	set_physics_process(false)
+	if _on_out.is_valid():
+		_on_out.call(self)
+	queue_free()
+
+
+func _physics_process(delta: float) -> void:
+	if _dead:
+		return
+	if _iframes > 0.0:
+		_iframes = maxf(_iframes - delta, 0.0)
+	if _flash > 0.0:
+		_flash = maxf(_flash - delta, 0.0)
+		_visual.modulate = Color(1.5, 1.5, 1.5) if fmod(_iframes, 0.08) < 0.04 else Color.WHITE
+	else:
+		_visual.modulate = Color.WHITE
+	_bob_t += delta * (2.2 + float(layers_left) * 0.4)
+	_wobble += delta * 1.7
+	var d := _layer_data(layers_left)
+	var spd := d.move_speed if d else 48.0
+	var lv := Game.current_level
+	if lv:
+		spd *= lv.speed_mult
+	var player := Game.player
+	var wish := Vector2.ZERO
+	if player and is_instance_valid(player):
+		wish = (player.global_position - global_position)
+		if wish.length_squared() > 4.0:
+			wish = wish.normalized()
+		wish = wish.rotated(sin(_wobble) * 0.35)
+	velocity = velocity.move_toward(wish * spd, 180.0 * delta) + _knock
+	_knock = _knock.move_toward(Vector2.ZERO, 520.0 * delta)
+	move_and_slide()
+	var amp := d.bubble_bob if d else 10.0
+	_visual.position.y = sin(_bob_t) * amp * 0.35
+	_visual.rotation = sin(_wobble) * 0.08
+	if _shine:
+		_shine.position = Vector2(-9, -11) + Vector2(sin(_bob_t * 1.4) * 1.5, cos(_wobble) * 1.2)
+	_touch_cd = maxf(_touch_cd - delta, 0.0)
+	if _iframes > 0.0:
+		return
+	if player and is_instance_valid(player) and player.has_method("is_alive") and player.is_alive():
+		if _touch_cd <= 0.0 and global_position.distance_to(player.global_position) < _radius + 10.0:
+			_touch_cd = 0.7
+			player.take_damage(1.0, global_position)

@@ -43,13 +43,21 @@ func pick_enemy_id(rng: RandomNumberGenerator) -> StringName:
 	if mix_ids.is_empty():
 		return &"farmer"
 	var total := 0.0
-	for w in mix_weights:
+	var weighted: PackedFloat32Array = PackedFloat32Array()
+	weighted.resize(mix_ids.size())
+	var bubble_w := 1.0
+	if Tuning and Tuning.data:
+		bubble_w = Tuning.data.bubble_spawn_weight
+	for i in mix_ids.size():
+		var w := mix_weights[i] if i < mix_weights.size() else 1.0
+		if String(mix_ids[i]).begins_with("bubble"):
+			w *= bubble_w
+		weighted[i] = w
 		total += w
 	var r := rng.randf() * maxf(total, 0.001)
 	var acc := 0.0
 	for i in mix_ids.size():
-		var w := mix_weights[i] if i < mix_weights.size() else 1.0
-		acc += w
+		acc += weighted[i]
 		if r <= acc:
 			return mix_ids[i]
 	return mix_ids[mix_ids.size() - 1]

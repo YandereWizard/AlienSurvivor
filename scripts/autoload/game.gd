@@ -312,6 +312,10 @@ func build_offers() -> Array[Dictionary]:
 				"body": p.line_for(r),
 				"icon": data.icon,
 				"weapon_name": data.display_name,
+				"tree_name": p.display_name,
+				"weapon_level": weapon_level(id),
+				"weapon_cap": data.max_path_sum,
+				"max_rank": p.max_rank,
 			})
 	pool.shuffle()
 	var out: Array[Dictionary] = []

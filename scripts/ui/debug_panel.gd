@@ -18,6 +18,7 @@ const SLIDERS := [
 	["Farmer Damage", "farmer_damage", 0.0, 5.0, 1.0],
 	["Jab reach", "farmer_jab_reach", 8.0, 40.0, 1.0],
 	["Farmer XP", "farmer_xp", 1.0, 20.0, 1.0],
+	["Bubble spawn weight", "bubble_spawn_weight", 0.0, 4.0, 0.05],
 	["XP base", "xp_base", 4.0, 40.0, 1.0],
 	["XP exponent", "xp_exponent", 1.0, 2.0, 0.05],
 	["Pickup radius", "pickup_radius", 20.0, 200.0, 1.0],
@@ -77,13 +78,20 @@ func _build() -> void:
 	var row := HBoxContainer.new()
 	row.add_child(_btn("Spawn 1 Farmer", func() -> void: _spawn(1)))
 	row.add_child(_btn("Spawn Wave", func() -> void: _spawn(8)))
-	row.add_child(_btn("Reset Tuning", func() -> void:
+	list.add_child(row)
+	var bub_row := HBoxContainer.new()
+	bub_row.add_child(_btn("Bubble 1", func() -> void: _spawn_bubble(&"bubble_1")))
+	bub_row.add_child(_btn("Bubble 2", func() -> void: _spawn_bubble(&"bubble_2")))
+	bub_row.add_child(_btn("Bubble 3", func() -> void: _spawn_bubble(&"bubble_3")))
+	list.add_child(bub_row)
+	var row2 := HBoxContainer.new()
+	row2.add_child(_btn("Reset Tuning", func() -> void:
 		Tuning.reset_to_defaults()
 		for child in list.get_children():
 			child.queue_free()
 		_build()
 	))
-	list.add_child(row)
+	list.add_child(row2)
 
 	var meta_row := HBoxContainer.new()
 	meta_row.add_child(_btn("Grant meta XP", func() -> void:
@@ -195,6 +203,13 @@ func _spawn(n: int) -> void:
 		_spawner = get_tree().get_first_node_in_group("wave_spawner") as WaveSpawner
 	if _spawner:
 		if n == 1:
-			_spawner.spawn_one()
+			_spawner.spawn_named(&"farmer")
 		else:
 			_spawner.spawn_wave(n)
+
+
+func _spawn_bubble(id: StringName) -> void:
+	if _spawner == null:
+		_spawner = get_tree().get_first_node_in_group("wave_spawner") as WaveSpawner
+	if _spawner:
+		_spawner.spawn_named(id)

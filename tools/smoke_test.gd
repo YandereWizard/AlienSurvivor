@@ -27,18 +27,23 @@ func _run() -> void:
 
 	var zapper := WeaponCatalog.get_data(&"zapper")
 	_check(errors, zapper != null and zapper.kill_effect_id == &"cooked" and zapper.paths.size() == 3, "zapper 3 paths cooked")
-	_check(errors, zapper.base_chain == 1, "zapper default 1 chain hop (hits 2)")
+	_check(errors, zapper.base_chain == 0, "zapper default 1 target (no chain)")
+	_check(errors, zapper.max_path_sum == 6 and zapper.base_damage <= 5.5 and zapper.base_fire_rate <= 2.3, "zapper weaker base + 6-cap")
+	_check(errors, zapper.path_by_id(&"targets").display_name == "Chain" and zapper.path_by_id(&"damage").display_name == "Voltage" and zapper.path_by_id(&"stun").display_name == "Overload", "zapper tree names Chain/Voltage/Overload")
 	var probe := WeaponCatalog.get_data(&"probe")
 	_check(errors, probe != null and probe.paths.size() == 3 and probe.path_by_id(&"mark") != null, "probe mark path")
 	_check(errors, probe.base_drones == 1, "probe starts with 1 drone")
+	_check(errors, probe.max_path_sum == 6 and probe.path_by_id(&"drones").display_name == "Swarm", "probe 6-cap Swarm tree")
 	var dis := WeaponCatalog.get_data(&"disintegrator")
 	_check(errors, dis != null and dis.kill_effect_id == &"disintegrate" and dis.path_by_id(&"execute") != null, "disintegrator execute path")
+	_check(errors, dis.max_path_sum == 6 and dis.path_by_id(&"blast").display_name == "Blast" and dis.path_by_id(&"execute").display_name == "Shatter", "disintegrator Blast/Payload/Shatter")
 	var cryo := WeaponCatalog.get_data(&"cryo")
 	_check(errors, cryo != null and cryo.path_by_id(&"pierce") != null and cryo.path_by_id(&"freeze") != null, "cryo pierce + freeze paths")
+	_check(errors, cryo.max_path_sum == 6 and cryo.path_by_id(&"pierce").display_name == "Hail" and cryo.path_by_id(&"freeze").display_name == "Permafrost", "cryo Hail/Frost/Permafrost")
 
 	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
 	var zrt := WeaponCatalog.resolve(&"zapper")
-	_check(errors, zrt.chain_hops == 1, "resolve: default zapper hits 2")
+	_check(errors, zrt.chain_hops == 0 and not zrt.fork_arcs, "resolve: default zapper is a single spark")
 	_check(errors, Tuning.data.stun_time > 0.0, "stun duration tunable")
 
 	for path in [
@@ -101,6 +106,15 @@ func _run() -> void:
 		"res://art/vfx/thrusters/vertical_thrust_01.png",
 		"res://art/vfx/buffs/magnet.png",
 		"res://art/vfx/buffs/hint_orb.png",
+		"res://art/characters/bubble/bubble_cyan.png",
+		"res://art/characters/bubble/bubble_pink.png",
+		"res://art/characters/bubble/bubble_gold.png",
+		"res://art/characters/bubble/bubble_pop.png",
+		"res://audio/sfx/bubble_pop.wav",
+		"res://data/enemies/bubble_1.tres",
+		"res://data/enemies/bubble_2.tres",
+		"res://data/enemies/bubble_3.tres",
+		"res://scenes/entities/bubble.tscn",
 	]:
 		_check(errors, ResourceLoader.exists(path), "exists %s" % path)
 
@@ -167,6 +181,19 @@ func _run() -> void:
 	_check(errors, offers.size() == 3, "level-up offers 3 cards")
 	_check(errors, String(offers[0].get("title", "")) != "" and String(offers[0].get("body", "")) != "", "cards have title + one-line")
 	_check(errors, String(offers[0].get("icon", "")) != "", "cards carry a weapon icon path")
+	var tree_card: Dictionary = {}
+	for _attempt in 16:
+		for o in offers:
+			if not bool(o.get("is_new", false)) and StringName(o.get("id", &"")) == &"zapper":
+				tree_card = o
+				break
+		if not tree_card.is_empty():
+			break
+		offers = Game.build_offers()
+	_check(errors, not tree_card.is_empty() and String(tree_card.get("tree_name", "")) != "", "zapper cards carry tree_name")
+	_check(errors, int(tree_card.get("weapon_cap", 0)) == 6 and int(tree_card.get("weapon_level", -1)) == 0, "cards show weapon x/6")
+	_check(errors, zapper.path_by_id(&"targets").line_for(2).find("★") >= 0, "Chain tier 3 milestone on card")
+	_check(errors, zapper.path_by_id(&"targets").line_for(5).find("FORK") >= 0, "Chain tier 6 milestone on card")
 	Game.apply_offer({
 		"id": &"zapper",
 		"is_new": false,
@@ -182,6 +209,27 @@ func _run() -> void:
 		"next": 0,
 	})
 	_check(errors, Game.owns_weapon(&"probe") and Game.weapon_level(&"probe") == 0, "new-weapon card owns at path 0")
+	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
+	for i in 6:
+		Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"targets", "next": i + 1})
+	_check(errors, Game.weapon_level(&"zapper") == 6, "weapon caps at 6 combined")
+	var maxed := WeaponCatalog.resolve(&"zapper")
+	_check(errors, maxed.fork_arcs and maxed.chain_hops >= 6, "Chain 6 forks arcs")
+	var capped := Game.build_offers()
+	var still_zap := false
+	for o2 in capped:
+		if StringName(o2.get("id", &"")) == &"zapper" and not bool(o2.get("is_new", false)):
+			still_zap = true
+	_check(errors, not still_zap, "6/6 zapper stops offering its trees")
+	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
+	Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"damage", "next": 6})
+	var volt6 := WeaponCatalog.resolve(&"zapper")
+	_check(errors, volt6.hit_shake > 0.0 and volt6.arc_width >= 2.0 and volt6.crackling, "Voltage 6 crackle + shake")
+	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
+	Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"stun", "next": 6})
+	var over6 := WeaponCatalog.resolve(&"zapper")
+	_check(errors, over6.overload_pop and over6.chain_explode, "Overload 6 chain explosions")
+	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
 
 	var farmer := (load("res://scenes/entities/farmer.tscn") as PackedScene).instantiate() as Farmer
 	world.add_child(farmer)
@@ -234,14 +282,14 @@ func _run() -> void:
 	var l1 := LevelCatalog.get_data(&"level_1")
 	var l2 := LevelCatalog.get_data(&"level_2")
 	var l3 := LevelCatalog.get_data(&"level_3")
-	_check(errors, l1 != null and l1.boss_bars == 1 and l1.mix_ids.has(&"farmer"), "level 1 pitchfork + 1 bar")
+	_check(errors, l1 != null and l1.boss_bars == 1 and l1.mix_ids.has(&"farmer") and l1.mix_ids.has(&"bubble_1"), "level 1 pitchfork + 1-layer bubbles")
 	_check(errors, l1.arena_size >= 11000.0 and l1.music_id == &"level_1", "level 1 huge map + DFS music")
 	_check(errors, is_equal_approx(l1.duration, 270.0) and l1.wave_times().size() == 1, "L1 4:30 + 1 big wave")
 	_check(errors, is_equal_approx(l1.wave_times()[0], 135.0), "L1 wave at 2:15")
-	_check(errors, l2 != null and l2.boss_bars == 2 and l2.mix_ids.has(&"rifle"), "level 2 armed + 2 bars")
+	_check(errors, l2 != null and l2.boss_bars == 2 and l2.mix_ids.has(&"rifle") and l2.mix_ids.has(&"bubble_2"), "level 2 armed + 2-layer bubbles")
 	_check(errors, is_equal_approx(l2.duration, 300.0) and l2.wave_times().size() == 2, "L2 5:00 + 2 big waves")
 	_check(errors, is_equal_approx(l2.wave_times()[0], 105.0) and is_equal_approx(l2.wave_times()[1], 210.0), "L2 waves at 1:45 / 3:30")
-	_check(errors, l3 != null and l3.boss_bars == 3 and l3.show_police_cars, "level 3 police + 3 bars")
+	_check(errors, l3 != null and l3.boss_bars == 3 and l3.show_police_cars and l3.mix_ids.has(&"bubble_3"), "level 3 police + 3-layer bubbles")
 	_check(errors, is_equal_approx(l3.duration, 330.0) and l3.wave_times().size() == 3, "L3 5:30 + 3 big waves")
 	_check(errors, is_equal_approx(l3.wave_times()[0], 82.0) and is_equal_approx(l3.wave_times()[1], 165.0) and is_equal_approx(l3.wave_times()[2], 247.0), "L3 waves at 1:22 / 2:45 / 4:07")
 	_check(errors, l1.max_alive >= 50 and l3.max_alive >= l2.max_alive, "alive caps scale with level")
@@ -337,7 +385,25 @@ func _run() -> void:
 		v = move_toward(v, 0.0, Tuning.data.player_friction * step)
 		stop_t += step
 	_check(errors, stop_t >= 0.04 and stop_t <= 0.09, "stops in ~0.05–0.08s")
-	_check(errors, is_equal_approx(Tuning.data.xp_base, 8.0), "XP curve retuned for shorter levels")
+	_check(errors, is_equal_approx(Tuning.data.xp_base, 6.0) and is_equal_approx(Tuning.data.xp_exponent, 1.18), "XP curve aims ~6 main-weapon upgrades by boss")
+	_check(errors, is_equal_approx(Tuning.data.bubble_spawn_weight, 1.0), "bubble spawn weight default 1")
+	_check(errors, AudioMgr.SFX.has(&"bubble_pop"), "bubble pop sfx mapped")
+	var b1d := load("res://data/enemies/bubble_1.tres") as EnemyData
+	var b2d := load("res://data/enemies/bubble_2.tres") as EnemyData
+	var b3d := load("res://data/enemies/bubble_3.tres") as EnemyData
+	_check(errors, b1d != null and b1d.bubble_layers == 1 and b1d.role == &"bubble", "bubble_1 data")
+	_check(errors, b2d != null and b2d.bubble_layers == 2 and b2d.xp_value > b1d.xp_value, "bubble_2 nested + more XP")
+	_check(errors, b3d != null and b3d.bubble_layers == 3 and b3d.xp_value > b2d.xp_value and b3d.move_speed > b2d.move_speed, "bubble_3 fastest + most XP")
+	var bub := (load("res://scenes/entities/bubble.tscn") as PackedScene).instantiate()
+	world.add_child(bub)
+	bub.configure(b3d, Callable())
+	_check(errors, bub.layers_left == 3, "3-layer bubble starts gold")
+	bub.take_hit(999.0, Vector2.LEFT)
+	_check(errors, bub.layers_left == 2 and bub._iframes > 0.0 and not bub._dead, "outer pop shrinks with i-frames")
+	var debug_src := FileAccess.get_file_as_string("res://scripts/ui/debug_panel.gd")
+	_check(errors, debug_src.find("Bubble 1") >= 0 and debug_src.find("bubble_spawn_weight") >= 0, "F1 spawn bubbles + weight slider")
+	var lvup_src := FileAccess.get_file_as_string("res://scripts/ui/level_up.gd")
+	_check(errors, lvup_src.find("weapon_cap") >= 0 and lvup_src.find("_pips") >= 0, "level-up cards show x/6 + tree pips")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/ui/level_up.gd").find("grant_player_iframes(0.5)") >= 0, "0.5s i-frames on level-up resume")
 	var cam_src := FileAccess.get_file_as_string("res://scripts/world/game_camera.gd")
 	_check(errors, cam_src.find("position_smoothing_enabled = false") >= 0 and cam_src.find("exp(-28.0") >= 0, "camera follow is tight, no lag overshoot")

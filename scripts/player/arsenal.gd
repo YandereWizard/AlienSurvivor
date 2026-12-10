@@ -164,7 +164,11 @@ func _fire_bolt(id: StringName, st: WeaponRuntime, origin: Vector2, target: Node
 	elif id == &"probe":
 		sfx = &"probe_shot"
 	AudioMgr.play(sfx, 0.1, -6.0)
+	opts["scale"] = float(opts.get("scale", 1.0)) * maxf(st.bolt_scale, 1.0)
 	Bolt.spawn(get_tree(), origin, target, st.damage * Game.buff_damage_mult(), st.projectile_speed, opts)
+	if st.double_shot:
+		var opts2 := opts.duplicate()
+		Bolt.spawn(get_tree(), origin + Vector2(0, 10), target, st.damage * Game.buff_damage_mult() * 0.7, st.projectile_speed, opts2)
 
 
 func _status(id: StringName, st: WeaponRuntime) -> Dictionary:

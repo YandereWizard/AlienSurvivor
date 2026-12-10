@@ -6,26 +6,32 @@
 [sub_resource type="Resource" id="p_pierce"]
 script = ExtResource("2_p")
 id = &"pierce"
-display_name = "Pierce"
-max_rank = 5
+display_name = "Hail"
+max_rank = 6
 per_rank = 1.0
 card_line = "+1 pierce ({from} → {to})"
+milestone_3 = "Hail splits through a second body."
+milestone_6 = "A bouncing ice storm — pierce jumps again."
 
 [sub_resource type="Resource" id="p_damage"]
 script = ExtResource("2_p")
 id = &"damage"
-display_name = "More Damage"
-max_rank = 5
-per_rank = 2.5
-card_line = "+2.5 ice damage ({from} → {to})"
+display_name = "Frost"
+max_rank = 6
+per_rank = 2.2
+card_line = "+2.2 ice damage ({from} → {to})"
+milestone_3 = "Frostbite lingers; shots hit harder."
+milestone_6 = "Ice nova splash on every hit."
 
 [sub_resource type="Resource" id="p_freeze"]
 script = ExtResource("2_p")
 id = &"freeze"
-display_name = "Freeze Chance"
-max_rank = 5
-per_rank = 0.1
-card_line = "+10% full freeze on hit ({from} → {to})"
+display_name = "Permafrost"
+max_rank = 6
+per_rank = 0.09
+card_line = "+9% full freeze on hit ({from} → {to})"
+milestone_3 = "Freeze chance jumps; statues last longer."
+milestone_6 = "Near-lock freeze — frozen foes detonate shards."
 
 [resource]
 script = ExtResource("1_w")
@@ -37,7 +43,7 @@ emitter_sprite = "res://art/fx/cryo_emitter.png"
 icon = "res://art/fx/cryo_emitter.png"
 kill_effect_id = &"ice"
 evolution_id = &""
-max_path_sum = 15
+max_path_sum = 6
 base_damage = 7.0
 base_fire_rate = 2.2
 base_range = 250.0

@@ -27,6 +27,7 @@ var _splash: float = 0.0
 var _status: Dictionary = {}
 var _hit: Array[Node] = []
 var _home: bool = true
+var _visual_only: bool = false
 
 
 static func spawn(tree: SceneTree, origin: Vector2, target: Node2D, damage: float, speed: float, opts: Dictionary = {}) -> Bolt:
@@ -78,6 +79,7 @@ func _activate(origin: Vector2, target: Node2D, damage: float, speed: float, opt
 	_status = opts.get("status", {})
 	_hit.clear()
 	_home = true
+	_visual_only = bool(opts.get("visual_only", false))
 	visible = true
 	set_deferred("monitoring", true)
 	modulate = Color.WHITE
@@ -127,6 +129,15 @@ func _try_hit(node: Node) -> void:
 	if node in _hit:
 		return
 	if node.has_method("is_targetable") and not node.is_targetable():
+		return
+	if _visual_only:
+		_hit.append(node)
+		_home = false
+		if _pierce_left > 0:
+			_pierce_left -= 1
+			return
+		_spent = true
+		_release()
 		return
 	_hit.append(node)
 	_home = false

@@ -204,7 +204,9 @@ func _commit_shot() -> void:
 		return
 	_shot_done = true
 	var st := _pending if _pending else WeaponCatalog.resolve(&"zapper")
-	AudioMgr.play(&"zap_shot", 0.1, -4.0)
+	var volt := Game.path_rank(&"zapper", &"damage")
+	var pitch := clampf(1.0 - 0.055 * float(volt), 0.72, 1.0)
+	AudioMgr.play(&"zap_shot", 0.08, -4.0 - float(volt) * 0.35, pitch)
 	_kick = 0.22 if not _flip else -0.22
 	_play_muzzle_flash()
 	_flare_bulb()
@@ -214,17 +216,15 @@ func _commit_shot() -> void:
 	if first and st.chain_hops > 0:
 		hop = _find_nearest(first.global_position, Tuning.data.zapper_chain_range, [first])
 	if first:
-		var opts := {
-			"texture": _arc_tex(),
-			"arc_frames": _arc_frames(),
-			"life": 0.14,
-		}
+		var opts := _arc_opts(st, 0.14)
 		if hop:
 			opts["fork_to"] = hop.global_position
 		Vfx.chain_arc(origin, first.global_position, opts)
 	_spawn_bolt(origin, first, st)
 	if hop:
 		Vfx.chain_fork(first.global_position, hop.global_position)
+	if first:
+		_hit_foe(first, st.damage * Game.buff_damage_mult(), origin, st, false)
 	if st.chain_hops > 0 and first:
 		_chain_from(first, st)
 
@@ -322,10 +322,20 @@ func _arc_frames() -> Array:
 	return out
 
 
+func _arc_opts(st: WeaponRuntime, life: float) -> Dictionary:
+	return {
+		"texture": _arc_tex(),
+		"arc_frames": _arc_frames(),
+		"life": life + 0.04 * maxf(st.arc_width - 1.0, 0.0),
+		"width": st.arc_width,
+		"crackle": st.crackling,
+	}
+
+
 func _chain_from(first: Node2D, st: WeaponRuntime) -> void:
 	var used: Array[Node2D] = [first]
 	var current := first
-	var dmg := st.damage
+	var dmg := st.damage * Game.buff_damage_mult()
 	for i in st.chain_hops:
 		var nxt := _find_nearest(current.global_position, Tuning.data.zapper_chain_range, used)
 		if nxt == null:
@@ -335,19 +345,37 @@ func _chain_from(first: Node2D, st: WeaponRuntime) -> void:
 		var to := nxt
 		used.append(nxt)
 		current = nxt
+		var fork: Node2D = null
+		if st.fork_arcs:
+			fork = _find_nearest(from_pos, Tuning.data.zapper_chain_range, used)
+			if fork:
+				used.append(fork)
 		var hop := func() -> void:
-			if is_instance_valid(to):
-				Vfx.chain_arc(from_pos, to.global_position, {
-					"texture": _arc_tex(),
-					"arc_frames": _arc_frames(),
-					"life": 0.12,
-				})
-				Vfx.chain_fork(from_pos, to.global_position)
-				AudioMgr.play(&"zap_chain", 0.08, -8.0)
-				Vfx.zap_impact(to.global_position)
-				if to.has_method("take_hit"):
-					to.take_hit(dmg, from_pos, true, &"cooked", _status(st))
+			_fire_hop(from_pos, to, dmg, st)
+			if fork and is_instance_valid(fork):
+				_fire_hop(from_pos, fork, dmg * 0.72, st)
 		get_tree().create_timer(0.045 * float(i + 1), true, false, true).timeout.connect(hop, CONNECT_ONE_SHOT)
+
+
+func _fire_hop(from_pos: Vector2, to: Node2D, dmg: float, st: WeaponRuntime) -> void:
+	if not is_instance_valid(to):
+		return
+	Vfx.chain_arc(from_pos, to.global_position, _arc_opts(st, 0.12))
+	Vfx.chain_fork(from_pos, to.global_position)
+	var volt := Game.path_rank(&"zapper", &"damage")
+	AudioMgr.play(&"zap_chain", 0.08, -8.0 - float(volt) * 0.3, clampf(1.0 - 0.04 * float(volt), 0.75, 1.0))
+	Vfx.zap_impact(to.global_position)
+	_hit_foe(to, dmg, from_pos, st, true)
+
+
+func _hit_foe(node: Node2D, dmg: float, from: Vector2, st: WeaponRuntime, chained: bool) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if node.has_method("take_hit"):
+		node.take_hit(dmg, from, chained, &"cooked", _status(st))
+	if st.hit_shake > 0.0:
+		Vfx.impulse_shake(st.hit_shake * (0.55 if chained else 1.0))
+	_maybe_overload(node, st, chained)
 
 
 func _spawn_bolt(origin: Vector2, target: Node2D, st: WeaponRuntime) -> void:
@@ -355,11 +383,50 @@ func _spawn_bolt(origin: Vector2, target: Node2D, st: WeaponRuntime) -> void:
 		"kind": &"zapper",
 		"effect": &"cooked",
 		"status": _status(st),
+		"scale": st.bolt_scale,
+		"visual_only": true,
 	})
 	if bolt:
 		bolt.z_index = 6
 	if target:
 		Vfx.zap_impact(target.global_position)
+
+
+func _maybe_overload(node: Node2D, st: WeaponRuntime, chained: bool) -> void:
+	if not st.overload_pop and not st.chain_explode:
+		return
+	if randf() > maxf(st.stun_chance, 0.18):
+		return
+	_explode_at(node.global_position, st, [node], 0 if not st.chain_explode else 2, chained)
+
+
+func _explode_at(at: Vector2, st: WeaponRuntime, skip: Array, hops_left: int, chained: bool) -> void:
+	Vfx.explosion(at, 0.72 if not chained else 0.55, Color(0.55, 0.95, 1.0))
+	Vfx.sparks(at, 8)
+	AudioMgr.play(&"electric_burst", 0.08, -6.0)
+	var r := 78.0 if st.chain_explode else 58.0
+	var r2 := r * r
+	var next_skip: Array = skip.duplicate()
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if n == null or not is_instance_valid(n):
+			continue
+		if n in skip:
+			continue
+		if n.has_method("is_targetable") and not n.is_targetable():
+			continue
+		if at.distance_squared_to(n.global_position) > r2:
+			continue
+		next_skip.append(n)
+		if n.has_method("take_hit"):
+			n.take_hit(st.damage * 0.45 * Game.buff_damage_mult(), at, true, &"cooked", {})
+		if hops_left > 0:
+			var nxt: Node = n
+			var left := hops_left - 1
+			get_tree().create_timer(0.07, true, false, true).timeout.connect(func() -> void:
+				if is_instance_valid(nxt):
+					_explode_at(nxt.global_position, st, next_skip, left, true)
+			, CONNECT_ONE_SHOT)
+			hops_left = 0
 
 
 func _status(st: WeaponRuntime) -> Dictionary:

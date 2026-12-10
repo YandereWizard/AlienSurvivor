@@ -17,6 +17,7 @@ const SFX := {
 	&"ui_click": "res://audio/sfx/ui_click.wav",
 	&"menu_open": "res://audio/sfx/menu_open.wav",
 	&"kill_pop": "res://audio/sfx/kill_pop.wav",
+	&"bubble_pop": "res://audio/sfx/bubble_pop.wav",
 	&"title_sting": "res://audio/sfx/title_sting.wav",
 	&"glass_crack": "res://audio/sfx/glass_crack.wav",
 	&"disintegrate": "res://audio/sfx/disintegrate.wav",
@@ -63,6 +64,7 @@ const CAP := {
 	&"magnet_chime": 6,
 	&"corn_rustle": 2,
 	&"kill_pop": 4,
+	&"bubble_pop": 5,
 	&"cow_moo": 2,
 }
 
@@ -122,8 +124,8 @@ func _process(delta: float) -> void:
 		_set_music_lin(Game.music_volume)
 
 
-func play(id: StringName, pitch_var: float = 0.08, volume_db: float = 0.0) -> void:
-	_play(id, pitch_var, volume_db, 1.0)
+func play(id: StringName, pitch_var: float = 0.08, volume_db: float = 0.0, pitch_mul: float = 1.0) -> void:
+	_play(id, pitch_var, volume_db, pitch_mul)
 
 
 func play_streak(id: StringName, streak: int, pitch_var: float = 0.04, volume_db: float = 0.0) -> void:

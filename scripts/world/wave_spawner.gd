@@ -10,8 +10,12 @@ const ENEMY_PATHS := {
 	&"police": "res://data/enemies/police.tres",
 	&"police_sg": "res://data/enemies/police_sg.tres",
 	&"police_tall": "res://data/enemies/police_tall.tres",
+	&"bubble_1": "res://data/enemies/bubble_1.tres",
+	&"bubble_2": "res://data/enemies/bubble_2.tres",
+	&"bubble_3": "res://data/enemies/bubble_3.tres",
 }
 const FARMER_SCENE := "res://scenes/entities/farmer.tscn"
+const BUBBLE_SCENE := "res://scenes/entities/bubble.tscn"
 const BOSS_SCENE := "res://scenes/entities/tractor_boss.tscn"
 const BossRing := preload("res://scripts/world/boss_arena.gd")
 
@@ -160,15 +164,26 @@ func spawn_wave(count: int) -> void:
 		spawn_one()
 
 
-func spawn_one(side: int = -1, surge: bool = false) -> Farmer:
+func spawn_named(id: StringName, side: int = -1) -> Node2D:
+	return _spawn_id(id, side, true)
+
+
+func spawn_one(side: int = -1, surge: bool = false) -> Node2D:
+	var lv := Game.current_level
+	var id: StringName = &"farmer"
+	if lv:
+		id = lv.pick_enemy_id(_rng)
+	return _spawn_id(id, side, surge)
+
+
+func _spawn_id(id: StringName, side: int, surge: bool) -> Node2D:
 	var lv := Game.current_level
 	var cap := lv.max_alive if lv else Tuning.data.max_alive
 	if not surge and _alive >= cap:
 		return null
-	var id: StringName = &"farmer"
-	if lv:
-		id = lv.pick_enemy_id(_rng)
 	var data := _enemy_data(id)
+	if data and (data.role == &"bubble" or String(id).begins_with("bubble")):
+		return _spawn_bubble(data, side)
 	var f: Farmer
 	if _pool.is_empty():
 		f = (load(FARMER_SCENE) as PackedScene).instantiate() as Farmer
@@ -188,6 +203,25 @@ func spawn_one(side: int = -1, surge: bool = false) -> Farmer:
 	f.set_physics_process(true)
 	_alive += 1
 	return f
+
+
+func _spawn_bubble(data: EnemyData, side: int) -> Node2D:
+	if entity_layer == null:
+		return null
+	var packed := load(BUBBLE_SCENE) as PackedScene
+	var b := packed.instantiate()
+	entity_layer.add_child(b)
+	b.configure(data, _on_enemy_out)
+	if side >= 0:
+		b.global_position = _side_point(side)
+	else:
+		b.global_position = _spawn_point()
+	_alive += 1
+	return b
+
+
+func _on_enemy_out(_n: Node) -> void:
+	_alive = maxi(_alive - 1, 0)
 
 
 func spawn_boss() -> TractorBoss:

@@ -6,26 +6,32 @@
 [sub_resource type="Resource" id="p_drones"]
 script = ExtResource("2_p")
 id = &"drones"
-display_name = "More Drones"
-max_rank = 5
+display_name = "Swarm"
+max_rank = 6
 per_rank = 1.0
 card_line = "+1 orbiting probe ({from} → {to})"
+milestone_3 = "Orbit speeds up; probes fire faster."
+milestone_6 = "Bonus probe plus a volley fire."
 
 [sub_resource type="Resource" id="p_damage"]
 script = ExtResource("2_p")
 id = &"damage"
-display_name = "More Damage"
-max_rank = 5
+display_name = "Needle"
+max_rank = 6
 per_rank = 2.0
 card_line = "+2 probe damage ({from} → {to})"
+milestone_3 = "Needles pierce one target."
+milestone_6 = "Heavy needles that punch through a line."
 
 [sub_resource type="Resource" id="p_mark"]
 script = ExtResource("2_p")
 id = &"mark"
-display_name = "Mark Chance"
-max_rank = 5
-per_rank = 0.12
-card_line = "+12% Mark (marked take +25% damage) ({from} → {to})"
+display_name = "Tag"
+max_rank = 6
+per_rank = 0.10
+card_line = "+10% Mark (+25% damage taken) ({from} → {to})"
+milestone_3 = "Marked foes glow hotter and take more."
+milestone_6 = "Almost every poke Tags — marked take +40%."
 
 [resource]
 script = ExtResource("1_w")
@@ -37,7 +43,7 @@ emitter_sprite = "res://art/fx/drone.png"
 icon = "res://art/fx/drone.png"
 kill_effect_id = &"electric"
 evolution_id = &""
-max_path_sum = 15
+max_path_sum = 6
 base_damage = 6.0
 base_fire_rate = 1.6
 base_range = 210.0

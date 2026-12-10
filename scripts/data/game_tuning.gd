@@ -30,7 +30,7 @@ extends Resource
 @export var farmer_jab: float = 0.20
 @export var farmer_jab_reach: float = 20.0
 @export var farmer_attack_cooldown: float = 0.90
-@export var farmer_xp: float = 5.0
+@export var farmer_xp: float = 7.0
 @export var stun_time: float = 0.55
 @export var farmer_separation: float = 30.0
 @export var farmer_separation_force: float = 150.0
@@ -83,9 +83,10 @@ extends Resource
 @export var boss_hp_per_bar: float = 420.0
 @export var boss_telegraph: float = 0.8
 @export var cow_max_hp: float = 64.0
+@export var bubble_spawn_weight: float = 1.0
 
 @export_group("XP")
-@export var xp_base: float = 8.0
-@export var xp_exponent: float = 1.22
+@export var xp_base: float = 6.0
+@export var xp_exponent: float = 1.18
 @export var pickup_radius: float = 78.0
 @export var gem_magnet: float = 260.0

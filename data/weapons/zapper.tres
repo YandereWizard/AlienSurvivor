@@ -6,32 +6,38 @@
 [sub_resource type="Resource" id="p_targets"]
 script = ExtResource("2_p")
 id = &"targets"
-display_name = "More Targets"
-max_rank = 5
+display_name = "Chain"
+max_rank = 6
 per_rank = 1.0
 card_line = "+1 chain hop ({from} → {to})"
+milestone_3 = "Arcs split to a second nearby target."
+milestone_6 = "Arcs FORK — extra branch per hop."
 
 [sub_resource type="Resource" id="p_damage"]
 script = ExtResource("2_p")
 id = &"damage"
-display_name = "More Damage"
-max_rank = 5
-per_rank = 3.0
-card_line = "+3 zap damage ({from} → {to})"
+display_name = "Voltage"
+max_rank = 6
+per_rank = 2.4
+card_line = "+2.4 zap damage ({from} → {to})"
+milestone_3 = "Bolts thicken and crackle."
+milestone_6 = "Huge crackling bolts + screen-shake hits."
 
 [sub_resource type="Resource" id="p_stun"]
 script = ExtResource("2_p")
 id = &"stun"
-display_name = "Stun Chance"
-max_rank = 5
-per_rank = 0.08
-card_line = "+8% brief electric stun ({from} → {to})"
+display_name = "Overload"
+max_rank = 6
+per_rank = 0.07
+card_line = "+7% overload chance ({from} → {to})"
+milestone_3 = "Hits can pop a soap-burst explosion."
+milestone_6 = "Chain explosions leap to nearby foes."
 
 [resource]
 script = ExtResource("1_w")
 id = &"zapper"
 display_name = "Zapper"
-blurb = "Teal pocket pistol. Hits the nearest farmer plus one chain hop."
+blurb = "A timid teal pocket pistol. One slow spark at a time — until you commit to a tree."
 projectile_scene = "res://scenes/entities/bolt.tscn"
 hold_sprite = "res://art/weapons/zapper/zapper.png"
 icon = "res://art/weapons/zapper/zapper.png"
@@ -58,12 +64,12 @@ arc_stem = "arc"
 arc_count = 4
 kill_effect_id = &"cooked"
 evolution_id = &"storm_lord"
-max_path_sum = 15
-base_damage = 9.0
-base_fire_rate = 3.4
-base_range = 290.0
-base_speed = 560.0
-base_chain = 1
+max_path_sum = 6
+base_damage = 5.0
+base_fire_rate = 2.15
+base_range = 250.0
+base_speed = 480.0
+base_chain = 0
 base_drones = 0
 base_pierce = 0
 paths = Array[WeaponPath]([SubResource("p_targets"), SubResource("p_damage"), SubResource("p_stun")])

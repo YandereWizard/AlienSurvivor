@@ -18,6 +18,9 @@ var _on_done: Callable
 var _arcs: Array = []
 var _arc_i: int = 0
 var _scroll: float = 0.0
+var _width: float = 1.0
+var _amp: float = 16.0
+var _crackle: bool = false
 
 
 func _ready() -> void:
@@ -44,6 +47,9 @@ func fire(from: Vector2, to: Vector2, opts: Dictionary = {}) -> void:
 	_max_life = float(opts.get("life", 0.14))
 	_life = _max_life
 	_flicker_left = 0.055
+	_width = float(opts.get("width", 1.0))
+	_crackle = bool(opts.get("crackle", false))
+	_amp = 16.0 * (1.55 if _crackle else 1.0) * maxf(_width, 1.0)
 	_busy = true
 	visible = true
 	modulate = Color(1, 1, 1, 1)
@@ -80,8 +86,10 @@ func _process(delta: float) -> void:
 	var fade_u := clampf(_life / maxf(_max_life, 0.01), 0.0, 1.0)
 	modulate.a = fade_u * fade_u
 	if _core:
-		_core.width = lerpf(8.0, 18.0, fade_u)
-		_glow.width = lerpf(14.0, 34.0, fade_u)
+		_core.width = lerpf(8.0, 18.0, fade_u) * _width
+		_glow.width = lerpf(14.0, 34.0, fade_u) * _width
+		if _crackle and Engine.get_process_frames() % 2 == 0:
+			_core.default_color = Color(1, 1, 1, 1) if Engine.get_process_frames() % 4 < 2 else Color(0.7, 0.95, 1.0, 1)
 	if _life <= 0.0:
 		_busy = false
 		visible = false
@@ -99,7 +107,7 @@ func _apply_tex(tex: Texture2D) -> void:
 
 
 func _rebuild() -> void:
-	_core.points = _jagged(_from, _to, 8, 16.0)
+	_core.points = _jagged(_from, _to, 8 if not _crackle else 12, _amp)
 	_glow.points = _core.points
 	if _has_fork:
 		var mid := _core.points[_core.points.size() / 2] if _core.points.size() > 2 else (_from + _to) * 0.5

@@ -1,7 +1,7 @@
 class_name WeaponData
 extends Resource
 ## Slot-in weapon. Three ranked `paths` replace a linear level table.
-## Displayed weapon level = sum of path ranks (0–15). `evolution_id` is a hook only.
+## Displayed weapon level = sum of path ranks (0–6 cap per run). `evolution_id` is a hook only.
 
 @export var id: StringName = &"zapper"
 @export var display_name: String = "Zapper"
@@ -33,7 +33,7 @@ extends Resource
 @export var arc_count: int = 4
 @export var kill_effect_id: StringName = &"electric"
 @export var evolution_id: StringName = &""
-@export var max_path_sum: int = 15
+@export var max_path_sum: int = 6
 @export var base_damage: float = 9.0
 @export var base_fire_rate: float = 3.4
 @export var base_range: float = 290.0

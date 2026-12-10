@@ -31,3 +31,8 @@ extends Resource
 @export var gun_recoil: float = 18.0
 @export var hp_scale: float = 1.0
 @export var elite: bool = false
+@export var bubble_layers: int = 0
+@export var inner_id: StringName = &""
+@export var bubble_color: Color = Color(0.45, 0.9, 1.0, 1.0)
+@export var bubble_scale: float = 1.0
+@export var bubble_bob: float = 10.0

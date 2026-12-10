@@ -6,26 +6,32 @@
 [sub_resource type="Resource" id="p_blast"]
 script = ExtResource("2_p")
 id = &"blast"
-display_name = "Bigger Blast"
-max_rank = 5
-per_rank = 22.0
-card_line = "+22 splash radius ({from} → {to})"
+display_name = "Blast"
+max_rank = 6
+per_rank = 18.0
+card_line = "+18 splash radius ({from} → {to})"
+milestone_3 = "Shockwave punches a wider ring."
+milestone_6 = "Lingering green nova on impact."
 
 [sub_resource type="Resource" id="p_damage"]
 script = ExtResource("2_p")
 id = &"damage"
-display_name = "More Damage"
-max_rank = 5
-per_rank = 8.0
-card_line = "+8 blast damage ({from} → {to})"
+display_name = "Payload"
+max_rank = 6
+per_rank = 6.0
+card_line = "+6 blast damage ({from} → {to})"
+milestone_3 = "Packets punch through one extra foe."
+milestone_6 = "Double packet — two shots per cycle."
 
 [sub_resource type="Resource" id="p_execute"]
 script = ExtResource("2_p")
 id = &"execute"
-display_name = "Disintegrate Chance"
-max_rank = 5
-per_rank = 0.07
-card_line = "+7% instant green skeleton-shock (non-elites) ({from} → {to})"
+display_name = "Shatter"
+max_rank = 6
+per_rank = 0.06
+card_line = "+6% green skeleton-shock ({from} → {to})"
+milestone_3 = "Execute chance jumps; non-elites melt faster."
+milestone_6 = "Near-sure execute plus a green nova."
 
 [resource]
 script = ExtResource("1_w")
@@ -37,7 +43,7 @@ emitter_sprite = "res://art/fx/disintegrator_emitter.png"
 icon = "res://art/fx/disintegrator_emitter.png"
 kill_effect_id = &"disintegrate"
 evolution_id = &""
-max_path_sum = 15
+max_path_sum = 6
 base_damage = 22.0
 base_fire_rate = 0.85
 base_range = 260.0

@@ -43,7 +43,7 @@ func _flash() -> void:
 
 func _make_card(offer: Dictionary, idx: int) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(280, 300)
+	b.custom_minimum_size = Vector2(280, 328)
 	b.clip_contents = false
 	b.clip_text = false
 	var col := VBoxContainer.new()
@@ -61,9 +61,9 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 	elif StringName(offer.get("id", &"")) == &"heal":
 		tag.text = "HEAL"
 	else:
-		var from_r := int(offer.get("from", 0))
-		var to_r := int(offer.get("next", from_r + 1))
-		tag.text = "%s  %d → %d" % [String(offer.get("weapon_name", "")), from_r, to_r]
+		var wlv := int(offer.get("weapon_level", offer.get("from", 0)))
+		var cap := int(offer.get("weapon_cap", 6))
+		tag.text = "%s  %d/%d" % [String(offer.get("weapon_name", "")).to_upper(), wlv, cap]
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.add_theme_font_size_override("font_size", 13)
 	col.add_child(tag)
@@ -81,11 +81,22 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 		col.add_child(tex)
 
 	var title := Label.new()
-	title.text = String(offer.get("title", "??"))
+	title.text = String(offer.get("tree_name", offer.get("title", "??")))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.add_theme_font_size_override("font_size", 18)
 	col.add_child(title)
+
+	if not bool(offer.get("is_new", false)) and StringName(offer.get("id", &"")) != &"heal":
+		var pips := Label.new()
+		var from_r := int(offer.get("from", 0))
+		var next_r := int(offer.get("next", from_r + 1))
+		var max_r := int(offer.get("max_rank", 6))
+		pips.text = _pips(next_r, max_r)
+		pips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pips.add_theme_font_size_override("font_size", 16)
+		pips.add_theme_color_override("font_color", Color("F3C75E"))
+		col.add_child(pips)
 
 	var body := Label.new()
 	body.text = String(offer.get("body", ""))
@@ -118,3 +129,10 @@ func _pick(offer: Dictionary) -> void:
 
 func offer_next() -> void:
 	offer(Game.build_offers())
+
+
+func _pips(filled: int, total: int) -> String:
+	var s := ""
+	for i in total:
+		s += "●" if i < filled else "○"
+	return s
