@@ -46,6 +46,10 @@ func _go() -> void:
 	await _shot_weapon(game, layer, cam, &"probe", "probe_t6", 6)
 	await _shot_weapon(game, layer, cam, &"cryo", "cryo_base", 0)
 	await _shot_weapon(game, layer, cam, &"cryo", "cryo_t6", 6)
+	await _shot_weapon(game, layer, cam, &"grenade", "grenade_base", 0)
+	await _shot_weapon(game, layer, cam, &"grenade", "grenade_t6", 6)
+	await _shot_weapon(game, layer, cam, &"disc", "disc_base", 0)
+	await _shot_weapon(game, layer, cam, &"disc", "disc_t6", 6)
 	await _shot_busy(game, layer, cam)
 	print("WEAPON FX SHOT DONE")
 	get_tree().quit(0)
@@ -64,6 +68,10 @@ func _solo(id: StringName, rank: int) -> void:
 			path_id = &"drones"
 		elif id == &"cryo":
 			path_id = &"pierce"
+		elif id == &"grenade":
+			path_id = &"trigger"
+		elif id == &"disc":
+			path_id = &"volley"
 		Game.apply_offer({"id": id, "is_new": false, "path_id": path_id, "next": rank})
 
 
@@ -124,6 +132,10 @@ func _shot_weapon(game: Node, layer: Node, cam: Camera2D, id: StringName, shot: 
 		wait = 16
 	elif id == &"probe":
 		wait = 10
+	elif id == &"grenade":
+		wait = 90
+	elif id == &"disc":
+		wait = 24
 	await _frames(wait)
 	await _capture(shot)
 	for f in farmers:
@@ -179,13 +191,17 @@ func _force_fire(game: Node, id: StringName, farmers: Array) -> void:
 	ars.set_physics_process(true)
 	var st := WeaponCatalog.resolve(id)
 	if id == &"probe":
-		for i in ars._probe_drones.size():
-			var drone: Sprite2D = ars._probe_drones[i]
-			var tgt: Node2D = farmers[i % farmers.size()]
-			ars._fire_bolt(id, st, drone.global_position, tgt, drone)
+		for drone in ars._probe_drones:
+			ars._fire_probe_burst(drone, st)
 		return
 	var host: Node2D = ars._emitters.get(id)
 	var origin := host.global_position if host else ars.global_position
+	if id == &"grenade":
+		ars._fire_grenades(st, origin, farmers[0].global_position, host)
+		return
+	if id == &"disc":
+		ars._fire_discs(st, origin, host)
+		return
 	ars._fire_bolt(id, st, origin, farmers[0], host)
 
 

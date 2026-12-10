@@ -14,7 +14,7 @@ This is not a content checklist. If the zap is wrong, nothing else counts.
 - [ ] Title credits line includes **Music: Dark Fantasy Studio**.
 - [ ] Timed **buff pickups** (speed / damage / rapid / shield / double XP / magnet) show a HUD icon + timer. Off-screen pickups occasionally ping a **soft glowing edge orb**. Magnet **vacuums every gem** with a rising chime. Gems **do not despawn**.
 - [ ] Code-drawn FX (orbs, corn sway, hit flash, skeleton flicker, gem trails, explosions, boss bar) should feel **smooth** — no pixel-snap jitter, no hard aliased glow edges.
-- [ ] WASD, arrows, and a gamepad left stick all move Pebble-9. The **Zapper is the only gun in his hand**. Tiny floating emitters appear when you pick Probe / Disintegrator / Cryo.
+- [ ] WASD, arrows, and a gamepad left stick all move Pebble-9. The **Zapper is the only gun in his hand**. Tiny floating emitters appear when you pick Probe / Grenade (or Plasma) / Cryo / Disc.
 - [ ] HUD shows **helmet pips** (five unless you bought Max Health) and a **teal XP bar**. Pebble is the **production 192 stack** (body, combo face, glass, HP crack). Cute face. Cracks sit on the **glass**, not the face. Full HP = **no crack**. Left/right is a **flip**. Walk has a **slight bob**.
 
 ## Helmet & HP (let one farmer bonk you)

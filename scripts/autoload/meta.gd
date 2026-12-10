@@ -1,10 +1,10 @@
 extends Node
-## Autoload `Meta` — persistent player level and three shop upgrades.
+## Autoload `Meta` — persistent player level, shop upgrades, and loadout flags.
 
 signal changed
 
 const PATH := "user://meta.json"
-const VERSION := 2
+const VERSION := 3
 
 var catalog: MetaCatalog
 var level: int = 1
@@ -12,6 +12,8 @@ var xp: float = 0.0
 var points: int = 0
 var ranks: Dictionary = {"max_health": 0, "pickup_radius": 0, "xp_value": 0}
 var unlocked_levels: Array = [1]
+var plasma_unlocked: bool = false
+var heavy_weapon: String = "grenade"
 
 
 func _ready() -> void:
@@ -69,6 +71,8 @@ func max_rank(id: String) -> int:
 			return catalog.pickup_max_rank
 		"xp_value":
 			return catalog.xp_value_max_rank
+		"plasma":
+			return 1
 	return 0
 
 
@@ -82,12 +86,16 @@ func cost_for(id: String) -> int:
 			costs = catalog.pickup_costs
 		"xp_value":
 			costs = catalog.xp_value_costs
+	if id == "plasma":
+		return 0 if plasma_unlocked else catalog.plasma_cost
 	if r >= costs.size():
 		return 0
 	return int(costs[r])
 
 
 func can_buy(id: String) -> bool:
+	if id == "plasma":
+		return (not plasma_unlocked) and level >= catalog.plasma_min_level and points >= catalog.plasma_cost
 	var r := int(ranks.get(id, 0))
 	return r < max_rank(id) and points >= cost_for(id) and cost_for(id) > 0
 
@@ -97,7 +105,10 @@ func buy(id: String) -> bool:
 		return false
 	var c := cost_for(id)
 	points -= c
-	ranks[id] = int(ranks.get(id, 0)) + 1
+	if id == "plasma":
+		plasma_unlocked = true
+	else:
+		ranks[id] = int(ranks.get(id, 0)) + 1
 	save_meta()
 	changed.emit()
 	return true
@@ -127,6 +138,8 @@ func reset_all() -> void:
 	points = 0
 	ranks = {"max_health": 0, "pickup_radius": 0, "xp_value": 0}
 	unlocked_levels = [1]
+	plasma_unlocked = false
+	heavy_weapon = "grenade"
 	save_meta()
 	changed.emit()
 
@@ -150,6 +163,23 @@ func unlock_next(cleared_id: StringName) -> void:
 
 func unlock_all() -> void:
 	unlocked_levels = [1, 2, 3]
+	plasma_unlocked = true
+	save_meta()
+	changed.emit()
+
+
+func heavy_slot() -> StringName:
+	if plasma_unlocked and heavy_weapon == "disintegrator":
+		return &"disintegrator"
+	return &"grenade"
+
+
+func set_heavy_slot(id: StringName) -> void:
+	if id == &"disintegrator" and not plasma_unlocked:
+		return
+	if id != &"grenade" and id != &"disintegrator":
+		return
+	heavy_weapon = String(id)
 	save_meta()
 	changed.emit()
 
@@ -160,7 +190,7 @@ func run_meta_xp(kills: int, seconds: float) -> float:
 
 func affordable_map() -> Dictionary:
 	var out := {}
-	for id in ["max_health", "pickup_radius", "xp_value"]:
+	for id in ["max_health", "pickup_radius", "xp_value", "plasma"]:
 		out[id] = can_buy(id)
 	return out
 
@@ -171,12 +201,15 @@ func unlock_cards(before: Dictionary) -> Array:
 		"max_health": "MAX HEALTH",
 		"pickup_radius": "PICKUP RADIUS",
 		"xp_value": "XP VALUE",
+		"plasma": "PLASMA WEAPON",
 	}
-	for id in ["max_health", "pickup_radius", "xp_value"]:
+	for id in ["max_health", "pickup_radius", "xp_value", "plasma"]:
 		var now := can_buy(id)
 		var was := bool(before.get(id, false))
 		if now and not was:
 			var r := int(ranks.get(id, 0))
+			if id == "plasma":
+				r = 0
 			out.append({
 				"id": id,
 				"name": NAMES.get(id, id),
@@ -211,6 +244,9 @@ func load_meta() -> void:
 		ranks["max_health"] = int(r.get("max_health", 0))
 		ranks["pickup_radius"] = int(r.get("pickup_radius", 0))
 		ranks["xp_value"] = int(r.get("xp_value", 0))
+	plasma_unlocked = bool(d.get("plasma_unlocked", false))
+	var hw := String(d.get("heavy_weapon", "grenade"))
+	heavy_weapon = hw if hw == "disintegrator" and plasma_unlocked else "grenade"
 	var ul: Variant = d.get("unlocked_levels", [1])
 	unlocked_levels = []
 	if typeof(ul) == TYPE_ARRAY:
@@ -228,6 +264,8 @@ func save_meta() -> void:
 		"points": points,
 		"ranks": ranks.duplicate(),
 		"unlocked_levels": unlocked_levels.duplicate(),
+		"plasma_unlocked": plasma_unlocked,
+		"heavy_weapon": heavy_weapon,
 	}
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f == null:

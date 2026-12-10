@@ -41,6 +41,9 @@ func _rebuild() -> void:
 		c.queue_free()
 	for id in IDS:
 		list.add_child(_row(id))
+	list.add_child(_plasma_row())
+	if Meta.plasma_unlocked:
+		list.add_child(_heavy_toggle())
 	UiStyle.apply_tree(list)
 
 
@@ -74,6 +77,60 @@ func _row(id: String) -> HBoxContainer:
 		Meta.buy(id)
 	)
 	row.add_child(b)
+	return row
+
+
+func _plasma_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var lab := Label.new()
+	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if Meta.plasma_unlocked:
+		lab.text = "Plasma Weapon  UNLOCKED"
+	else:
+		var need := Meta.catalog.plasma_min_level
+		lab.text = "Plasma Weapon  (account lv %d, %d pts)" % [need, Meta.catalog.plasma_cost]
+	row.add_child(lab)
+	var b := Button.new()
+	if Meta.plasma_unlocked:
+		b.text = "OWNED"
+		b.disabled = true
+	else:
+		b.text = "BUY  %d" % Meta.cost_for("plasma")
+		b.disabled = not Meta.can_buy("plasma")
+		b.pressed.connect(func() -> void:
+			AudioMgr.play_ui()
+			Meta.buy("plasma")
+		)
+	row.add_child(b)
+	return row
+
+
+func _heavy_toggle() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var lab := Label.new()
+	lab.text = "Heavy slot"
+	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(lab)
+	var g := Button.new()
+	g.text = "GRENADE"
+	g.toggle_mode = true
+	g.button_pressed = Meta.heavy_slot() == &"grenade"
+	g.pressed.connect(func() -> void:
+		AudioMgr.play_ui()
+		Meta.set_heavy_slot(&"grenade")
+	)
+	row.add_child(g)
+	var p := Button.new()
+	p.text = "PLASMA"
+	p.toggle_mode = true
+	p.button_pressed = Meta.heavy_slot() == &"disintegrator"
+	p.pressed.connect(func() -> void:
+		AudioMgr.play_ui()
+		Meta.set_heavy_slot(&"disintegrator")
+	)
+	row.add_child(p)
 	return row
 
 

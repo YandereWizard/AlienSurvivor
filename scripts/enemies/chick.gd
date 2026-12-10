@@ -24,11 +24,13 @@ var _body: Sprite2D
 var _shadow: Sprite2D
 var _col: CollisionShape2D
 var _from_egg: bool = false
+var _golden: bool = false
 
 
-static func spawn(tree: SceneTree, at: Vector2, from_egg: bool = false, on_out: Callable = Callable()) -> Chick:
+static func spawn(tree: SceneTree, at: Vector2, from_egg: bool = false, on_out: Callable = Callable(), golden: bool = false) -> Chick:
 	var c := Chick.new()
 	c._from_egg = from_egg
+	c._golden = golden
 	c._on_out = on_out
 	var parent := tree.get_first_node_in_group("entity_layer")
 	if parent == null:
@@ -41,6 +43,8 @@ static func spawn(tree: SceneTree, at: Vector2, from_egg: bool = false, on_out: 
 func _ready() -> void:
 	add_to_group("enemies")
 	add_to_group("chicks")
+	if _golden:
+		add_to_group("golden_chicks")
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	collision_layer = 2

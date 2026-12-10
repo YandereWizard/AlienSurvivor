@@ -1,6 +1,6 @@
 # PEBBLE-9: THE ADORABLE INVADER
 
-A commercially aimed **2D top-down survival roguelite** prototype (Vampire Survivors × Destroy All Humans). This repo is the first playable slice: **pitchfork farmers**, a **handheld Zapper** plus three emitter weapons, in-run XP, and a tiny meta shop — all in service of a progressive damage system that should make each kill feel incredible.
+A commercially aimed **2D top-down survival roguelite** prototype (Vampire Survivors × Destroy All Humans). This repo is the first playable slice: **pitchfork farmers**, a **handheld Zapper** plus emitter weapons (Probe, Grenade / Plasma, Cryo, Disc), in-run XP, and a tiny meta shop — all in service of a progressive damage system that should make each kill feel incredible.
 
 ## Open in Godot 4.7.2 (Windows)
 
@@ -15,7 +15,7 @@ Do not open this project in 4.3 or earlier.
 
 - Pebble-9: alien head inside a **glass ball helmet** (glass, face, and crack overlay are separate layers). Base **5 helmet HP pips** (meta Max Health can push toward 8).
 - Combo meter with Cute → Mischief → Smug → Evil faces.
-- **Zapper** (handheld, chain at level 3+), **Probe Drone** (orbiting purple), **Disintegrator** (slow green, strongest-target), **Cryo Blaster** (slow / freeze / shatter). Five levels each in data. Evolutions are hooks only.
+- **Zapper** (handheld, chain at level 3+), **Probe Drone** (360° orbit + straight spray), **Grenade Launcher** (red blinking ball, default heavy), **Disintegrator / Plasma** (meta unlock, swaps with grenade), **Cryo Blaster**, **Pink Disc**. Three trees each, **6-upgrade cap**. Evolutions are hooks only.
 - Pitchfork farmer: wind-up then a forward jab, hat-pop, cooked blue-skeleton / green-skeleton / ice-shatter finales.
 - In-run teal XP gems, HUD bar, Vampire Survivors-style 3-card level-up.
 - Meta player level 1–20 in `user://meta.json` (versioned). Title Upgrades: Max Health, Pickup Radius, XP Value. Refund / reset.

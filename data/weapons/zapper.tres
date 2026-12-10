@@ -29,9 +29,9 @@ id = &"stun"
 display_name = "Overload"
 max_rank = 6
 per_rank = 0.07
-card_line = "+7% overload chance ({from} → {to})"
-milestone_3 = "Hits can pop a soap-burst explosion."
-milestone_6 = "Chain explosions leap to nearby foes."
+card_line = "+7% overload · charge {charge_from} → {charge_to}"
+milestone_3 = "Soap-burst pops. Charge 90ms."
+milestone_6 = "INSTANT shot — no charge. Chain explosions."
 
 [resource]
 script = ExtResource("1_w")

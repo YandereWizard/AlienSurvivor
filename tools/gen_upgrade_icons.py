@@ -424,6 +424,107 @@ def cryo_permafrost() -> Image.Image:
     return img
 
 
+PINK = (244, 143, 177, 255)
+PINK_H = (255, 190, 214, 255)
+EMBER = (239, 118, 94, 255)
+GOLD = (243, 199, 94, 255)
+
+
+def grenade_new() -> Image.Image:
+    m, d = mask()
+    d.ellipse((CX - 110, CY - 90, CX + 110, CY + 130), fill=255)
+    d.rectangle((CX - 22, CY - 150, CX + 22, CY - 70), fill=255)
+    d.ellipse((CX - 40, CY - 190, CX + 40, CY - 110), fill=255)
+    return compose(outlined(m, EMBER, NAVY, 13))
+
+
+def grenade_blast() -> Image.Image:
+    m, d = mask()
+    d.ellipse((CX - 70, CY - 70, CX + 70, CY + 70), fill=255)
+    for i in range(10):
+        ang = i * math.tau / 10
+        x2 = CX + int(math.cos(ang) * 200)
+        y2 = CY + int(math.sin(ang) * 200)
+        d.line((CX, CY, x2, y2), fill=255, width=22)
+        d.ellipse((x2 - 22, y2 - 22, x2 + 22, y2 + 22), fill=255)
+    return compose(outlined(m, EMBER, NAVY, 12))
+
+
+def grenade_trigger() -> Image.Image:
+    m, d = mask()
+    d.ellipse((CX - 150, CY - 40, CX + 150, CY + 160), fill=255)
+    d.ellipse((CX - 90, CY - 180, CX + 90, CY + 20), fill=255)
+    img = compose(outlined(m, EMBER, NAVY, 12))
+    # white blink dot
+    blink, bd = mask()
+    bd.ellipse((CX - 36, CY - 150, CX + 36, CY - 78), fill=255)
+    img = compose([img, colorize(dilate(blink, 5), NAVY), colorize(blink, WHITE)])
+    return img
+
+
+def grenade_barrage() -> Image.Image:
+    m, d = mask()
+    for dx, dy, r in ((-110, 40, 78), (0, -30, 90), (110, 50, 78)):
+        d.ellipse((CX + dx - r, CY + dy - r, CX + dx + r, CY + dy + r), fill=255)
+    return compose(outlined(m, EMBER, NAVY, 12))
+
+
+def disc_new() -> Image.Image:
+    m, d = mask()
+    d.ellipse((CX - 170, CY - 170, CX + 170, CY + 170), fill=255)
+    inn, idr = mask()
+    idr.ellipse((CX - 70, CY - 70, CX + 70, CY + 70), fill=255)
+    from PIL import ImageChops
+    ring = ImageChops.subtract(m, inn)
+    return compose(outlined(ring, PINK, NAVY, 13))
+
+
+def disc_volley() -> Image.Image:
+    m, d = mask()
+    for dx, dy, r in ((-120, 40, 88), (0, -70, 88), (120, 40, 88)):
+        d.ellipse((CX + dx - r, CY + dy - r, CX + dx + r, CY + dy + r), fill=255)
+        inn = Image.new("L", (SIZE, SIZE), 0)
+        ImageDraw.Draw(inn).ellipse((CX + dx - r * 0.4, CY + dy - r * 0.4, CX + dx + r * 0.4, CY + dy + r * 0.4), fill=255)
+        from PIL import ImageChops
+        m = ImageChops.lighter(m, ImageChops.subtract(Image.new("L", (SIZE, SIZE), 0), inn) if False else m)
+    # three rings: draw outer then punch holes via subtract after
+    m, d = mask()
+    from PIL import ImageChops
+    acc = Image.new("L", (SIZE, SIZE), 0)
+    for dx, dy, r in ((-120, 40, 88), (0, -70, 88), (120, 40, 88)):
+        ring = Image.new("L", (SIZE, SIZE), 0)
+        rd = ImageDraw.Draw(ring)
+        rd.ellipse((CX + dx - r, CY + dy - r, CX + dx + r, CY + dy + r), fill=255)
+        hole = Image.new("L", (SIZE, SIZE), 0)
+        ImageDraw.Draw(hole).ellipse((CX + dx - r * 0.42, CY + dy - r * 0.42, CX + dx + r * 0.42, CY + dy + r * 0.42), fill=255)
+        acc = ImageChops.lighter(acc, ImageChops.subtract(ring, hole))
+    return compose(outlined(acc, PINK, NAVY, 12))
+
+
+def disc_orbit() -> Image.Image:
+    m, d = mask()
+    d.ellipse((CX - 40, CY - 40, CX + 40, CY + 40), fill=255)
+    d.arc((CX - 190, CY - 190, CX + 190, CY + 190), 20, 300, fill=255, width=28)
+    d.ellipse((CX + 150, CY - 90, CX + 210, CY - 30), fill=255)
+    return compose(outlined(m, PINK, NAVY, 12))
+
+
+def disc_edge() -> Image.Image:
+    m, d = mask()
+    pts = [
+        (CX, CY - 200),
+        (CX + 40, CY - 40),
+        (CX + 200, CY),
+        (CX + 40, CY + 40),
+        (CX, CY + 200),
+        (CX - 40, CY + 40),
+        (CX - 200, CY),
+        (CX - 40, CY - 40),
+    ]
+    poly(d, pts)
+    return compose(outlined(m, PINK_H, NAVY, 13))
+
+
 def heal() -> Image.Image:
     m, d = mask()
     # helmet dome
@@ -461,6 +562,14 @@ ICONS = {
     "cryo_damage.png": cryo_frost,
     "cryo_freeze.png": cryo_permafrost,
     "heal.png": heal,
+    "grenade.png": grenade_new,
+    "grenade_blast.png": grenade_blast,
+    "grenade_trigger.png": grenade_trigger,
+    "grenade_barrage.png": grenade_barrage,
+    "disc.png": disc_new,
+    "disc_volley.png": disc_volley,
+    "disc_orbit.png": disc_orbit,
+    "disc_edge.png": disc_edge,
 }
 
 LABELS = [
@@ -481,11 +590,19 @@ LABELS = [
     ("cryo_damage.png", "Frost"),
     ("cryo_freeze.png", "Permafrost"),
     ("heal.png", "Heal"),
+    ("grenade.png", "Grenade"),
+    ("grenade_blast.png", "Blast"),
+    ("grenade_trigger.png", "Trigger"),
+    ("grenade_barrage.png", "Barrage"),
+    ("disc.png", "Disc"),
+    ("disc_volley.png", "Volley"),
+    ("disc_orbit.png", "Orbit"),
+    ("disc_edge.png", "Edge"),
 ]
 
 
 def contact_sheet() -> None:
-    cols, rows = 5, 4
+    cols, rows = 5, 5
     cell = 280
     pad = 24
     sheet = Image.new("RGBA", (cols * cell + pad * 2, rows * cell + pad * 2 + 20), (37, 53, 76, 255))

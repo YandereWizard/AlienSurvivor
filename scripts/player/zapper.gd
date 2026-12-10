@@ -32,6 +32,11 @@ var _kick: float = 0.0
 var _flip: bool = false
 var _add_mat: CanvasItemMaterial
 var _idle_t: float = 0.0
+var _charging: bool = false
+var _charge_left: float = 0.0
+var _charge_need: float = 0.0
+var _charge_fx: Node2D
+var _charge_sfx: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -58,6 +63,7 @@ func _apply_visuals() -> void:
 	_build_hold_anim()
 	_build_flash_anim()
 	_build_bulb()
+	_build_charge_fx()
 
 
 func _build_hold_anim() -> void:
@@ -157,14 +163,67 @@ func _physics_process(delta: float) -> void:
 			_hold_anim.play("idle")
 	_sync_muzzle()
 	_pulse_bulb(delta)
+	_tick_charge_fx(delta)
 
 	_cooldown = maxf(_cooldown - delta, 0.0)
+	if _charging:
+		_charge_left = maxf(_charge_left - delta, 0.0)
+		if _charge_left <= 0.0:
+			_finish_charge(st)
+		return
 	if _target and _cooldown <= 0.0 and not _firing:
-		_begin_fire(st)
+		_try_fire(st)
 
 
-func _begin_fire(st: WeaponRuntime) -> void:
+func hush() -> void:
+	if _charge_sfx and _charge_sfx.playing:
+		_charge_sfx.stop()
+	if _charge_fx:
+		_charge_fx.visible = false
+		_charge_fx.queue_redraw()
+
+
+func _try_fire(st: WeaponRuntime) -> void:
+	var charge := _charge_duration(st)
+	_pending = st
+	# Cooldown starts with the charge so 2.15 rps is preserved — charge overlaps
+	# the cycle instead of adding to it.
 	_cooldown = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
+	if charge <= 0.001:
+		_begin_fire(st, true)
+		return
+	_charging = true
+	_charge_left = charge
+	_charge_need = charge
+	_play_charge_sfx(st, charge)
+	if _charge_fx:
+		_charge_fx.visible = true
+
+
+func _charge_duration(st: WeaponRuntime) -> float:
+	var c := st.charge_time
+	if c <= 0.001:
+		return 0.0
+	var rps := maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
+	var cycle := 1.0 / rps
+	var base_rps := 2.15
+	if rps > base_rps:
+		c *= base_rps / rps
+	return minf(c, cycle * 0.42)
+
+
+func _finish_charge(st: WeaponRuntime) -> void:
+	_charging = false
+	if _charge_sfx and _charge_sfx.playing:
+		_charge_sfx.stop()
+	if _charge_fx:
+		_charge_fx.visible = false
+	_begin_fire(st, true)
+
+
+func _begin_fire(st: WeaponRuntime, cd_started: bool = false) -> void:
+	if not cd_started:
+		_cooldown = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
 	_pending = st
 	_shot_done = false
 	_firing = true
@@ -231,6 +290,77 @@ func _commit_shot() -> void:
 		_chain_from(first, st)
 
 
+func _build_charge_fx() -> void:
+	_charge_fx = ChargeOrb.new()
+	_charge_fx.name = "ChargeOrb"
+	_charge_fx.visible = false
+	_charge_fx.z_index = 8
+	muzzle.add_child(_charge_fx)
+	_charge_sfx = AudioStreamPlayer.new()
+	_charge_sfx.bus = "SFX"
+	_charge_sfx.max_polyphony = 1
+	if ResourceLoader.exists("res://audio/sfx/zap_charge.wav"):
+		_charge_sfx.stream = load("res://audio/sfx/zap_charge.wav")
+	add_child(_charge_sfx)
+
+
+func _play_charge_sfx(st: WeaponRuntime, charge: float) -> void:
+	if _charge_sfx == null or _charge_sfx.stream == null:
+		return
+	var rps := maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
+	# Mute/thin at high fire rate so the whine doesn't drone.
+	if rps >= 4.4 or charge < 0.05:
+		return
+	if _charge_sfx.playing:
+		_charge_sfx.stop()
+	_charge_sfx.pitch_scale = clampf(0.92 + (0.18 - charge) * 0.8, 0.85, 1.15)
+	var vol := -22.0
+	if rps >= 3.2:
+		vol = -28.0
+	_charge_sfx.volume_db = vol
+	_charge_sfx.play()
+
+
+func _tick_charge_fx(_delta: float) -> void:
+	if _charge_fx == null:
+		return
+	if not _charging:
+		if _charge_fx.visible:
+			_charge_fx.visible = false
+		return
+	var u := 1.0 - clampf(_charge_left / maxf(_charge_need, 0.001), 0.0, 1.0)
+	(_charge_fx as ChargeOrb).set_charge(u)
+	_charge_fx.visible = true
+	if _bulb:
+		_bulb.modulate.a = lerpf(0.4, 0.95, u)
+		_bulb.scale = Vector2.ONE * lerpf(0.26, 0.48, u * u)
+	if _light:
+		_light.energy = lerpf(0.5, 1.15, u)
+
+
+class ChargeOrb extends Node2D:
+	var u: float = 0.0
+
+	func set_charge(p_u: float) -> void:
+		u = clampf(p_u, 0.0, 1.0)
+		queue_redraw()
+
+	func _draw() -> void:
+		var r := lerpf(3.5, 9.5, u)
+		var core := Color(0.72, 0.95, 1.0, 0.35 + 0.55 * u)
+		draw_circle(Vector2.ZERO, r, core)
+		draw_arc(Vector2.ZERO, r + 2.0, 0.0, TAU, 20, Color(0.55, 0.9, 1.0, 0.25 + 0.5 * u), 1.4, true)
+		# Converging sparks.
+		var n := 5
+		for i in n:
+			var ang := TAU * float(i) / float(n) + u * 2.2
+			var outer := Vector2.from_angle(ang) * lerpf(16.0, 7.0, u)
+			var inner := Vector2.from_angle(ang) * (r + 1.0)
+			draw_line(outer, inner, Color(0.7, 0.95, 1.0, 0.25 + 0.55 * u), 1.1, true)
+		if u > 0.72:
+			draw_circle(Vector2.ZERO, r * 0.45, Color(1, 1, 1, (u - 0.72) / 0.28))
+
+
 func _play_muzzle_flash() -> void:
 	if _flash_anim:
 		_flash_anim.visible = true
@@ -269,7 +399,7 @@ func _flare_bulb() -> void:
 
 
 func _pulse_bulb(delta: float) -> void:
-	if _firing or _bulb == null:
+	if _firing or _charging or _bulb == null:
 		return
 	_idle_t += delta
 	var u := 0.5 + 0.5 * sin(_idle_t * TAU * 2.0)

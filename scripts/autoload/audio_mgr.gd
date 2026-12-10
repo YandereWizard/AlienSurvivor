@@ -3,6 +3,11 @@ extends Node
 
 const SFX := {
 	&"zap_shot": "res://audio/sfx/zap_shot.wav",
+	&"zap_charge": "res://audio/sfx/zap_charge.wav",
+	&"grenade_thump": "res://audio/sfx/grenade_thump.wav",
+	&"grenade_boom": "res://audio/sfx/grenade_boom.wav",
+	&"disc_throw": "res://audio/sfx/disc_throw.wav",
+	&"disc_hit": "res://audio/sfx/disc_hit.wav",
 	&"zap_chain": "res://audio/sfx/zap_chain.wav",
 	&"zap_shock": "res://audio/sfx/zap_shock.wav",
 	&"hit": "res://audio/sfx/hit.wav",
@@ -67,6 +72,10 @@ const CAP := {
 	&"hit": 6,
 	&"gun_pop": 4,
 	&"zap_shot": 5,
+	&"zap_charge": 1,
+	&"grenade_boom": 4,
+	&"disc_throw": 3,
+	&"disc_hit": 6,
 	&"xp_pickup": 4,
 	&"magnet_chime": 6,
 	&"corn_rustle": 2,

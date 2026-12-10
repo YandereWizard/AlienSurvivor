@@ -28,6 +28,6 @@ arena_size = 12000.0
 music_id = &"level_1"
 show_police_cars = false
 mix_ids = Array[StringName]([&"farmer", &"bubble_1", &"chick"])
-mix_weights = Array[float]([0.62, 0.26, 0.12])
+mix_weights = Array[float]([0.54, 0.34, 0.12])
 cow_count = 16
 cow_health_drop_chance = 0.1

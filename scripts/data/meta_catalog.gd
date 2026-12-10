@@ -16,3 +16,5 @@ extends Resource
 @export var xp_value_costs: Array[int] = [1, 1, 1, 2, 2]
 @export var xp_value_pct_per_rank: float = 0.12
 @export var helmet_pip_cap: int = 8
+@export var plasma_cost: int = 3
+@export var plasma_min_level: int = 6

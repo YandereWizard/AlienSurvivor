@@ -2,19 +2,25 @@ class_name Arsenal
 extends Node2D
 ## Non-handheld weapons: orbiting probes + floating emitters with idle/fire VFX.
 
-const ORBIT_R := 30.0
+const ORBIT_R := 52.0
 const FOLDERS := {
 	&"disintegrator": "res://art/weapons/disintegrator",
 	&"probe": "res://art/weapons/probe",
 	&"cryo": "res://art/weapons/cryo",
+	&"grenade": "res://art/weapons/grenade",
+	&"disc": "res://art/weapons/disc",
 }
 const EMITTER_POS := {
 	&"disintegrator": Vector2(16, -18),
+	&"grenade": Vector2(16, -18),
 	&"cryo": Vector2(-16, -14),
+	&"disc": Vector2(-14, -20),
 }
 const TINT := {
 	&"disintegrator": Color("5CE0A8"),
 	&"cryo": Color("8CE8FF"),
+	&"grenade": Color("EF765E"),
+	&"disc": Color("F48FB1"),
 }
 
 var _probe_drones: Array[Sprite2D] = []
@@ -25,6 +31,7 @@ var _cd: Dictionary = {}
 var _kick: Dictionary = {}
 var _orbit_t: float = 0.0
 var _mist: Array[Sprite2D] = []
+var _motes: Array[Sprite2D] = []
 var _add_mat: CanvasItemMaterial
 
 
@@ -39,6 +46,11 @@ func hush() -> void:
 		if is_instance_valid(m):
 			m.queue_free()
 	_mist.clear()
+	for m in _motes:
+		if is_instance_valid(m):
+			m.visible = false
+			m.queue_free()
+	_motes.clear()
 	for id in _flashes.keys():
 		for f in _flashes[id]:
 			if is_instance_valid(f):
@@ -50,13 +62,19 @@ func hush() -> void:
 func rebuild() -> void:
 	_sync_probes()
 	_sync_emitter(&"disintegrator")
+	_sync_emitter(&"grenade")
 	_sync_emitter(&"cryo")
+	_sync_emitter(&"disc")
 	_cd[&"probe"] = 0.0
 	_cd[&"disintegrator"] = 0.0
+	_cd[&"grenade"] = 0.0
 	_cd[&"cryo"] = 0.0
+	_cd[&"disc"] = 0.0
 	_kick[&"probe"] = 0.0
 	_kick[&"disintegrator"] = 0.0
+	_kick[&"grenade"] = 0.0
 	_kick[&"cryo"] = 0.0
+	_kick[&"disc"] = 0.0
 
 
 func _sync_probes() -> void:
@@ -172,7 +190,9 @@ func _physics_process(delta: float) -> void:
 	_place_probes()
 	_tick_weapon(&"probe", delta)
 	_tick_weapon(&"disintegrator", delta)
+	_tick_weapon(&"grenade", delta)
 	_tick_weapon(&"cryo", delta)
+	_tick_weapon(&"disc", delta)
 	_idle_fx(delta)
 
 
@@ -180,11 +200,12 @@ func _place_probes() -> void:
 	var n := _probe_drones.size()
 	if n == 0:
 		return
-	var kick := float(_kick.get(&"probe", 0.0))
+	var st := WeaponCatalog.resolve(&"probe")
+	var spin := st.orbit_speed if st.orbit_speed > 0.1 else 2.4
 	for i in n:
-		var ang := _orbit_t * 2.2 + TAU * float(i) / float(n)
+		var ang := _orbit_t * spin + TAU * float(i) / float(n)
 		var bob := sin(_orbit_t * 3.4 + float(i) * 1.1) * 2.4
-		_probe_drones[i].position = Vector2(cos(ang), sin(ang) * 0.72) * (ORBIT_R - kick) + Vector2(0, bob)
+		_probe_drones[i].position = Vector2(cos(ang), sin(ang)) * ORBIT_R + Vector2(0, bob)
 		_probe_drones[i].rotation = ang + PI * 0.5
 		var glow := _probe_drones[i].get_node_or_null("Glow") as Sprite2D
 		if glow:
@@ -195,14 +216,14 @@ func _place_probes() -> void:
 
 
 func _idle_fx(delta: float) -> void:
-	for id in [&"disintegrator", &"cryo"]:
+	for id in [&"disintegrator", &"grenade", &"cryo", &"disc"]:
 		var s: Sprite2D = _emitters.get(id)
 		if s == null or not s.visible:
 			continue
-		var base: Vector2 = EMITTER_POS[id]
+		var base: Vector2 = EMITTER_POS.get(id, Vector2.ZERO)
 		var kick := float(_kick.get(id, 0.0))
 		var bob := sin(_orbit_t * 3.0 + float(id.hash() % 7)) * 2.0
-		s.position = base + Vector2(-kick if id == &"disintegrator" else kick * 0.4, bob)
+		s.position = base + Vector2(-kick if id == &"disintegrator" or id == &"grenade" else kick * 0.4, bob)
 		var glow := s.get_node_or_null("Glow") as Sprite2D
 		if glow:
 			var pulse := 0.5 + 0.5 * sin(_orbit_t * (4.2 if id == &"disintegrator" else 2.6))
@@ -210,6 +231,7 @@ func _idle_fx(delta: float) -> void:
 			glow.scale = Vector2.ONE * lerpf(1.08, 1.22, pulse)
 	if Game.owns_weapon(&"cryo"):
 		_tick_mist(delta)
+	_tick_motes(delta)
 
 
 func _tick_mist(_delta: float) -> void:
@@ -238,6 +260,48 @@ func _tick_mist(_delta: float) -> void:
 		)
 
 
+func _tick_motes(_delta: float) -> void:
+	var cap := 6
+	if _motes.size() >= cap:
+		return
+	for id in [&"disintegrator", &"grenade", &"cryo", &"disc"]:
+		if not Game.owns_weapon(id):
+			continue
+		if _motes.size() >= cap:
+			return
+		if randf() > 0.07:
+			continue
+		var host: Sprite2D = _emitters.get(id)
+		if host == null or not host.visible:
+			continue
+		var m := Sprite2D.new()
+		var tex := "res://art/vfx/spark.png"
+		if id == &"cryo" and ResourceLoader.exists("res://art/weapons/cryo/mist.png"):
+			tex = "res://art/weapons/cryo/mist.png"
+		if ResourceLoader.exists(tex):
+			m.texture = load(tex) as Texture2D
+		m.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		m.material = _add_mat
+		m.z_index = 4
+		m.scale = Vector2(0.28, 0.28) if id == &"disintegrator" else Vector2(0.34, 0.34)
+		m.modulate = TINT[id]
+		m.modulate.a = 0.7
+		add_child(m)
+		var ang := randf() * TAU
+		var r := randf_range(10.0, 18.0)
+		m.global_position = host.global_position + Vector2.from_angle(ang) * r
+		_motes.append(m)
+		var dest := host.global_position + Vector2.from_angle(ang + 1.6).normalized() * (r + 6.0)
+		var tw := m.create_tween()
+		tw.tween_property(m, "global_position", dest, 0.38)
+		tw.parallel().tween_property(m, "modulate:a", 0.0, 0.38)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(m):
+				_motes.erase(m)
+				m.queue_free()
+		)
+
+
 func _tick_weapon(id: StringName, delta: float) -> void:
 	if not Game.owns_weapon(id):
 		return
@@ -250,19 +314,26 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 	if id == &"probe":
 		if _probe_drones.is_empty():
 			return
-		var fired := false
+		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
+		_kick[id] = 3.0
 		for drone in _probe_drones:
-			target = _nearest(drone.global_position, st.attack_range)
-			if target == null:
-				continue
-			_fire_bolt(id, st, drone.global_position, target, drone)
-			fired = true
-		if fired:
-			_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
-			_kick[id] = 3.0
+			_fire_probe_burst(drone, st)
 		return
 	var host: Node2D = _emitters.get(id)
 	origin = host.global_position if host else global_position
+	if id == &"grenade":
+		var land := _cluster_point(origin, st.attack_range)
+		if land.x > 900000.0:
+			return
+		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
+		_kick[id] = 4.0
+		_fire_grenades(st, origin, land, host)
+		return
+	if id == &"disc":
+		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
+		_kick[id] = 3.0
+		_fire_discs(st, origin, host)
+		return
 	if id == &"disintegrator":
 		target = _strongest_or_nearest(origin, st.attack_range)
 	else:
@@ -311,6 +382,111 @@ func _fire_bolt(id: StringName, st: WeaponRuntime, origin: Vector2, target: Node
 		Bolt.spawn(get_tree(), origin + Vector2(0, 10), target, st.damage * Game.buff_damage_mult() * 0.7, st.projectile_speed, opts2)
 
 
+func _fire_probe_burst(drone: Node2D, st: WeaponRuntime) -> void:
+	if drone == null or not is_instance_valid(drone):
+		return
+	var n := clampi(st.burst_count, 2, 5)
+	var live := maxi(_probe_drones.size(), 1)
+	if live * n > 24:
+		n = maxi(2, int(floor(24.0 / float(live))))
+	var base := drone.rotation + randf_range(-0.08, 0.08)
+	var origin := drone.global_position
+	var dmg := st.damage * Game.buff_damage_mult()
+	var spd := st.projectile_speed
+	var opts := {
+		"kind": &"probe",
+		"effect": WeaponCatalog.effect_of(&"probe"),
+		"pierce": st.pierce,
+		"status": _status(&"probe", st),
+		"home": false,
+		"life": 0.45,
+		"tier": 1.0,
+		"scale": 0.85,
+	}
+	AudioMgr.play(&"probe_shot", 0.1, -8.0)
+	_play_muzzle(&"probe", drone, null, 1.0)
+	for i in n:
+		var ang := base + TAU * float(i) / float(n) + randf_range(-0.1, 0.1)
+		var shot := opts.duplicate()
+		shot["dir"] = Vector2.from_angle(ang)
+		Bolt.spawn(get_tree(), origin, null, dmg, spd, shot)
+
+
+func _fire_grenades(st: WeaponRuntime, origin: Vector2, land: Vector2, host: Node2D) -> void:
+	var n := clampi(st.grenade_count, 1, 3)
+	AudioMgr.play(&"grenade_thump", 0.06, -12.0)
+	Vfx.muzzle_bloom(&"grenade", origin)
+	_play_muzzle(&"grenade", host, null, 1.0)
+	var dmg := st.damage * Game.buff_damage_mult()
+	var splash := st.splash_radius
+	if splash < 8.0:
+		splash = 70.0
+	var opts := {
+		"arc": st.arc_time,
+		"blink": st.blink_time,
+		"knock": st.knock_force,
+		"pool_time": st.pool_time,
+		"pool_tick": st.pool_tick,
+		"pool_dps": st.pool_dps,
+	}
+	for i in n:
+		var dest := land
+		if n > 1:
+			var side := float(i) - float(n - 1) * 0.5
+			var along := (land - origin)
+			if along.length_squared() < 16.0:
+				along = Vector2.RIGHT * 80.0
+			var perp := Vector2(-along.y, along.x).normalized()
+			dest = land + perp * side * 46.0 + along.normalized() * side * 8.0
+			opts = opts.duplicate()
+			opts["arc"] = st.arc_time + side * 0.04
+		Grenade.launch(get_tree(), origin, dest, dmg, splash, opts)
+
+
+func _fire_discs(st: WeaponRuntime, origin: Vector2, host: Node2D) -> void:
+	var n := clampi(st.burst_count, 1, 4)
+	AudioMgr.play(&"disc_throw", 0.08, -14.0)
+	_play_muzzle(&"disc", host, null, 1.0)
+	Vfx.muzzle_bloom(&"disc", origin)
+	var dmg := st.damage * Game.buff_damage_mult()
+	for i in n:
+		var ang := _orbit_t * 0.7 + TAU * float(i) / float(n)
+		PinkDisc.launch(get_tree(), origin, ang, dmg, {
+			"life": st.arc_time if st.arc_time > 0.4 else 2.2,
+			"pierce": st.pierce,
+			"radius": 88.0 + float(st.pierce) * 6.0,
+			"spin": 4.0,
+		})
+
+
+func _cluster_point(from: Vector2, radius: float) -> Vector2:
+	var best: Node2D = null
+	var best_score := -1.0
+	var r2 := radius * radius
+	var foes: Array = get_tree().get_nodes_in_group("enemies")
+	for n in foes:
+		if n == null or not is_instance_valid(n):
+			continue
+		if n.has_method("is_targetable") and not n.is_targetable():
+			continue
+		var d2: float = from.distance_squared_to(n.global_position)
+		if d2 > r2:
+			continue
+		var near := 1
+		for o in foes:
+			if o == n or o == null or not is_instance_valid(o):
+				continue
+			if n.global_position.distance_squared_to(o.global_position) < 78.0 * 78.0:
+				near += 1
+		var score := float(near) * 10000.0 - d2
+		if score > best_score:
+			best_score = score
+			best = n
+	if best == null:
+		return Vector2(1000000, 1000000)
+	return best.global_position
+
+
 func _play_muzzle(id: StringName, host: Node2D, target: Node2D, tier: float) -> void:
 	var flash: AnimatedSprite2D = null
 	if host:
@@ -330,6 +506,13 @@ func _play_muzzle(id: StringName, host: Node2D, target: Node2D, tier: float) -> 
 	flash.modulate = Color(1, 1, 1, 1)
 	flash.play("flash")
 	flash.frame = 0
+	if id == &"disintegrator" or id == &"cryo":
+		var grow := 1.25 if id == &"disintegrator" else 1.15
+		flash.scale = Vector2.ONE * clampf(tier, 1.0, 1.8) * 0.72
+		var tw := flash.create_tween()
+		tw.tween_property(flash, "scale", Vector2.ONE * clampf(tier, 1.0, 1.8) * grow, 0.06)
+		if host:
+			Vfx.muzzle_bloom(id, host.global_position)
 
 
 func _status(id: StringName, st: WeaponRuntime) -> Dictionary:

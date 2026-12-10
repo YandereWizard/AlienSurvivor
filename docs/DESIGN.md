@@ -108,23 +108,25 @@ Live knobs: `res://data/tuning/game_tuning.tres` and **F1**.
 | Slot | Who | Notes |
 |------|-----|-------|
 | Player | Pebble-9 | WASD / arrows / left stick. Helmet HP pips (5 base, meta can push toward **8**). **Alien head** + **glass ball helmet** as separate layers; **gentle hairline cracks sit on the glass**, not the face. **Face is combo-mood only** — damage never swaps expression. Holds **only the Zapper**. |
-| Weapons | Zapper, Probe Drone, Disintegrator, Cryo | Each has **three ranked paths (0–5)** in `data/weapons/*.tres`. Displayed weapon level = **sum of path ranks** (cap 15). Zapper is the handheld and **hits 2 by default** (primary + 1 chain hop). Probe / Disintegrator / Cryo fire from `art/fx/` emitters. `evolution_id` is a hook only — evolutions are out of scope. |
+| Weapons | Zapper, Probe Drone, Grenade Launcher (default heavy), Disintegrator (plasma meta unlock), Cryo, Pink Disc | Each has **three ranked paths (0–6)** in `data/weapons/*.tres`. Displayed weapon level = **sum of path ranks** (cap **6**). Zapper is the handheld. Grenade and Plasma share one heavy slot. Probe / Grenade / Plasma / Cryo / Disc fire from emitters. `evolution_id` is a hook only. |
 | Enemy | Pitchfork farmer | Wind-up, then a **forward jab/thrust** with slightly longer reach. Off-screen waves, separation, run wobble. |
 | XP | In-run gems | Teal small / medium / large. Magnet inside pickup radius. HUD bar. On level-up: **pause + 3 random cards** (new weapon or upgrade), flash + sting. Curve: `xp_base * level^xp_exponent` on `GameTuning`. |
 | Meta | Player 1–20 | Survives in `user://meta.json` (`version` field). Runs award meta XP (kills + time) with an animated fill on the death summary. Each meta level grants **1 upgrade point**. Title **Upgrades** opens a **dedicated scene** (Back to title): Max Health (+1 pip/rank, cap 8), Pickup Radius (+%), XP Value (+%). Costs/ranks in `data/meta/catalog.tres`. Refund + reset. F1 grants meta XP or resets. |
 
 ## Weapons (three paths each)
 
-Combat reads `WeaponCatalog.resolve(id)` → `WeaponRuntime`, applying the run's path ranks from `Game.run_loadout`. Displayed **weapon level = sum of the three path ranks** (each 0–5, cap 15).
+Combat reads `WeaponCatalog.resolve(id)` → `WeaponRuntime`, applying the run's path ranks from `Game.run_loadout`. Displayed **weapon level = sum of the three path ranks** (each 0–6, **cap 6**).
 
 Level-up cards show the **weapon icon**, **path name**, **current → next rank**, and a **one-line effect**. New-weapon cards still appear while loadout slots remain (`Game.MAX_WEAPON_SLOTS`).
 
-| Id | Fantasy | How it fires | Finisher | Paths (0–5) |
+| Id | Fantasy | How it fires | Finisher | Paths (0–6, cap 6) |
 |----|---------|--------------|----------|-------------|
-| `zapper` | Tiny teal pistol | Handheld, nearest + **1 chain hop** by default | Blue skeleton + cooked | More Targets (+1 hop/rank), More Damage, Stun Chance (% brief stun + stars) |
-| `probe` | Purple orbiting pals | Auto-fire from each drone | Electric burst | More Drones, More Damage, **Mark Chance** (marked take +25% damage — chosen over Burn) |
-| `disintegrator` | Slow heavy lime blasts | Floating emitter; **strongest else nearest** | Green skeleton + crumble | Bigger Blast (splash), More Damage, Disintegrate Chance (% instant green shock on **non-elites**) |
-| `cryo` | Icy cyan | Floating emitter, nearest | Ice shatter on frozen | **Pierce** (+1/rank — chosen over extra projectiles), More Damage, Freeze Chance (% full freeze on hit; shatter stays) |
+| `zapper` | Tiny teal pistol | Handheld, nearest. Overload shortens muzzle charge to instant at rank 6. | Blue skeleton + cooked | Chain, Voltage, Overload |
+| `probe` | Purple orbiting pals | Full 360° orbit (r=52). Periodic **straight** 2–3 bullet spray, no homing. | Electric burst | Swarm, Needle, Tag |
+| `grenade` | Red blinking ball | Lobs at clusters, blinks, AoE. Trigger adds an ember linger pool. Default heavy. | Cooked splash | Blast (radius+dmg), Trigger (blink+pool), Barrage (multi-throw) |
+| `disintegrator` | Slow heavy lime blasts | Floating emitter; **strongest else nearest**. Meta unlock; swaps with grenade. | Green skeleton + crumble | Blast, Payload, Shatter |
+| `cryo` | Icy cyan | Floating emitter, nearest | Ice shatter on frozen | Hail, Frost, Permafrost |
+| `disc` | Pink looping discs | Orbits Pebble then vanishes | Pink spark | Volley, Orbit, Edge |
 
 Stun duration is `GameTuning.stun_time`. Probe **Mark** is a purple tick, not a burn DoT.
 
@@ -143,9 +145,9 @@ Do not hardcode stats in the script. Read `EnemyData` and let `GameTuning` overr
 ## Meta (`user://meta.json`)
 
 ```
-{ "version": 2, "level": 1, "xp": 0, "points": 0,
+{ "version": 3, "level": 1, "xp": 0, "points": 0,
   "ranks": { "max_health": 0, "pickup_radius": 0, "xp_value": 0 },
-  "unlocked_levels": [1] }
+  "unlocked_levels": [1], "plasma_unlocked": false, "heavy_weapon": "grenade" }
 ```
 
 Curve and shop numbers: `data/meta/catalog.tres` (`MetaCatalog`). Autoload `Meta` load/saves. Title shows level + points. Death screen animates the XP bar.

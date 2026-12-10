@@ -67,6 +67,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Vfx.sweep_live()
+	GoldenEgg.clear_live()
 	Vfx.unbind()
 	Bolt.clear_pool()
 	XpGem.clear_pool()
@@ -116,6 +117,7 @@ func _on_level_up() -> void:
 
 
 func _on_died() -> void:
+	GoldenEgg.clear_live()
 	Vfx.sweep_live()
 	HitStop.cancel()
 	Engine.time_scale = 1.0
@@ -131,6 +133,7 @@ func _on_died() -> void:
 
 
 func _on_won() -> void:
+	GoldenEgg.clear_live()
 	Vfx.sweep_live()
 	HitStop.cancel()
 	Engine.time_scale = 1.0

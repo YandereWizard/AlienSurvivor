@@ -40,6 +40,10 @@ func upgrade_accent(id: StringName) -> Color:
 	match id:
 		&"zapper":
 			return Color("51BFB4")
+		&"grenade":
+			return Color("EF765E")
+		&"disc":
+			return Color("F48FB1")
 		&"disintegrator":
 			return Color("8CE85A")
 		&"probe":
@@ -315,7 +319,7 @@ func apply_offer(offer: Dictionary) -> void:
 func build_offers() -> Array[Dictionary]:
 	var pool: Array[Dictionary] = []
 	var slots_left := owned_weapon_count() < MAX_WEAPON_SLOTS
-	for id in WeaponCatalog.ORDER:
+	for id in WeaponCatalog.offer_ids():
 		var data := WeaponCatalog.get_data(id)
 		if data == null:
 			continue

@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+
+[sub_resource type="Resource" id="p_blast"]
+script = ExtResource("2_p")
+id = &"blast"
+display_name = "Blast"
+max_rank = 6
+per_rank = 0.0
+card_line = "+10 blast radius and +3 damage ({from} → {to})"
+milestone_3 = "Shockwave punches wider and hits harder."
+milestone_6 = "Huge red nova. Nearby foes take the full brunt."
+
+[sub_resource type="Resource" id="p_trigger"]
+script = ExtResource("2_p")
+id = &"trigger"
+display_name = "Trigger"
+max_rank = 6
+per_rank = 0.0
+card_line = "Blink {blink_from} → {blink_to} plus a linger pool"
+milestone_3 = "Hotter ember pool under the blast."
+milestone_6 = "Shortest visible blink (~0.4s) and a long burn pool."
+
+[sub_resource type="Resource" id="p_barrage"]
+script = ExtResource("2_p")
+id = &"barrage"
+display_name = "Barrage"
+max_rank = 6
+per_rank = 0.0
+card_line = "More red balls per throw ({from} → {to})"
+milestone_3 = "Lob two balls on spread arcs."
+milestone_6 = "Three balls fan out across the cluster."
+
+[resource]
+script = ExtResource("1_w")
+id = &"grenade"
+display_name = "Grenade Launcher"
+blurb = "Lobs a red ball at enemy clusters. It lands, blinks, then explodes."
+projectile_scene = "res://scripts/combat/grenade.gd"
+emitter_sprite = "res://art/fx/grenade_pod.png"
+icon = "res://art/ui/upgrade_icons/grenade.png"
+kill_effect_id = &"cooked"
+evolution_id = &""
+max_path_sum = 6
+base_damage = 22.0
+base_fire_rate = 0.85
+base_range = 260.0
+base_speed = 280.0
+base_chain = 0
+base_drones = 0
+base_pierce = 0
+paths = Array[WeaponPath]([SubResource("p_blast"), SubResource("p_trigger"), SubResource("p_barrage")])

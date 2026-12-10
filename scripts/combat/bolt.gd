@@ -35,6 +35,7 @@ var _home: bool = true
 var _visual_only: bool = false
 var _tier: float = 1.0
 var _glow: Sprite2D
+var _tracer: Line2D
 
 
 static func spawn(tree: SceneTree, origin: Vector2, target: Node2D, damage: float, speed: float, opts: Dictionary = {}) -> Bolt:
@@ -96,7 +97,7 @@ func _activate(origin: Vector2, target: Node2D, damage: float, speed: float, opt
 	_splash = float(opts.get("splash", 0.0))
 	_status = opts.get("status", {})
 	_hit.clear()
-	_home = true
+	_home = bool(opts.get("home", true))
 	_visual_only = bool(opts.get("visual_only", false))
 	_tier = float(opts.get("tier", 1.0))
 	visible = true
@@ -124,11 +125,66 @@ func _activate(origin: Vector2, target: Node2D, damage: float, speed: float, opt
 		else:
 			_glow.visible = false
 	set_physics_process(true)
-	if target and is_instance_valid(target):
+	if opts.has("dir"):
+		_dir = (opts["dir"] as Vector2)
+		if _dir.length_squared() > 0.0001:
+			_dir = _dir.normalized()
+	elif target and is_instance_valid(target):
 		_dir = (target.global_position - origin).normalized()
 	if _dir == Vector2.ZERO:
 		_dir = Vector2.RIGHT
 	rotation = _dir.angle()
+	_style_projectile()
+
+
+func _style_projectile() -> void:
+	# Zapper bolt/chain look stays as-is. Probe/Disintegrator/Cryo get a soft core,
+	# crisp edge, and a short additive tracer that dies with the pooled bolt.
+	var spr := get_node_or_null("Sprite") as Sprite2D
+	if _kind == &"zapper":
+		if _tracer:
+			_tracer.visible = false
+		return
+	if spr:
+		spr.centered = true
+	if _glow:
+		match String(_kind):
+			"disintegrator":
+				_glow.modulate = Color(0.55, 0.95, 0.82, 0.58)
+				_glow.scale = Vector2(1.55, 1.2)
+			"cryo":
+				_glow.modulate = Color(0.75, 0.96, 1.0, 0.62)
+				_glow.scale = Vector2(1.5, 1.18)
+			"probe":
+				_glow.modulate = Color(0.78, 0.86, 1.0, 0.55)
+				_glow.scale = Vector2(1.35, 1.12)
+			_:
+				_glow.scale = Vector2.ONE
+	_ensure_tracer()
+	if _tracer:
+		_tracer.visible = true
+		match String(_kind):
+			"disintegrator":
+				_tracer.default_color = Color(0.42, 0.92, 0.78, 0.7)
+			"cryo":
+				_tracer.default_color = Color(0.72, 0.95, 1.0, 0.75)
+			_:
+				_tracer.default_color = Color(0.7, 0.82, 1.0, 0.65)
+
+
+func _ensure_tracer() -> void:
+	if _tracer != null:
+		return
+	_tracer = Line2D.new()
+	_tracer.name = "Tracer"
+	_tracer.width = 2.4
+	_tracer.antialiased = true
+	_tracer.z_index = -2
+	_tracer.points = PackedVector2Array([Vector2(-16, 0), Vector2(2, 0)])
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_tracer.material = add
+	add_child(_tracer)
 
 
 func _physics_process(delta: float) -> void:
@@ -210,6 +266,8 @@ func _release() -> void:
 	set_physics_process(false)
 	set_deferred("monitoring", false)
 	visible = false
+	if _tracer:
+		_tracer.visible = false
 	_target = null
 	_hit.clear()
 	if self in _pool:

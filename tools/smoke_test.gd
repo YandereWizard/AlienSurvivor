@@ -428,8 +428,8 @@ func _run() -> void:
 		stop_t += step
 	_check(errors, stop_t >= 0.04 and stop_t <= 0.09, "stops in ~0.05–0.08s")
 	_check(errors, is_equal_approx(Tuning.data.xp_base, 6.0) and is_equal_approx(Tuning.data.xp_exponent, 1.18), "XP curve aims ~6 main-weapon upgrades by boss")
-	_check(errors, is_equal_approx(Tuning.data.bubble_spawn_weight, 1.55), "bubble spawn weight raised")
-	_check(errors, Tuning.data.bubble_size_mult <= 0.75 and Tuning.data.bubble_size_mult >= 0.70, "bubbles ~70–75% size")
+	_check(errors, is_equal_approx(Tuning.data.bubble_spawn_weight, 2.25), "bubble spawn weight raised")
+	_check(errors, Tuning.data.bubble_size_mult <= 0.40 and Tuning.data.bubble_size_mult >= 0.32, "bubbles ~36% size")
 	_check(errors, Tuning.data.bubble_speed_mult >= 1.15 and Tuning.data.bubble_speed_mult <= 1.20, "bubble drift +15–20%")
 	_check(errors, Tuning.data.director_enabled and is_equal_approx(Tuning.data.director_max_boost, 1.35), "director on, +35% cap")
 	_check(errors, is_equal_approx(Tuning.data.director_floor, 0.70) and is_equal_approx(Tuning.data.director_struggle_hp, 0.4), "director floor −30% and 2/5 HP struggle")
@@ -448,8 +448,8 @@ func _run() -> void:
 	world.add_child(bub)
 	bub.configure(b3d, Callable())
 	_check(errors, bub.layers_left == 3, "3-layer bubble starts gold")
-	_check(errors, bub._radius < 24.0 and bub._radius > 16.0, "3-layer collision shrunk ~72%")
-	_check(errors, bub._visual != null and bub._visual.scale.x <= 0.78, "bubble visual scale ~72%")
+	_check(errors, bub._radius < 13.0 and bub._radius > 7.0, "3-layer collision shrunk ~36%")
+	_check(errors, bub._visual != null and bub._visual.scale.x <= 0.42, "bubble visual scale ~36%")
 	bub.take_hit(999.0, Vector2.LEFT)
 	_check(errors, bub.layers_left == 2 and bub._iframes > 0.0 and not bub._dead, "outer pop shrinks with i-frames")
 	var saved_player := Game.player
@@ -589,13 +589,15 @@ func _run() -> void:
 		"disintegrator.png", "disintegrator_blast.png", "disintegrator_damage.png", "disintegrator_execute.png",
 		"probe.png", "probe_drones.png", "probe_damage.png", "probe_mark.png",
 		"cryo.png", "cryo_pierce.png", "cryo_damage.png", "cryo_freeze.png", "heal.png",
+		"grenade.png", "grenade_blast.png", "grenade_trigger.png", "grenade_barrage.png",
+		"disc.png", "disc_volley.png", "disc_orbit.png", "disc_edge.png",
 	])
 	var icons_ok := true
 	for n in icon_files:
 		if not ResourceLoader.exists("res://art/ui/upgrade_icons/%s" % n):
 			icons_ok = false
 			break
-	_check(errors, icons_ok, "all 17 upgrade icons exist")
+	_check(errors, icons_ok, "all 25 upgrade icons exist")
 	_check(errors, Game.upgrade_icon(&"zapper", &"targets", false).ends_with("zapper_targets.png"), "Chain uses unique tree icon")
 	_check(errors, Game.upgrade_icon(&"zapper", &"", true).ends_with("zapper.png"), "new-weapon zapper icon")
 	_check(errors, Game.upgrade_icon(&"heal").ends_with("heal.png"), "heal card icon")
@@ -779,6 +781,50 @@ func _run() -> void:
 	_check(errors, pause.get_node_or_null("Root/SettingsPanel") != null, "pause instances shared settings panel")
 	pause.queue_free()
 
+	var gren := WeaponCatalog.get_data(&"grenade")
+	_check(errors, gren != null and gren.max_path_sum == 6 and gren.paths.size() == 3, "grenade 3-tree 6-cap")
+	_check(errors, gren.path_by_id(&"blast").display_name == "Blast" and gren.path_by_id(&"trigger").display_name == "Trigger" and gren.path_by_id(&"barrage").display_name == "Barrage", "grenade Blast/Trigger/Barrage")
+	Game.run_loadout = {&"grenade": WeaponCatalog.blank_entry(&"grenade")}
+	var gr0 := WeaponCatalog.resolve(&"grenade")
+	_check(errors, is_equal_approx(gr0.splash_radius, 70.0) and is_equal_approx(gr0.damage, 22.0) and gr0.grenade_count == 1, "grenade base 70 splash / 22 dmg / 1 ball")
+	_check(errors, is_equal_approx(gr0.blink_time, 1.2) and is_equal_approx(gr0.pool_time, 0.0), "grenade base blink 1.2s, no pool")
+	Game.apply_offer({"id": &"grenade", "is_new": false, "path_id": &"blast", "next": 3})
+	Game.apply_offer({"id": &"grenade", "is_new": false, "path_id": &"trigger", "next": 3})
+	Game.apply_offer({"id": &"grenade", "is_new": false, "path_id": &"barrage", "next": 3})
+	var gr3 := WeaponCatalog.resolve(&"grenade")
+	_check(errors, is_equal_approx(gr3.splash_radius, 116.0) and is_equal_approx(gr3.damage, 36.0), "grenade blast r3 116/36")
+	_check(errors, is_equal_approx(gr3.blink_time, 0.8) and is_equal_approx(gr3.pool_time, 2.0) and is_equal_approx(gr3.pool_dps, 6.0), "trigger r3 blink 0.8s pool 2.0s/6")
+	_check(errors, gr3.grenade_count == 2, "barrage r3 two balls")
+	Game.apply_offer({"id": &"grenade", "is_new": false, "path_id": &"blast", "next": 6})
+	Game.apply_offer({"id": &"grenade", "is_new": false, "path_id": &"trigger", "next": 6})
+	Game.apply_offer({"id": &"grenade", "is_new": false, "path_id": &"barrage", "next": 6})
+	# 6-cap: only 6 total ranks. The previous 3+3 already spent 6, so extra applies shouldn't exceed if Game.weapon_level gates.
+	# Force ranks for table check:
+	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"blast": 6, "trigger": 0, "barrage": 0}}
+	var gb6 := WeaponCatalog.resolve(&"grenade")
+	_check(errors, is_equal_approx(gb6.splash_radius, 170.0) and is_equal_approx(gb6.damage, 53.0), "blast r6 170 splash / 53 dmg")
+	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"blast": 0, "trigger": 6, "barrage": 0}}
+	var gt6 := WeaponCatalog.resolve(&"grenade")
+	_check(errors, is_equal_approx(gt6.blink_time, 0.4) and is_equal_approx(gt6.pool_time, 3.0) and is_equal_approx(gt6.pool_dps, 10.0), "trigger r6 blink 0.4s pool 3.0s/10")
+	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"blast": 0, "trigger": 0, "barrage": 6}}
+	var gbar6 := WeaponCatalog.resolve(&"grenade")
+	_check(errors, gbar6.grenade_count == 3, "barrage r6 three balls")
+	var disc := WeaponCatalog.get_data(&"disc")
+	_check(errors, disc != null and disc.max_path_sum == 6 and disc.path_by_id(&"volley") != null, "disc Volley/Orbit/Edge 6-cap")
+	_check(errors, WeaponCatalog.offer_ids().has(&"grenade") and WeaponCatalog.offer_ids().has(&"disc") and not WeaponCatalog.offer_ids().has(&"disintegrator"), "pool is grenade default + disc, no plasma")
+	Meta.plasma_unlocked = true
+	Meta.heavy_weapon = "disintegrator"
+	_check(errors, WeaponCatalog.offer_ids().has(&"disintegrator") and not WeaponCatalog.offer_ids().has(&"grenade"), "plasma swap replaces grenade")
+	Meta.heavy_weapon = "grenade"
+	Meta.plasma_unlocked = false
+	_check(errors, Meta.catalog.plasma_cost == 3 and Meta.catalog.plasma_min_level == 6, "plasma costs 3 at account lv 6")
+	_check(errors, is_equal_approx(WeaponPath.charge_seconds(0), 0.18) and is_equal_approx(WeaponPath.charge_seconds(6), 0.0), "overload charge 180ms → instant")
+	_check(errors, Vfx.has_method("grenade_boom") and Vfx.has_method("disc_spark"), "grenade boom + disc spark VFX")
+	_check(errors, FileAccess.file_exists("res://scripts/combat/ember_pool.gd") and FileAccess.file_exists("res://scripts/world/golden_egg.gd"), "ember pool + golden egg scripts")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/enemies/chicken_boss.gd").find("_fade_glyph") >= 0, "cluck hop glyph fades instead of vanishing")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/player/arsenal.gd").find("_fire_grenades") >= 0 and FileAccess.get_file_as_string("res://scripts/player/arsenal.gd").find("_fire_discs") >= 0, "arsenal fires grenades + discs")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/player/arsenal.gd").find("ORBIT_R := 52") >= 0, "probe orbit radius 52")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/combat/grenade.gd").find("BLINK := 1.2") >= 0, "grenade red-ball blink 1.2s")
 	AudioMgr.play(&"glass_crack", 0.0, -8.0)
 	AudioMgr.play(&"level_up", 0.0, -8.0)
 	HitStop.freeze_ms(10.0)

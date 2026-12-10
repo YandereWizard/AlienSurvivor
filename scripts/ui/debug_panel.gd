@@ -19,7 +19,7 @@ const SLIDERS := [
 	["Jab reach", "farmer_jab_reach", 8.0, 40.0, 1.0],
 	["Farmer XP", "farmer_xp", 1.0, 20.0, 1.0],
 	["Bubble spawn weight", "bubble_spawn_weight", 0.0, 5.0, 0.05],
-	["Bubble size", "bubble_size_mult", 0.4, 1.2, 0.01],
+	["Bubble size", "bubble_size_mult", 0.25, 1.2, 0.01],
 	["Bubble speed x", "bubble_speed_mult", 0.8, 2.0, 0.01],
 	["Farmer intro s", "farmer_intro_seconds", 10.0, 90.0, 1.0],
 	["Director max x", "director_max_boost", 1.0, 1.8, 0.01],

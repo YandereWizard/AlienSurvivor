@@ -18,6 +18,7 @@ const ICONS := {
 	"max_health": "res://art/ui/pip_helmet.png",
 	"pickup_radius": "res://art/vfx/buffs/magnet.png",
 	"xp_value": "res://art/fx/xp_gem_l.png",
+	"plasma": "res://art/ui/upgrade_icons/disintegrator.png",
 }
 
 ## Tally line fade 0.38s; bar fill 1.55s accelerating; flourish 0.72s; unlock stagger 0.28s.

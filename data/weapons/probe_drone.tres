@@ -10,8 +10,8 @@ display_name = "Swarm"
 max_rank = 6
 per_rank = 1.0
 card_line = "+1 orbiting probe ({from} → {to})"
-milestone_3 = "Orbit speeds up; probes fire faster."
-milestone_6 = "Bonus probe plus a volley fire."
+milestone_3 = "More spray needles per burst; probes fire faster."
+milestone_6 = "Bonus probe plus extra spray needles."
 
 [sub_resource type="Resource" id="p_damage"]
 script = ExtResource("2_p")
@@ -31,23 +31,23 @@ max_rank = 6
 per_rank = 0.10
 card_line = "+10% Mark (+25% damage taken) ({from} → {to})"
 milestone_3 = "Marked foes glow hotter and take more."
-milestone_6 = "Almost every poke Tags — marked take +40%."
+milestone_6 = "Almost every needle Tags — marked take +40%."
 
 [resource]
 script = ExtResource("1_w")
 id = &"probe"
 display_name = "Probe Drone"
-blurb = "A purple buddy orbits Pebble and pokes nearby farmers."
+blurb = "A silver-blue drone orbits Pebble and sprays straight needles."
 projectile_scene = "res://scenes/entities/bolt.tscn"
 emitter_sprite = "res://art/fx/drone.png"
 icon = "res://art/fx/drone.png"
 kill_effect_id = &"electric"
 evolution_id = &""
 max_path_sum = 6
-base_damage = 6.0
-base_fire_rate = 1.6
-base_range = 210.0
-base_speed = 420.0
+base_damage = 5.5
+base_fire_rate = 1.67
+base_range = 180.0
+base_speed = 380.0
 base_chain = 0
 base_drones = 1
 base_pierce = 0

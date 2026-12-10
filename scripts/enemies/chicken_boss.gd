@@ -28,6 +28,7 @@ var _shadow: Sprite2D
 var _land_mark: Sprite2D
 var _arc: Line2D
 var _glyph: Sprite2D
+var _glyph_fading: bool = false
 var _flash: float = 0.0
 var _dying: bool = false
 var _lay_cd: float = 2.0
@@ -224,6 +225,7 @@ func _begin_tele() -> void:
 	_land_mark.visible = true
 	_land_mark.global_position = _to + Vector2(0, 18)
 	_land_mark.scale = Vector2(0.35, 0.35)
+	_stow_glyph()
 	_glyph.visible = true
 	_glyph.modulate = Color(0.75, 1.05, 1.15, 0.95)
 	AudioMgr.play(&"boss_telegraph", 0.0, -8.0)
@@ -274,10 +276,9 @@ func _begin_hop() -> void:
 	_phase_t = Tuning.data.chicken_hop_air if Tuning.data else 0.42
 	_set_pose(HOP)
 	AudioMgr.play(&"chicken_hop", 0.04, -4.0)
-	if _glyph:
-		_glyph.visible = false
 	if _arc:
 		_arc.visible = false
+	_fade_glyph()
 
 
 func _tick_hop() -> void:
@@ -285,6 +286,8 @@ func _tick_hop() -> void:
 	var u := 1.0 - clampf(_phase_t / maxf(air, 0.05), 0.0, 1.0)
 	global_position = _arc_point(u)
 	_body.scale = Vector2(0.78 * (1.0 - 0.08 * sin(u * PI)), 0.78 * (1.0 + 0.12 * sin(u * PI)))
+	if _land_mark and _land_mark.visible:
+		_land_mark.global_position = _to + Vector2(0, 18)
 	if _phase_t <= 0.0:
 		_begin_land()
 
@@ -360,14 +363,43 @@ func _clamp_arena() -> void:
 	global_position = _clamp_point(global_position)
 
 
+func _fade_glyph() -> void:
+	if _glyph == null or _glyph_fading:
+		return
+	_glyph_fading = true
+	var pos := _glyph.global_position
+	var world := get_parent()
+	if world and _glyph.get_parent() == self:
+		remove_child(_glyph)
+		world.add_child(_glyph)
+		_glyph.global_position = pos
+	var tw := _glyph.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(_glyph, "modulate:a", 0.0, 0.08)
+	tw.tween_callback(_stow_glyph)
+
+
+func _stow_glyph() -> void:
+	if _glyph == null:
+		return
+	_glyph.visible = false
+	_glyph_fading = false
+	if _glyph.get_parent() != self:
+		var p := _glyph.get_parent()
+		if p:
+			p.remove_child(_glyph)
+		add_child(_glyph)
+	_glyph.position = Vector2(0, -92)
+	_glyph.modulate = Color(0.75, 1.05, 1.15, 0.95)
+
+
 func clear_telegraph() -> void:
 	if _land_mark:
 		_land_mark.visible = false
 	if _arc:
 		_arc.visible = false
 		_arc.clear_points()
-	if _glyph:
-		_glyph.visible = false
+	_stow_glyph()
 
 
 func _defeat(_from: Vector2) -> void:
@@ -386,5 +418,9 @@ func _defeat(_from: Vector2) -> void:
 	Game.register_kill()
 	visible = false
 	modulate.a = 0.0
-	Game.notify_boss_defeated(self)
+	var lv := Game.current_level
+	var wait := lv != null and lv.boss_id == &"chicken"
+	GoldenEgg.drop(get_tree(), global_position, wait)
+	if not wait:
+		Game.notify_boss_defeated(self)
 	queue_free()

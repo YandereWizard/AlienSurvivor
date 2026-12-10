@@ -29,6 +29,7 @@ var _shine: Sprite2D
 var _visual: Node2D
 var _col: CollisionShape2D
 var _shadow: Sprite2D
+var _rim: Sprite2D
 var _radius: float = 22.0
 var _jiggle: Vector2 = Vector2.ZERO
 var _squash: float = 0.0
@@ -73,6 +74,14 @@ func _ensure_visuals() -> void:
 				hi.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - d2, 0.0, 1.0) * 0.9))
 	_shine.texture = ImageTexture.create_from_image(hi)
 	_shine.position = Vector2(-9, -11)
+	_rim = Sprite2D.new()
+	_rim.centered = true
+	_rim.z_index = 4
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_rim.material = add
+	_rim.modulate = Color(0.75, 0.95, 1.0, 0.42)
+	_visual.add_child(_rim)
 	_shadow = Sprite2D.new()
 	_shadow.texture = load(SHADOW) as Texture2D
 	_shadow.z_index = -2
@@ -111,7 +120,7 @@ func configure(p_data: EnemyData, on_out: Callable) -> void:
 func _size_m() -> float:
 	if Tuning and Tuning.data:
 		return Tuning.data.bubble_size_mult
-	return 0.72
+	return 0.36
 
 
 func _apply_layer(snap: bool = false) -> void:
@@ -134,6 +143,10 @@ func _apply_layer(snap: bool = false) -> void:
 		_core.visible = true
 	else:
 		_core.visible = false
+	if _rim and _body:
+		_rim.texture = _body.texture
+		_rim.scale = _body.scale * 1.16
+		_rim.modulate = Color(0.7, 0.95, 1.0, 0.38)
 	if _shadow:
 		_shadow.scale = Vector2.ONE * sm
 		_shadow.position = Vector2(0, 14.0 * sm)
@@ -238,13 +251,15 @@ func _burst() -> void:
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	s.z_index = 12
 	s.global_position = global_position
+	var pop_sm := _size_m()
+	s.scale = Vector2.ONE * (0.55 * pop_sm)
 	var parent := get_parent()
 	if parent:
 		parent.add_child(s)
 	else:
 		add_child(s)
 	var tw := s.create_tween()
-	tw.tween_property(s, "scale", Vector2(1.6, 1.6), 0.18)
+	tw.tween_property(s, "scale", Vector2.ONE * (1.15 * pop_sm), 0.18)
 	tw.parallel().tween_property(s, "modulate:a", 0.0, 0.2)
 	tw.tween_callback(s.queue_free)
 	Vfx.sparks(global_position, 8)

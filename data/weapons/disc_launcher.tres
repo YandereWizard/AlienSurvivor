@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+
+[sub_resource type="Resource" id="p_volley"]
+script = ExtResource("2_p")
+id = &"volley"
+display_name = "Volley"
+max_rank = 6
+per_rank = 1.0
+card_line = "More discs per throw ({from} → {to})"
+milestone_3 = "Throw two discs at once."
+milestone_6 = "A third disc joins the loop."
+
+[sub_resource type="Resource" id="p_orbit"]
+script = ExtResource("2_p")
+id = &"orbit"
+display_name = "Orbit"
+max_rank = 6
+per_rank = 0.25
+card_line = "Discs linger longer ({from} → {to})"
+milestone_3 = "They circle longer and punch through one extra foe."
+milestone_6 = "Long looping orbits that slice a line of farmers."
+
+[sub_resource type="Resource" id="p_edge"]
+script = ExtResource("2_p")
+id = &"edge"
+display_name = "Edge"
+max_rank = 6
+per_rank = 1.8
+card_line = "+1.8 disc damage ({from} → {to})"
+milestone_3 = "Sharper rims; discs hit harder."
+milestone_6 = "Heavy pink discs that really sting."
+
+[resource]
+script = ExtResource("1_w")
+id = &"disc"
+display_name = "Disc Launcher"
+blurb = "Pink discs loop around Pebble like a frisbee-boomerang, then vanish."
+projectile_scene = "res://scripts/combat/pink_disc.gd"
+emitter_sprite = "res://art/fx/disc_pod.png"
+icon = "res://art/ui/upgrade_icons/disc.png"
+kill_effect_id = &"electric"
+evolution_id = &""
+max_path_sum = 6
+base_damage = 7.0
+base_fire_rate = 1.05
+base_range = 140.0
+base_speed = 220.0
+base_chain = 0
+base_drones = 0
+base_pierce = 2
+paths = Array[WeaponPath]([SubResource("p_volley"), SubResource("p_orbit"), SubResource("p_edge")])

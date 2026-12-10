@@ -359,15 +359,18 @@ func take_hit(amount: float, from: Vector2, chained: bool = false, effect: Strin
 		if dir_f == Vector2.ZERO:
 			dir_f = Vector2.RIGHT.rotated(randf() * TAU)
 		_pending_effect = &"ice"
+		Vfx.frost_shatter(global_position)
 		_begin_stage3(dir_f)
 		return
 	if applying_freeze:
 		_frozen = true
 		ice.visible = true
 		AudioMgr.play(&"freeze", 0.06, -4.0)
+		Vfx.ice_crust(self, 0.8)
 	var slow_for := float(status.get("slow", 0.0))
 	if slow_for > 0.0 and not applying_freeze:
 		_slow_left = maxf(_slow_left, slow_for)
+		Vfx.ice_crust(self, slow_for)
 		if _fx_mat:
 			_fx_mat.set_shader_parameter("tint_amount", 0.35)
 			_fx_mat.set_shader_parameter("tint_color", Color(0.55, 0.88, 1.0, 1))

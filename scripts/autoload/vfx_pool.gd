@@ -30,6 +30,7 @@ var _shake: float = 0.0
 var camera: Camera2D
 var _impact_pool: Dictionary = {}
 var _weapon_impact_frames: Dictionary = {}
+var _splash_pool: Array[Sprite2D] = []
 const PARTICLE_CAP := 12
 
 
@@ -85,6 +86,7 @@ func unbind() -> void:
 	_boom_pool.clear()
 	_impact_pool.clear()
 	_weapon_impact_frames.clear()
+	_splash_pool.clear()
 
 
 func spawn_telegraph(at: Vector2, scale: float = 1.0) -> void:
@@ -145,6 +147,8 @@ func sweep_live() -> void:
 			arc.set_process(false)
 	if Game.player and Game.player.get("arsenal") and Game.player.arsenal and Game.player.arsenal.has_method("hush"):
 		Game.player.arsenal.hush()
+	if Game.player and Game.player.get("zapper") and Game.player.zapper and Game.player.zapper.has_method("hush"):
+		Game.player.zapper.hush()
 	var farm := Game.arena as FarmMap
 	if farm:
 		var grade := farm.get_node_or_null("LookGrade")
@@ -176,6 +180,9 @@ func sweep_live() -> void:
 				if n is AnimatedSprite2D:
 					(n as AnimatedSprite2D).stop()
 	Bolt.hide_live()
+	Grenade.hide_live()
+	PinkDisc.hide_live()
+	EmberPool.hide_live()
 	for n in get_tree().get_nodes_in_group("boss"):
 		if n and is_instance_valid(n) and n.has_method("clear_telegraph"):
 			n.clear_telegraph()
@@ -452,13 +459,15 @@ func weapon_impact(kind: StringName, at: Vector2, tier: float = 1.0) -> void:
 	match String(kind):
 		"disintegrator":
 			folder = "res://art/weapons/disintegrator"
-			_burst(_green_pool, at, mini(4, PARTICLE_CAP))
+			_burst(_green_pool, at, mini(5, PARTICLE_CAP))
+			plasma_splash(at, tier)
 		"probe":
 			folder = "res://art/weapons/probe"
 			AudioMgr.play(&"probe_impact", 0.08, -10.0)
 		"cryo":
 			folder = "res://art/weapons/cryo"
-			ice_burst(at, mini(5, PARTICLE_CAP))
+			ice_burst(at, mini(6, PARTICLE_CAP))
+			frost_shards(at, mini(5, PARTICLE_CAP))
 		_:
 			sparks(at, mini(4, PARTICLE_CAP))
 			return
@@ -502,6 +511,162 @@ func weapon_impact(kind: StringName, at: Vector2, tier: float = 1.0) -> void:
 			if spr not in _impact_pool[key]:
 				_impact_pool[key].append(spr)
 	, CONNECT_ONE_SHOT)
+
+
+func muzzle_bloom(kind: StringName, at: Vector2) -> void:
+	if _layer == null:
+		return
+	var s := _take_splash()
+	if s == null:
+		return
+	s.global_position = at
+	s.rotation = 0.0
+	s.scale = Vector2(0.22, 0.22)
+	if kind == &"cryo":
+		s.modulate = Color(0.75, 0.96, 1.0, 0.85)
+	elif kind == &"grenade":
+		s.modulate = Color(1.0, 0.38, 0.18, 0.85)
+	elif kind == &"disc":
+		s.modulate = Color(1.0, 0.55, 0.78, 0.85)
+	else:
+		s.modulate = Color(0.45, 0.95, 0.78, 0.8)
+	s.visible = true
+	var tw := s.create_tween()
+	tw.tween_property(s, "scale", Vector2(0.7, 0.7), 0.08)
+	tw.parallel().tween_property(s, "modulate:a", 0.0, 0.12)
+	tw.tween_callback(func() -> void:
+		_recycle_splash(s)
+	)
+
+
+func plasma_splash(at: Vector2, tier: float = 1.0) -> void:
+	if _layer == null:
+		return
+	var s := _take_splash()
+	if s == null:
+		return
+	s.global_position = at
+	s.rotation = randf() * TAU
+	s.scale = Vector2(0.18, 0.18) * clampf(tier, 1.0, 1.7)
+	s.modulate = Color(0.5, 0.95, 0.82, 0.9)
+	s.visible = true
+	var tw := s.create_tween()
+	tw.tween_property(s, "scale", Vector2(0.95, 0.95) * clampf(tier, 1.0, 1.7), 0.16)
+	tw.parallel().tween_property(s, "modulate:a", 0.0, 0.18)
+	tw.tween_callback(func() -> void:
+		_recycle_splash(s)
+	)
+
+
+func grenade_boom(at: Vector2, radius: float = 70.0) -> void:
+	if _layer == null:
+		return
+	var s := _take_splash()
+	if s:
+		s.global_position = at
+		s.rotation = randf() * TAU
+		var sc := clampf(radius / 70.0, 0.6, 2.4)
+		s.scale = Vector2(0.22, 0.22) * sc
+		s.modulate = Color(1.0, 0.32, 0.12, 0.95)
+		s.visible = true
+		var tw := s.create_tween()
+		tw.tween_property(s, "scale", Vector2(1.15, 1.15) * sc, 0.16)
+		tw.parallel().tween_property(s, "modulate:a", 0.0, 0.22)
+		tw.tween_callback(func() -> void:
+			_recycle_splash(s)
+		)
+	sparks(at, mini(10, PARTICLE_CAP))
+	smoke(at, 4)
+	impulse_shake(1.4)
+
+
+func disc_spark(at: Vector2) -> void:
+	if _layer == null:
+		return
+	var s := _take_splash()
+	if s == null:
+		return
+	s.global_position = at
+	s.rotation = randf() * TAU
+	s.scale = Vector2(0.16, 0.16)
+	s.modulate = Color(1.0, 0.55, 0.82, 0.9)
+	s.visible = true
+	var tw := s.create_tween()
+	tw.tween_property(s, "scale", Vector2(0.55, 0.55), 0.1)
+	tw.parallel().tween_property(s, "modulate:a", 0.0, 0.14)
+	tw.tween_callback(func() -> void:
+		_recycle_splash(s)
+	)
+	sparks(at, 3)
+
+
+func frost_shards(at: Vector2, count: int = 5) -> void:
+	ice_burst(at, count)
+
+
+func frost_shatter(at: Vector2) -> void:
+	ice_burst(at, mini(8, PARTICLE_CAP))
+	AudioMgr.play(&"ice_shatter", 0.04, -6.0)
+	plasma_splash(at, 0.85) # reuse ring, retinted below is fine as icy via ice_burst
+
+
+func ice_crust(host: Node2D, seconds: float = 0.4) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	if host.has_node("IceCrust"):
+		var old := host.get_node("IceCrust") as CanvasItem
+		if old:
+			old.visible = true
+			old.modulate.a = 0.7
+		return
+	var s := Sprite2D.new()
+	s.name = "IceCrust"
+	s.add_to_group("vfx_ephemeral")
+	if ResourceLoader.exists("res://art/characters/farmer/ice_overlay.png"):
+		s.texture = load("res://art/characters/farmer/ice_overlay.png") as Texture2D
+	s.centered = true
+	s.z_index = 6
+	s.modulate = Color(0.75, 0.95, 1.0, 0.7)
+	s.scale = Vector2(0.55, 0.55)
+	host.add_child(s)
+	var tw := s.create_tween()
+	tw.tween_interval(seconds)
+	tw.tween_property(s, "modulate:a", 0.0, 0.12)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(s):
+			s.queue_free()
+	)
+
+
+func _take_splash() -> Sprite2D:
+	var s := _take(_splash_pool) as Sprite2D
+	if s == null:
+		s = Sprite2D.new()
+		s.centered = true
+		s.z_index = 15
+		s.add_to_group("vfx_ephemeral")
+		s.set_meta("pooled", "splash")
+		if _add_mat == null:
+			_add_mat = CanvasItemMaterial.new()
+			_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		s.material = _add_mat
+		var tex := BURST_TEX
+		if ResourceLoader.exists("res://art/vfx/spawn_ring.png"):
+			tex = "res://art/vfx/spawn_ring.png"
+		s.texture = load(tex) as Texture2D
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		if _layer:
+			_layer.add_child(s)
+	s.visible = true
+	return s
+
+
+func _recycle_splash(s: Sprite2D) -> void:
+	if s == null or not is_instance_valid(s):
+		return
+	s.visible = false
+	if s not in _splash_pool:
+		_splash_pool.append(s)
 
 
 func _burst(pool: Array, at: Vector2, count: int) -> void:

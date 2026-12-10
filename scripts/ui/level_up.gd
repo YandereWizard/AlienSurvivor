@@ -101,6 +101,8 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override("font_size", 14)
 	col.add_child(body)
+	if StringName(offer.get("id", &"")) == &"zapper" and StringName(offer.get("path_id", &"")) == &"stun":
+		col.add_child(_charge_chip(offer, accent))
 
 	b.add_child(col)
 	b.pressed.connect(_pick.bind(offer))
@@ -200,6 +202,33 @@ func _icon_badge(offer: Dictionary, accent: Color) -> Control:
 		tex.offset_bottom = 60
 		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		wrap.add_child(tex)
+	return wrap
+
+
+func _charge_chip(offer: Dictionary, accent: Color) -> Panel:
+	var wrap := Panel.new()
+	wrap.custom_minimum_size = Vector2(220, 28)
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("1A2433")
+	sb.border_color = accent
+	sb.border_width_left = 2
+	sb.border_width_top = 2
+	sb.border_width_right = 2
+	sb.border_width_bottom = 2
+	sb.corner_radius_top_left = 10
+	sb.corner_radius_top_right = 10
+	sb.corner_radius_bottom_left = 10
+	sb.corner_radius_bottom_right = 10
+	wrap.add_theme_stylebox_override("panel", sb)
+	var lab := Label.new()
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lab.add_theme_font_size_override("font_size", 12)
+	var from_r := int(offer.get("from", 0))
+	var to_r := int(offer.get("next", from_r + 1))
+	lab.text = "CHARGE  %s → %s" % [WeaponPath.charge_label(from_r), WeaponPath.charge_label(to_r)]
+	wrap.add_child(lab)
 	return wrap
 
 
