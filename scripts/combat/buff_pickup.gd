@@ -74,6 +74,26 @@ func _ready() -> void:
 	_glow.scale = Vector2(1.55, 1.55)
 	_glow.z_index = -1
 	add_child(_glow)
+	var ring := Sprite2D.new()
+	ring.name = "GlowRing"
+	if ResourceLoader.exists("res://art/ui/buff_ring.png"):
+		ring.texture = load("res://art/ui/buff_ring.png") as Texture2D
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	ring.material = add
+	ring.modulate = COLOR.get(kind, Color.WHITE)
+	ring.modulate.a = 0.55
+	ring.scale = Vector2(1.15, 1.15)
+	ring.z_index = -2
+	add_child(ring)
+	var blob := Sprite2D.new()
+	if ResourceLoader.exists("res://art/vfx/shadow.png"):
+		blob.texture = load("res://art/vfx/shadow.png") as Texture2D
+	blob.position = Vector2(0, 12)
+	blob.scale = Vector2(0.7, 0.35)
+	blob.modulate = Color(0.08, 0.1, 0.16, 0.4)
+	blob.z_index = -3
+	add_child(blob)
 	_spr = Sprite2D.new()
 	_spr.name = "Sprite"
 	_spr.texture = tex
@@ -93,6 +113,11 @@ func _process(delta: float) -> void:
 		_glow.position.y = bob
 		_glow.modulate.a = 0.28 + 0.12 * sin(_t * 2.6)
 		_glow.scale = Vector2.ONE * (1.45 + sin(_t * 2.6) * 0.08)
+	var ring := get_node_or_null("GlowRing") as Sprite2D
+	if ring:
+		ring.position.y = bob
+		ring.rotation += delta * 1.4
+		ring.modulate.a = 0.4 + 0.2 * sin(_t * 3.0)
 
 
 func _on_body(body: Node) -> void:

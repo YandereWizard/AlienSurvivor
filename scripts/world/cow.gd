@@ -41,6 +41,10 @@ func _ready() -> void:
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	FrameSheets.apply_feet(sprite, CANVAS, ANCHOR)
 	sprite.play("idle")
+	sprite.speed_scale = 0.88 + randf() * 0.28
+	if shadow:
+		shadow.modulate = Color(0.08, 0.1, 0.16, 0.5)
+		shadow.scale = Vector2(1.2, 0.5)
 	hp = Tuning.data.cow_max_hp
 	_timer = randf_range(0.6, 2.2)
 	_dir = Vector2.RIGHT.rotated(randf() * TAU)

@@ -61,6 +61,17 @@ func _ready() -> void:
 	}, {"dent1": false, "dent2": false, "angry_phase2": false, "angry_phase3": false})
 	FrameSheets.apply_feet(body, CANVAS, ANCHOR)
 	body.play("drive")
+	if get_node_or_null("Shadow") == null:
+		var sh := Sprite2D.new()
+		sh.name = "Shadow"
+		if ResourceLoader.exists("res://art/vfx/shadow.png"):
+			sh.texture = load("res://art/vfx/shadow.png") as Texture2D
+		sh.z_index = -3
+		sh.position = Vector2(0, 18)
+		sh.scale = Vector2(4.2, 1.15)
+		sh.modulate = Color(0.08, 0.1, 0.16, 0.5)
+		add_child(sh)
+		move_child(sh, 0)
 	_dir = Vector2.LEFT
 	_face_dir()
 	Game.boss_spawned.emit(self)

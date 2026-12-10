@@ -432,6 +432,16 @@ func _run() -> void:
 	_check(errors, true, "sweep_live is safe with no world")
 	var cam_src := FileAccess.get_file_as_string("res://scripts/world/game_camera.gd")
 	_check(errors, cam_src.find("position_smoothing_enabled = false") >= 0 and cam_src.find("exp(-28.0") >= 0, "camera follow is tight, no lag overshoot")
+	_check(errors, cam_src.find("func punch") >= 0, "camera zoom punch")
+	_check(errors, Vfx.has_method("spawn_telegraph") and Vfx.has_method("collect_pop"), "cosmetic spawn telegraph + gem collect pop")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/world/look_grade.gd").find("GRADE") >= 0, "per-level color grade")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/world/farm_map.gd").find("_scatter_decals") >= 0, "ground scatter decals")
+	_check(errors, farmer_src.find("_jiggle") >= 0, "farmer hit jiggle is sprite-offset")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/world/wave_spawner.gd").find("Vfx.spawn_telegraph") >= 0, "spawn telegraph overlaps spawn, no delay")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/player/pebble9.gd").find("ChestLight") >= 0, "Pebble chest glow")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/ui/hud.gd").find("_setup_ambient_vignette") >= 0, "ambient vignette + HUD polish")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/player/zapper.gd").find("arc_strip") >= 0, "zapper script still present (look unchanged)")
+	_check(errors, ResourceLoader.exists("res://art/world/scatter/tuft.png") and ResourceLoader.exists("res://art/vfx/chest_glow.png"), "look-pass art exists")
 
 	pebble._iframes = 0.0
 	pebble.grant_iframes(0.5)

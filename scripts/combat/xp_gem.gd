@@ -48,6 +48,15 @@ static func spawn(tree: SceneTree, origin: Vector2, value: float) -> XpGem:
 		trail.antialiased = true
 		trail.z_index = -1
 		g.add_child(trail)
+		var blob := Sprite2D.new()
+		blob.name = "Shadow"
+		if ResourceLoader.exists("res://art/vfx/shadow.png"):
+			blob.texture = load("res://art/vfx/shadow.png") as Texture2D
+		blob.position = Vector2(0, 8)
+		blob.scale = Vector2(0.45, 0.22)
+		blob.modulate = Color(0.08, 0.1, 0.16, 0.4)
+		blob.z_index = -2
+		g.add_child(blob)
 	var parent := tree.get_first_node_in_group("prop_layer")
 	if parent == null:
 		parent = tree.current_scene
@@ -117,6 +126,7 @@ func _process(delta: float) -> void:
 		var dist := to_p.length()
 		if dist <= 14.0:
 			Game.add_run_xp(_value)
+			Vfx.collect_pop(global_position)
 			if _vacuum:
 				Game.magnet_chime()
 			else:
@@ -134,8 +144,9 @@ func _process(delta: float) -> void:
 	rotation += delta * (3.2 if _vacuum else 1.4)
 	var spr := get_node_or_null("Sprite") as Sprite2D
 	if spr:
-		var pulse := 0.5 * (1.0 + sin(_t * 6.0) * 0.06)
+		var pulse := 0.55 * (1.0 + sin(_t * 6.0) * 0.08)
 		spr.scale = Vector2(pulse, pulse)
+		spr.position.y = sin(_t * 3.2) * 3.0
 		spr.modulate.a = 0.88 + 0.12 * sin(_t * 5.0)
 	if _spark:
 		_spark.modulate.a = 0.25 + 0.55 * maxf(0.0, sin(_t * 7.0))

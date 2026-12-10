@@ -26,6 +26,7 @@ var _stalks: Array[Sprite2D] = []
 var _phases: PackedFloat32Array = PackedFloat32Array()
 var _rustle_cd: float = 0.0
 var _t: float = 0.0
+var _enemy_breeze: float = 1.0
 
 
 func setup(p_rect: Rect2, rng: RandomNumberGenerator) -> void:
@@ -129,12 +130,18 @@ func _process(delta: float) -> void:
 	_rustle_cd = maxf(_rustle_cd - delta, 0.0)
 	var in_corn := rect.has_point(ppos)
 	var rustled := false
+	if near and (Engine.get_physics_frames() % 10 == 0):
+		_enemy_breeze = 1.0
+		for n in get_tree().get_nodes_in_group("enemies"):
+			if n is Node2D and rect.has_point((n as Node2D).global_position):
+				_enemy_breeze = 1.7
+				break
 	for i in _stalks.size():
 		var s := _stalks[i]
 		if s == null:
 			continue
 		var phase := _phases[i]
-		var idle := sin(_t * 1.6 + phase) * 0.05
+		var idle := sin(_t * 1.6 + phase) * 0.05 * _enemy_breeze
 		if not near:
 			s.rotation = idle
 			continue

@@ -201,6 +201,7 @@ func _spawn_id(id: StringName, side: int, surge: bool) -> Node2D:
 		f.global_position = _spawn_point()
 	f.visible = true
 	f.set_physics_process(true)
+	Vfx.spawn_telegraph(f.global_position)
 	_alive += 1
 	return f
 
@@ -216,6 +217,7 @@ func _spawn_bubble(data: EnemyData, side: int) -> Node2D:
 		b.global_position = _side_point(side)
 	else:
 		b.global_position = _spawn_point()
+	Vfx.spawn_telegraph(b.global_position)
 	_alive += 1
 	return b
 
@@ -238,6 +240,7 @@ func spawn_boss() -> TractorBoss:
 	Game.boss_arena = ring
 	ring.raise_around(center)
 	boss.global_position = ring.edge_spawn(_rng.randi() % 4)
+	Vfx.spawn_telegraph(boss.global_position, 1.8)
 	AudioMgr.start_music(&"boss")
 	AudioMgr.duck(0.35, 1.1)
 	return boss

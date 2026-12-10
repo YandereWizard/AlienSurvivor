@@ -55,6 +55,9 @@ func _ready() -> void:
 		Game.run_won.connect(_on_won)
 	if not Game.level_up_queued.is_connected(_on_level_up):
 		Game.level_up_queued.connect(_on_level_up)
+	if not Game.boss_spawned.is_connected(_on_boss_intro):
+		Game.boss_spawned.connect(_on_boss_intro)
+	_fade_in()
 
 
 func _exit_tree() -> void:
@@ -101,6 +104,8 @@ func _on_level_up() -> void:
 		return
 	Vfx.sweep_live()
 	HitStop.cancel()
+	if camera and camera.has_method("punch"):
+		camera.punch(0.08)
 	if level_up.has_method("offer"):
 		level_up.offer(Game.build_offers())
 
@@ -134,3 +139,25 @@ func _on_won() -> void:
 		victory_screen.visible = true
 		if victory_screen.has_method("show_summary"):
 			victory_screen.show_summary()
+
+
+func _on_boss_intro(_boss: Node) -> void:
+	if camera and camera.has_method("punch"):
+		camera.punch(0.12)
+	if hud and hud.has_method("show_boss_banner"):
+		hud.show_boss_banner()
+
+
+func _fade_in() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 80
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var fade := ColorRect.new()
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.color = Color(0.08, 0.1, 0.14, 1.0)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(fade)
+	var tw := fade.create_tween()
+	tw.tween_property(fade, "modulate:a", 0.0, 0.45)
+	tw.tween_callback(layer.queue_free)

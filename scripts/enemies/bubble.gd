@@ -28,6 +28,8 @@ var _shine: Sprite2D
 var _visual: Node2D
 var _col: CollisionShape2D
 var _radius: float = 22.0
+var _jiggle: Vector2 = Vector2.ZERO
+var _squash: float = 0.0
 
 
 func _ready() -> void:
@@ -154,6 +156,11 @@ func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: Str
 	hp = maxf(hp - amount, 0.0)
 	_flash = 0.04
 	_knock = (global_position - from).normalized() * 140.0
+	var jdir := _knock.normalized()
+	if jdir == Vector2.ZERO:
+		jdir = Vector2.RIGHT.rotated(randf() * TAU)
+	_jiggle = jdir * 5.0
+	_squash = 0.16
 	Vfx.damage_number(global_position + Vector2(0, -16), amount, false)
 	Vfx.sparks(global_position, 3)
 	if hp > 0.0:
@@ -225,6 +232,8 @@ func _physics_process(delta: float) -> void:
 		_visual.modulate = Color.WHITE
 	_bob_t += delta * (2.2 + float(layers_left) * 0.4)
 	_wobble += delta * 1.7
+	_jiggle = _jiggle.move_toward(Vector2.ZERO, delta * 40.0)
+	_squash = move_toward(_squash, 0.0, delta * 4.0)
 	var d := _layer_data(layers_left)
 	var spd := d.move_speed if d else 48.0
 	var lv := Game.current_level
@@ -241,8 +250,9 @@ func _physics_process(delta: float) -> void:
 	_knock = _knock.move_toward(Vector2.ZERO, 520.0 * delta)
 	move_and_slide()
 	var amp := d.bubble_bob if d else 10.0
-	_visual.position.y = sin(_bob_t) * amp * 0.35
+	_visual.position = _jiggle + Vector2(0, sin(_bob_t) * amp * 0.35)
 	_visual.rotation = sin(_wobble) * 0.08
+	_visual.scale = Vector2(1.0 + _squash, 1.0 - _squash * 0.8)
 	if _shine:
 		_shine.position = Vector2(-9, -11) + Vector2(sin(_bob_t * 1.4) * 1.5, cos(_wobble) * 1.2)
 	_touch_cd = maxf(_touch_cd - delta, 0.0)

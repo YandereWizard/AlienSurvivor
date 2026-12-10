@@ -92,6 +92,20 @@ func _ready() -> void:
 	_outline.visible = false
 	visual.add_child(_outline)
 	visual.move_child(_outline, 0)
+	if shadow:
+		shadow.modulate = Color(0.08, 0.1, 0.16, 0.58)
+		shadow.scale = Vector2(1.2, 0.5)
+	var chest := Sprite2D.new()
+	chest.name = "ChestLight"
+	if ResourceLoader.exists("res://art/vfx/chest_glow.png"):
+		chest.texture = load("res://art/vfx/chest_glow.png") as Texture2D
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	chest.material = add
+	chest.position = Vector2(0, -18)
+	chest.z_index = 5
+	chest.modulate = Color(0.7, 0.95, 1.0, 0.55)
+	visual.add_child(chest)
 	Game.notify_hp(hp, max_hp)
 	if not Game.kill_registered.is_connected(_on_combo):
 		Game.kill_registered.connect(_on_combo)
@@ -181,6 +195,10 @@ func _physics_process(delta: float) -> void:
 		if _hurt_flash <= 0.0:
 			visual.modulate = Color(1, 1, 1, visual.modulate.a)
 
+	var chest := visual.get_node_or_null("ChestLight") as Sprite2D
+	if chest:
+		chest.modulate.a = 0.38 + 0.22 * (0.5 + 0.5 * sin(_aura_t * 3.4))
+		chest.scale = Vector2.ONE * (0.85 + 0.12 * sin(_aura_t * 2.6))
 	if Game.has_buff(&"shield"):
 		aura.visible = true
 		aura.modulate = Color(0.7, 0.55, 1.0, 0.55)

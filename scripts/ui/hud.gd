@@ -31,6 +31,10 @@ var _wave_vignette: ColorRect
 var _wave_vignette_mat: ShaderMaterial
 var _wave_arrows: Array[TextureRect] = []
 var _wave_pulse: Tween
+var _ambient_vignette: ColorRect
+var _xp_shine: ColorRect
+var _last_pips: int = -1
+var _wave_banner: Panel
 
 
 func _ready() -> void:
@@ -54,7 +58,9 @@ func _ready() -> void:
 	combo.pivot_offset = Vector2(100, 18)
 	_build_pips(int(round(Meta.helmet_pips())))
 	_setup_vignette()
+	_setup_ambient_vignette()
 	_style_bars()
+	_style_labels()
 	if Game.player:
 		_on_hp(Game.player.hp, Game.player.max_hp)
 	_on_stats()
@@ -94,8 +100,9 @@ func _build_pips(count: int) -> void:
 		var tr := TextureRect.new()
 		tr.texture = filled
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.custom_minimum_size = Vector2(24, 24)
+		tr.custom_minimum_size = Vector2(30, 30)
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.pivot_offset = Vector2(15, 15)
 		pips.add_child(tr)
 		_pip_icons.append(tr)
 
@@ -108,6 +115,28 @@ func _setup_vignette() -> void:
 	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+func _setup_ambient_vignette() -> void:
+	_ambient_vignette = ColorRect.new()
+	_ambient_vignette.name = "AmbientVignette"
+	_ambient_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ambient_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/vignette.gdshader") as Shader
+	mat.set_shader_parameter("intensity", 0.34)
+	mat.set_shader_parameter("tint", Color("25354C"))
+	_ambient_vignette.material = mat
+	$Root.add_child(_ambient_vignette)
+	$Root.move_child(_ambient_vignette, 0)
+
+
+func _style_labels() -> void:
+	for lab in [kills, timer, combo, xp_label]:
+		if lab == null:
+			continue
+		lab.add_theme_color_override("font_outline_color", Color("25354C"))
+		lab.add_theme_constant_override("outline_size", 6)
+
+
 func _on_hp(current: float, maximum: float) -> void:
 	var max_pips := clampi(int(round(maximum)), 1, 8)
 	if max_pips != _pip_count:
@@ -116,8 +145,15 @@ func _on_hp(current: float, maximum: float) -> void:
 	var empty_tex: Texture2D = load(PIP_EMPTY)
 	var full_tex: Texture2D = load(PIP)
 	for i in _pip_icons.size():
-		_pip_icons[i].texture = full_tex if i < filled_n else empty_tex
-		_pip_icons[i].modulate = Color.WHITE if i < filled_n else Color(1, 1, 1, 0.45)
+		var was_full := i < _last_pips if _last_pips >= 0 else i < filled_n
+		var now_full := i < filled_n
+		_pip_icons[i].texture = full_tex if now_full else empty_tex
+		_pip_icons[i].modulate = Color.WHITE if now_full else Color(1, 1, 1, 0.42)
+		if was_full != now_full:
+			_pip_icons[i].scale = Vector2(1.28, 1.28)
+			var tw := _pip_icons[i].create_tween()
+			tw.tween_property(_pip_icons[i], "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK)
+	_last_pips = filled_n
 
 
 func _on_xp(current: float, needed: float, run_level: int) -> void:
@@ -125,8 +161,12 @@ func _on_xp(current: float, needed: float, run_level: int) -> void:
 	if _xp_tw and _xp_tw.is_valid():
 		_xp_tw.kill()
 	_xp_tw = xp_bar.create_tween()
-	_xp_tw.tween_property(xp_bar, "value", current, 0.12).set_trans(Tween.TRANS_SINE)
+	_xp_tw.tween_property(xp_bar, "value", current, 0.18).set_trans(Tween.TRANS_SINE)
 	xp_label.text = "LV %d" % run_level
+	if _xp_shine:
+		_xp_shine.position.x = 4.0
+		var stw := _xp_shine.create_tween()
+		stw.tween_property(_xp_shine, "position:x", 200.0, 0.28)
 
 
 func _on_stats() -> void:
@@ -173,21 +213,44 @@ func _refresh_buffs() -> void:
 			continue
 		var chip := HBoxContainer.new()
 		chip.add_theme_constant_override("separation", 4)
+		var holder := Control.new()
+		holder.custom_minimum_size = Vector2(32, 32)
+		var ring := TextureProgressBar.new()
+		ring.name = "Ring"
+		ring.min_value = 0
+		ring.max_value = 1
+		ring.value = 1
+		ring.fill_mode = TextureProgressBar.FILL_CLOCKWISE
+		if ResourceLoader.exists("res://art/ui/buff_ring.png"):
+			var rtex := load("res://art/ui/buff_ring.png") as Texture2D
+			ring.texture_progress = rtex
+			ring.texture_under = rtex
+		ring.modulate = Color("51BFB4")
+		ring.tint_under = Color(0.2, 0.25, 0.32, 0.55)
+		ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+		holder.add_child(ring)
 		var icon := TextureRect.new()
 		var path := "res://art/vfx/buffs/%s.png" % String(k)
 		if ResourceLoader.exists(path):
 			icon.texture = load(path) as Texture2D
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.custom_minimum_size = Vector2(28, 28)
+		icon.custom_minimum_size = Vector2(22, 22)
+		icon.set_anchors_preset(Control.PRESET_CENTER)
+		icon.offset_left = -11
+		icon.offset_top = -11
+		icon.offset_right = 11
+		icon.offset_bottom = 11
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		holder.add_child(icon)
 		var lab := Label.new()
 		lab.name = "Time"
-		lab.add_theme_font_size_override("font_size", 14)
+		lab.add_theme_font_size_override("font_size", 13)
 		lab.add_theme_color_override("font_outline_color", Color("25354C"))
 		lab.add_theme_constant_override("outline_size", 4)
-		chip.add_child(icon)
+		chip.add_child(holder)
 		chip.add_child(lab)
+		chip.set_meta("max", maxf(Game.buff_left(k), 0.01))
 		_buff_row.add_child(chip)
 		_buff_chips[k] = chip
 	_tick_buff_timers()
@@ -199,28 +262,48 @@ func _tick_buff_timers() -> void:
 		var lab := chip.get_node_or_null("Time") as Label
 		if lab:
 			lab.text = "%s %0.0fs" % [String(k).replace("_", " ").to_upper(), Game.buff_left(k)]
+		var ring := chip.find_child("Ring", true, false) as TextureProgressBar
+		if ring:
+			var mx := float(chip.get_meta("max", 8.0))
+			ring.value = clampf(Game.buff_left(k) / maxf(mx, 0.01), 0.0, 1.0)
 
 
 func _style_bars() -> void:
 	xp_bar.show_percentage = false
-	_apply_bar(xp_bar, Color("51BFB4"), Color("1A2433"), 8.0)
+	_apply_bar(xp_bar, Color("51BFB4"), Color("1A2433"), 9.0)
 	_apply_bar(boss_bar, Color("EF765E"), Color("1A2433"), 10.0)
+	if _xp_shine == null:
+		_xp_shine = ColorRect.new()
+		_xp_shine.color = Color(1, 1, 1, 0.22)
+		_xp_shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_xp_shine.size = Vector2(18, 10)
+		xp_bar.add_child(_xp_shine)
+		_xp_shine.position = Vector2(4, 4)
 
 
 func _apply_bar(bar: ProgressBar, fill: Color, back: Color, radius: float) -> void:
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = back
+	bg.border_color = Color("AFCEDB")
+	bg.border_width_left = 2
+	bg.border_width_top = 2
+	bg.border_width_right = 2
+	bg.border_width_bottom = 2
 	bg.corner_radius_top_left = int(radius)
 	bg.corner_radius_top_right = int(radius)
 	bg.corner_radius_bottom_left = int(radius)
 	bg.corner_radius_bottom_right = int(radius)
 	bg.anti_aliasing = true
-	bg.content_margin_left = 2
-	bg.content_margin_right = 2
+	bg.content_margin_left = 3
+	bg.content_margin_right = 3
 	bg.content_margin_top = 2
 	bg.content_margin_bottom = 2
 	var fg := bg.duplicate() as StyleBoxFlat
 	fg.bg_color = fill
+	fg.border_width_left = 0
+	fg.border_width_top = 0
+	fg.border_width_right = 0
+	fg.border_width_bottom = 0
 	bar.add_theme_stylebox_override("background", bg)
 	bar.add_theme_stylebox_override("fill", fg)
 
@@ -232,11 +315,22 @@ func _build_progress() -> void:
 	_track.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_track.offset_left = -110.0
 	_track.offset_right = 110.0
-	_track.offset_top = 50.0
-	_track.offset_bottom = 56.0
+	_track.offset_top = 56.0
+	_track.offset_bottom = 64.0
 	$Root.add_child(_track)
-	var bg := ColorRect.new()
-	bg.color = Color("1A2433")
+	var bg := Panel.new()
+	var bg_sb := StyleBoxFlat.new()
+	bg_sb.bg_color = Color("1A2433")
+	bg_sb.border_color = Color("AFCEDB")
+	bg_sb.border_width_left = 1
+	bg_sb.border_width_top = 1
+	bg_sb.border_width_right = 1
+	bg_sb.border_width_bottom = 1
+	bg_sb.corner_radius_top_left = 4
+	bg_sb.corner_radius_top_right = 4
+	bg_sb.corner_radius_bottom_left = 4
+	bg_sb.corner_radius_bottom_right = 4
+	bg.add_theme_stylebox_override("panel", bg_sb)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_track.add_child(bg)
@@ -244,7 +338,10 @@ func _build_progress() -> void:
 	_track_fill.color = Color("51BFB4")
 	_track_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_track_fill.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	_track_fill.offset_right = 2.0
+	_track_fill.offset_left = 2.0
+	_track_fill.offset_top = 1.0
+	_track_fill.offset_bottom = -1.0
+	_track_fill.offset_right = 4.0
 	_track.add_child(_track_fill)
 	_track_ticks = Control.new()
 	_track_ticks.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -287,6 +384,21 @@ func _rebuild_ticks() -> void:
 		tick.position = Vector2(u * 220.0 - 1.0, -1.0)
 		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_track_ticks.add_child(tick)
+
+
+func show_boss_banner() -> void:
+	if _wave_banner == null:
+		return
+	var bname := "OL' BETSY"
+	if Game.current_level:
+		bname = Game.current_level.boss_name
+	if _wave_label:
+		_wave_label.text = bname
+	_on_wave_incoming(PackedInt32Array(), 1.6)
+	get_tree().create_timer(1.8).timeout.connect(func() -> void:
+		if is_instance_valid(_wave_label):
+			_wave_label.text = "WAVE INCOMING!"
+	)
 
 
 func hide_boss_chrome() -> void:
@@ -341,23 +453,41 @@ func _build_wave_alert() -> void:
 	_wave_vignette.material = _wave_vignette_mat
 	$Root.add_child(_wave_vignette)
 	$Root.move_child(_wave_vignette, 1)
+	_wave_banner = Panel.new()
+	_wave_banner.name = "WaveBanner"
+	_wave_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_wave_banner.offset_left = -240.0
+	_wave_banner.offset_right = 240.0
+	_wave_banner.offset_top = 72.0
+	_wave_banner.offset_bottom = 118.0
+	_wave_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wave_banner.modulate.a = 0.0
+	_wave_banner.pivot_offset = Vector2(240, 23)
+	var banner_sb := StyleBoxFlat.new()
+	banner_sb.bg_color = Color(0.145, 0.208, 0.298, 0.86)
+	banner_sb.border_color = Color("EF765E")
+	banner_sb.border_width_left = 3
+	banner_sb.border_width_top = 3
+	banner_sb.border_width_right = 3
+	banner_sb.border_width_bottom = 3
+	banner_sb.corner_radius_top_left = 10
+	banner_sb.corner_radius_top_right = 10
+	banner_sb.corner_radius_bottom_left = 10
+	banner_sb.corner_radius_bottom_right = 10
+	_wave_banner.add_theme_stylebox_override("panel", banner_sb)
+	$Root.add_child(_wave_banner)
 	_wave_label = Label.new()
 	_wave_label.name = "WaveIncoming"
 	_wave_label.text = "WAVE INCOMING!"
 	_wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_wave_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_wave_label.offset_left = -220.0
-	_wave_label.offset_right = 220.0
-	_wave_label.offset_top = 62.0
-	_wave_label.offset_bottom = 102.0
-	_wave_label.add_theme_font_size_override("font_size", 32)
+	_wave_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_wave_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_wave_label.add_theme_font_size_override("font_size", 30)
 	_wave_label.add_theme_color_override("font_color", Color("EF765E"))
-	_wave_label.add_theme_color_override("font_outline_color", Color("25354C"))
-	_wave_label.add_theme_constant_override("outline_size", 8)
-	_wave_label.modulate.a = 0.0
-	_wave_label.pivot_offset = Vector2(220, 20)
+	_wave_label.add_theme_color_override("font_outline_color", Color("F4E8D1"))
+	_wave_label.add_theme_constant_override("outline_size", 6)
 	_wave_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	$Root.add_child(_wave_label)
+	_wave_banner.add_child(_wave_label)
 	var arrow_tex: Texture2D = load("res://art/vfx/charge_arrow.png") as Texture2D if ResourceLoader.exists("res://art/vfx/charge_arrow.png") else null
 	var specs := [
 		[Vector2(18, 320), 0.0],
@@ -385,23 +515,26 @@ func _build_wave_alert() -> void:
 func _on_wave_incoming(sides: PackedInt32Array, eta: float) -> void:
 	if _wave_label == null:
 		return
-	_wave_label.modulate.a = 1.0
-	_wave_label.offset_top = 18.0
-	_wave_label.offset_bottom = 58.0
-	_wave_label.scale = Vector2(1.28, 1.28)
-	var tw := _wave_label.create_tween()
+	var banner: Control = _wave_banner if _wave_banner else _wave_label
+	banner.modulate.a = 1.0
+	var rest_top := 88.0 if boss_root and boss_root.visible else 72.0
+	var rest_bot := rest_top + 46.0
+	banner.offset_top = rest_top - 44.0
+	banner.offset_bottom = rest_bot - 44.0
+	banner.scale = Vector2(1.18, 1.18)
+	var tw := banner.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(_wave_label, "offset_top", 62.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_wave_label, "offset_bottom", 102.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_wave_label, "scale", Vector2.ONE, 0.24)
-	var pulse := _wave_label.create_tween()
+	tw.tween_property(banner, "offset_top", rest_top, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(banner, "offset_bottom", rest_bot, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(banner, "scale", Vector2.ONE, 0.24)
+	var pulse := banner.create_tween()
 	pulse.set_loops(maxi(int(eta / 0.45), 3))
-	pulse.tween_property(_wave_label, "modulate:a", 0.45, 0.22)
-	pulse.tween_property(_wave_label, "modulate:a", 1.0, 0.22)
+	pulse.tween_property(banner, "modulate:a", 0.55, 0.22)
+	pulse.tween_property(banner, "modulate:a", 1.0, 0.22)
 	pulse.finished.connect(func() -> void:
-		if is_instance_valid(_wave_label):
-			var fade := _wave_label.create_tween()
-			fade.tween_property(_wave_label, "modulate:a", 0.0, 0.25)
+		if is_instance_valid(banner):
+			var fade := banner.create_tween()
+			fade.tween_property(banner, "modulate:a", 0.0, 0.25)
 	)
 	for i in _wave_arrows.size():
 		var ar := _wave_arrows[i]

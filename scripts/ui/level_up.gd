@@ -29,7 +29,16 @@ func offer(choices: Array[Dictionary]) -> void:
 	for c in cards.get_children():
 		c.queue_free()
 	for i in mini(3, choices.size()):
-		cards.add_child(_make_card(choices[i], i))
+		var card := _make_card(choices[i], i)
+		card.modulate.a = 0.0
+		card.scale = Vector2(0.86, 0.86)
+		card.pivot_offset = Vector2(140, 164)
+		cards.add_child(card)
+		var tw := card.create_tween()
+		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tw.tween_interval(0.05 * float(i))
+		tw.tween_property(card, "modulate:a", 1.0, 0.18)
+		tw.parallel().tween_property(card, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	UiStyle.apply_tree(cards)
 
 
@@ -107,6 +116,18 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 
 	b.add_child(col)
 	b.pressed.connect(_pick.bind(offer))
+	b.mouse_entered.connect(func() -> void:
+		if is_instance_valid(b):
+			var htw := b.create_tween()
+			htw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+			htw.tween_property(b, "scale", Vector2(1.05, 1.05), 0.12)
+	)
+	b.mouse_exited.connect(func() -> void:
+		if is_instance_valid(b):
+			var htw := b.create_tween()
+			htw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+			htw.tween_property(b, "scale", Vector2.ONE, 0.12)
+	)
 	if idx == 0:
 		b.focus_mode = Control.FOCUS_ALL
 		b.call_deferred("grab_focus")

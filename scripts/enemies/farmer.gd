@@ -53,6 +53,8 @@ var _cooldown: float = 0.0
 var _knockback: Vector2 = Vector2.ZERO
 var _wobble_t: float = 0.0
 var _squash: float = 0.0
+var _jiggle: Vector2 = Vector2.ZERO
+var _idle_phase: float = 0.0
 var _flash: float = 0.0
 var _hat_on: bool = true
 var _hat_popping: bool = false
@@ -95,6 +97,9 @@ func _ready() -> void:
 		aim_line.visible = false
 		aim_line.width = 2.0
 		aim_line.default_color = Color(0.95, 0.48, 0.22, 0.9)
+	if shadow:
+		shadow.modulate = Color(0.08, 0.1, 0.16, 0.55)
+		shadow.scale = Vector2(1.15, 0.55)
 	reset_farmer()
 
 
@@ -220,6 +225,10 @@ func reset_farmer() -> void:
 	_knockback = Vector2.ZERO
 	_wobble_t = randf() * TAU
 	_squash = 0.0
+	_jiggle = Vector2.ZERO
+	_idle_phase = randf() * TAU
+	if body:
+		body.speed_scale = 0.88 + randf() * 0.28
 	_flash = 0.0
 	_hat_on = true
 	_hat_popping = false
@@ -349,6 +358,8 @@ func take_hit(amount: float, from: Vector2, chained: bool = false, effect: Strin
 	var dir := (global_position - from).normalized()
 	if dir == Vector2.ZERO:
 		dir = Vector2.RIGHT.rotated(randf() * TAU)
+	_jiggle = dir * 6.0
+	_squash = 0.18
 	var kb := t.knockback_kill if hp <= 0.0 else t.knockback_hit
 	if chained:
 		kb *= 0.7
@@ -652,6 +663,9 @@ func _physics_process(delta: float) -> void:
 		if _fx_mat:
 			_fx_mat.set_shader_parameter("flash", clampf(_flash / 0.04, 0.0, 1.0))
 	_squash = move_toward(_squash, 0.0, delta * 3.5)
+	_jiggle = _jiggle.move_toward(Vector2.ZERO, delta * 36.0)
+	if visual:
+		visual.position = _jiggle + Vector2(0, sin(_wobble_t * 0.35 + _idle_phase) * 1.2)
 	var sx := 1.0 + _squash
 	var sy := 1.0 - _squash * 0.85
 	_slow_left = maxf(_slow_left - delta, 0.0)

@@ -87,6 +87,49 @@ func unbind() -> void:
 	_weapon_impact_frames.clear()
 
 
+func spawn_telegraph(at: Vector2, scale: float = 1.0) -> void:
+	## Cosmetic only — does not delay the spawn that already happened.
+	dust(at, mini(3, PARTICLE_CAP))
+	if _layer == null:
+		return
+	if not ResourceLoader.exists("res://art/vfx/spawn_ring.png"):
+		return
+	var s := Sprite2D.new()
+	s.texture = load("res://art/vfx/spawn_ring.png") as Texture2D
+	s.centered = true
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.z_index = 3
+	s.add_to_group("vfx_ephemeral")
+	s.scale = Vector2.ONE * 0.4 * scale
+	s.modulate = Color(0.85, 0.95, 1.0, 0.85)
+	_layer.add_child(s)
+	s.global_position = at + Vector2(0, 10)
+	var tw := s.create_tween()
+	tw.tween_property(s, "scale", Vector2.ONE * 1.35 * scale, 0.22)
+	tw.parallel().tween_property(s, "modulate:a", 0.0, 0.22)
+	tw.tween_callback(s.queue_free)
+
+
+func collect_pop(at: Vector2) -> void:
+	sparks(at, mini(3, PARTICLE_CAP))
+	if _layer == null:
+		return
+	var s := Sprite2D.new()
+	if ResourceLoader.exists("res://art/vfx/buffs/sparkle.png"):
+		s.texture = load("res://art/vfx/buffs/sparkle.png") as Texture2D
+	s.centered = true
+	s.z_index = 14
+	s.add_to_group("vfx_ephemeral")
+	_layer.add_child(s)
+	s.global_position = at
+	s.scale = Vector2(0.4, 0.4)
+	s.modulate = Color("51BFB4")
+	var tw := s.create_tween()
+	tw.tween_property(s, "scale", Vector2(1.15, 1.15), 0.12)
+	tw.parallel().tween_property(s, "modulate:a", 0.0, 0.18)
+	tw.tween_callback(s.queue_free)
+
+
 func sweep_live() -> void:
 	for pool in [_spark_pool, _smoke_pool, _burst_pool, _green_pool, _ice_pool, _ash_pool]:
 		for p in pool:
@@ -102,6 +145,14 @@ func sweep_live() -> void:
 			arc.set_process(false)
 	if Game.player and Game.player.get("arsenal") and Game.player.arsenal and Game.player.arsenal.has_method("hush"):
 		Game.player.arsenal.hush()
+	var farm := Game.arena as FarmMap
+	if farm:
+		var grade := farm.get_node_or_null("LookGrade")
+		if grade and grade.has_method("hush"):
+			grade.hush()
+	for n in get_tree().get_nodes_in_group("look_grade"):
+		if n and is_instance_valid(n) and n.has_method("hush"):
+			n.hush()
 	if _layer:
 		for n in _layer.get_children():
 			if n and is_instance_valid(n) and n.has_method("is_busy") and n.has_method("fire"):

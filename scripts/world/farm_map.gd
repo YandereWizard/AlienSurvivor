@@ -63,23 +63,44 @@ func build(p_size: float, police_cars: bool) -> void:
 	if barn_doors.is_empty():
 		_homestead(Vector2(size * 0.18, size * 0.12), 1)
 	_scatter_breakup()
+	_scatter_decals()
 	_big_corn()
 	if police_cars:
 		_police_cars()
 	_edge_spawns()
+	var grade := LookGrade.new()
+	grade.name = "LookGrade"
+	add_child(grade)
+	var lid: StringName = Game.selected_level_id if Game.current_level == null else Game.current_level.id
+	if Game.current_level:
+		lid = Game.current_level.id
+	grade.apply(lid)
 
 
 func _paint_ground() -> void:
-	var tex := load(GRASS) as Texture2D
-	if tex == null:
+	var grass := load(GRASS) as Texture2D
+	if grass == null:
 		return
 	var ts := TileSet.new()
 	ts.tile_size = Vector2i(256, 256)
-	var src := TileSetAtlasSource.new()
-	src.texture = tex
-	src.texture_region_size = Vector2i(256, 256)
-	src.create_tile(Vector2i(0, 0))
-	ts.add_source(src, 0)
+	var src0 := TileSetAtlasSource.new()
+	src0.texture = grass
+	src0.texture_region_size = Vector2i(256, 256)
+	src0.create_tile(Vector2i(0, 0))
+	ts.add_source(src0, 0)
+	var extra_id := 1
+	for path in ["res://art/world/farm_ground.png", "res://art/world/dirt.png"]:
+		if not ResourceLoader.exists(path):
+			continue
+		var tex := load(path) as Texture2D
+		if tex == null or tex.get_width() < 256 or tex.get_height() < 256:
+			continue
+		var src := TileSetAtlasSource.new()
+		src.texture = tex
+		src.texture_region_size = Vector2i(256, 256)
+		src.create_tile(Vector2i(0, 0))
+		ts.add_source(src, extra_id)
+		extra_id += 1
 	var layer := TileMapLayer.new()
 	layer.name = "Grass"
 	layer.tile_set = ts
@@ -92,7 +113,11 @@ func _paint_ground() -> void:
 	var n := int(ceil(size / TILE)) + 2
 	for x in n:
 		for y in n:
-			layer.set_cell(Vector2i(x, y), 0, Vector2i(0, 0))
+			var h := int(abs(sin(float(x * 19 + y * 47)) * 9973.0)) % 11
+			var src_id := 0
+			if h < 2 and ts.get_source_count() > 1:
+				src_id = 1 + (h % (ts.get_source_count() - 1))
+			layer.set_cell(Vector2i(x, y), src_id, Vector2i(0, 0))
 	layer.position = Vector2(-size * 0.5, -size * 0.5)
 
 
@@ -249,6 +274,34 @@ func _homestead(origin: Vector2, kind: int) -> void:
 func _hay_clump(origin: Vector2) -> void:
 	for k in 3:
 		_prop("hay0" if (k + int(origin.x)) % 2 == 0 else "hay1", origin + Vector2(_rng.randf_range(-30, 30), _rng.randf_range(-20, 20)))
+
+
+func _scatter_decals() -> void:
+	var kinds := [
+		"res://art/world/scatter/tuft.png",
+		"res://art/world/scatter/flower.png",
+		"res://art/world/scatter/pebble.png",
+		"res://art/world/scatter/dirt_patch.png",
+	]
+	var half := size * 0.42
+	for i in 160:
+		var p := Vector2(_rng.randf_range(-half, half), _rng.randf_range(-half, half))
+		if p.length() < 90.0:
+			continue
+		var path: String = kinds[i % kinds.size()]
+		if not ResourceLoader.exists(path):
+			continue
+		var s := Sprite2D.new()
+		s.texture = load(path) as Texture2D
+		s.centered = true
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		s.z_index = -74
+		s.z_as_relative = false
+		s.position = p
+		s.rotation = _rng.randf_range(-0.4, 0.4)
+		s.modulate.a = 0.9
+		add_child(s)
+		_props.append(s)
 
 
 func _scatter_breakup() -> void:
