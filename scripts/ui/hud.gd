@@ -411,10 +411,14 @@ func show_boss_banner() -> void:
 	if _wave_label:
 		_wave_label.text = bname
 	_on_wave_incoming(PackedInt32Array(), 1.6)
-	get_tree().create_timer(1.8).timeout.connect(func() -> void:
-		if is_instance_valid(_wave_label):
-			_wave_label.text = "WAVE INCOMING!"
-	)
+	var tw := create_tween()
+	tw.tween_interval(1.8)
+	tw.tween_callback(_restore_wave_label)
+
+
+func _restore_wave_label() -> void:
+	if is_instance_valid(_wave_label):
+		_wave_label.text = "WAVE INCOMING!"
 
 
 func _boss_title() -> String:

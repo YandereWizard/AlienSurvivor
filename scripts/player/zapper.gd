@@ -231,17 +231,21 @@ func _begin_fire(st: WeaponRuntime, cd_started: bool = false) -> void:
 		_hold_anim.play("fire")
 		_hold_anim.frame = 0
 		# fire_0 is the anticipation beat; the shot commits on fire_1.
-		get_tree().create_timer(0.3, true, false, true).timeout.connect(func() -> void:
-			if _firing:
-				if not _shot_done:
-					_commit_shot()
-				_firing = false
-				if is_instance_valid(_hold_anim):
-					_hold_anim.play("idle")
-		, CONNECT_ONE_SHOT)
+		var fire_tw := create_tween()
+		fire_tw.tween_interval(0.3)
+		fire_tw.tween_callback(_end_hold_fire)
 	else:
 		_commit_shot()
 		_firing = false
+
+
+func _end_hold_fire() -> void:
+	if _firing:
+		if not _shot_done:
+			_commit_shot()
+		_firing = false
+		if is_instance_valid(_hold_anim):
+			_hold_anim.play("idle")
 
 
 func _on_hold_frame() -> void:
@@ -482,11 +486,15 @@ func _chain_from(first: Node2D, st: WeaponRuntime) -> void:
 			fork = _find_nearest(from_pos, Tuning.data.zapper_chain_range, used)
 			if fork:
 				used.append(fork)
-		var hop := func() -> void:
-			_fire_hop(from_pos, to, dmg, st)
-			if fork and is_instance_valid(fork):
-				_fire_hop(from_pos, fork, dmg * 0.72, st)
-		get_tree().create_timer(0.045 * float(i + 1), true, false, true).timeout.connect(hop, CONNECT_ONE_SHOT)
+		var hop_tw := create_tween()
+		hop_tw.tween_interval(0.045 * float(i + 1))
+		hop_tw.tween_callback(_fire_hop_pair.bind(from_pos, to, dmg, st, fork))
+
+
+func _fire_hop_pair(from_pos: Vector2, to: Node2D, dmg: float, st: WeaponRuntime, fork: Node2D) -> void:
+	_fire_hop(from_pos, to, dmg, st)
+	if fork and is_instance_valid(fork):
+		_fire_hop(from_pos, fork, dmg * 0.72, st)
 
 
 func _fire_hop(from_pos: Vector2, to: Node2D, dmg: float, st: WeaponRuntime) -> void:
@@ -554,11 +562,15 @@ func _explode_at(at: Vector2, st: WeaponRuntime, skip: Array, hops_left: int, ch
 		if hops_left > 0:
 			var nxt: Node = n
 			var left := hops_left - 1
-			get_tree().create_timer(0.07, true, false, true).timeout.connect(func() -> void:
-				if is_instance_valid(nxt):
-					_explode_at(nxt.global_position, st, next_skip, left, true)
-			, CONNECT_ONE_SHOT)
+			var hop_tw := create_tween()
+			hop_tw.tween_interval(0.07)
+			hop_tw.tween_callback(_chain_hop.bind(nxt, st, next_skip, left))
 			hops_left = 0
+
+
+func _chain_hop(nxt: Node, st: WeaponRuntime, skip: Array, left: int) -> void:
+	if is_instance_valid(nxt):
+		_explode_at(nxt.global_position, st, skip, left, true)
 
 
 func _status(st: WeaponRuntime) -> Dictionary:

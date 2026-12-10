@@ -35,8 +35,15 @@ static func spawn(tree: SceneTree, at: Vector2, from_egg: bool = false, on_out: 
 	var parent := tree.get_first_node_in_group("entity_layer")
 	if parent == null:
 		parent = tree.current_scene
-	parent.add_child(c)
-	c.global_position = at
+	if parent == null:
+		return c
+	# Adding a CollisionShape2D inside a physics query (body_entered) errors.
+	if Engine.is_in_physics_frame():
+		parent.add_child.call_deferred(c)
+		c.set_deferred("global_position", at)
+	else:
+		parent.add_child(c)
+		c.global_position = at
 	return c
 
 
@@ -89,6 +96,10 @@ func is_targetable() -> bool:
 
 func is_elite() -> bool:
 	return false
+
+
+func apply_knockback(impulse: Vector2) -> void:
+	_knock += impulse
 
 
 func abduct() -> void:

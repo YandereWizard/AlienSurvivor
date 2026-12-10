@@ -58,12 +58,16 @@ func drop() -> void:
 		tw.tween_property(p, "scale:y", 0.08, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 		tw.parallel().tween_property(p, "modulate:a", 0.0, 0.28)
 	AudioMgr.play(&"fence_thunk", 0.04, -6.0)
-	var done := get_tree().create_timer(0.35, true, false, true)
-	done.timeout.connect(func() -> void:
-		if Game.boss_arena == self:
-			Game.boss_arena = null
-		queue_free()
-	, CONNECT_ONE_SHOT)
+	var done_tw := create_tween()
+	done_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	done_tw.tween_interval(0.35)
+	done_tw.tween_callback(_finish_drop)
+
+
+func _finish_drop() -> void:
+	if Game.boss_arena == self:
+		Game.boss_arena = null
+	queue_free()
 
 
 func contains(p: Vector2, margin: float = 0.0) -> bool:

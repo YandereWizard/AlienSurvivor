@@ -15,6 +15,7 @@ var _age: float = 0.0
 var _life: float = 6.0
 var _t: float = 0.0
 var _hatched: bool = false
+var _hatch_emitted: bool = false
 var _flash: float = 0.0
 var _body: Sprite2D
 var _glow: Sprite2D
@@ -109,7 +110,7 @@ func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: Str
 	Vfx.sparks(global_position, 2)
 	_knock_visual(from)
 	if hp <= 0.0:
-		_hatch(true)
+		_begin_hatch(true)
 
 
 func _knock_visual(from: Vector2) -> void:
@@ -143,7 +144,7 @@ func _process(delta: float) -> void:
 	_paint_stage(chicks_for_age(_age) - 1)
 	queue_redraw()
 	if _life <= 0.0:
-		_hatch(false)
+		_begin_hatch(false)
 
 
 func _draw() -> void:
@@ -166,10 +167,20 @@ func _paint_stage(i: int) -> void:
 		_body.texture = load(path) as Texture2D
 
 
-func _hatch(smashed: bool) -> void:
+func _begin_hatch(smashed: bool) -> void:
 	if _hatched:
 		return
 	_hatched = true
+	if Engine.is_in_physics_frame():
+		call_deferred("_hatch", smashed)
+	else:
+		_hatch(smashed)
+
+
+func _hatch(smashed: bool) -> void:
+	if _hatch_emitted:
+		return
+	_hatch_emitted = true
 	set_physics_process(false)
 	set_process(false)
 	visible = false

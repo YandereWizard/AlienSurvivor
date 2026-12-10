@@ -184,14 +184,7 @@ func _push(n: Node, at: Vector2, force: float) -> void:
 		dir = Vector2.RIGHT.rotated(randf() * TAU)
 	else:
 		dir = dir.normalized()
-	var mag := force
-	if n is Bubble:
-		mag = minf(mag, Bubble.KNOCK_MAX)
-		(n as Bubble)._knock = dir * mag
-	elif "_knock" in n:
-		n._knock = dir * mag
-	elif "_knockback" in n:
-		n._knockback = dir * mag
+	Knock.apply(n, dir * force)
 
 
 func _release() -> void:

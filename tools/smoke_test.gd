@@ -372,6 +372,9 @@ func _run() -> void:
 
 	var cow := (load("res://scenes/entities/cow.tscn") as PackedScene).instantiate() as Cow
 	world.add_child(cow)
+	_check(errors, cow.has_method("apply_knockback"), "cow apply_knockback")
+	Knock.apply(cow, Vector2.RIGHT * 400.0)
+	_check(errors, cow._knock.length() <= cow.KNOCK_MAX + 0.1, "cow plow knock clamped")
 	cow.take_hit(9.0, Vector2.LEFT)
 	_check(errors, not cow._dead and cow.hp > 40.0, "cow survives first zapper hit")
 	cow.take_hit(99.0, Vector2.LEFT)
@@ -459,6 +462,9 @@ func _run() -> void:
 	kb.configure(b3d, Callable())
 	kb.global_position = Vector2(400, 300)
 	var origin := kb.global_position
+	_check(errors, kb.has_method("apply_knockback"), "bubble apply_knockback")
+	Knock.apply(kb, Vector2.RIGHT * 900.0)
+	_check(errors, kb._knock.length() <= kb.KNOCK_MAX + 0.1, "Knock.apply clamps bubble impulse")
 	kb.take_hit(1.0, origin + Vector2(-40, 0))
 	for i in 90:
 		kb._physics_process(1.0 / 60.0)
@@ -825,6 +831,15 @@ func _run() -> void:
 	_check(errors, FileAccess.get_file_as_string("res://scripts/player/arsenal.gd").find("_fire_grenades") >= 0 and FileAccess.get_file_as_string("res://scripts/player/arsenal.gd").find("_fire_discs") >= 0, "arsenal fires grenades + discs")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/player/arsenal.gd").find("ORBIT_R := 52") >= 0, "probe orbit radius 52")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/combat/grenade.gd").find("BLINK := 1.2") >= 0, "grenade red-ball blink 1.2s")
+	var plow_src := FileAccess.get_file_as_string("res://scripts/enemies/tractor_boss.gd")
+	_check(errors, plow_src.find("n._knockback") < 0 and plow_src.find("Knock.apply") >= 0, "Betsy plow uses Knock.apply, never writes _knockback")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/combat/grenade.gd").find("Knock.apply") >= 0, "grenade splash uses Knock.apply")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/enemies/chicken_boss.gd").find("Knock.apply") >= 0, "Cluck land uses Knock.apply")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/world/ufo_ride.gd").find("Knock.apply") >= 0, "UFO shockwave uses Knock.apply")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/enemies/bubble.gd").find("func apply_knockback") >= 0, "Bubble has apply_knockback")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/world/cow.gd").find("func apply_knockback") >= 0, "Cow has apply_knockback")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/world/chicken_egg.gd").find("call_deferred(\"_hatch\"") >= 0, "egg smash defers hatch")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/enemies/chick.gd").find("add_child.call_deferred") >= 0, "chick spawn defers CollisionShape2D in physics")
 	AudioMgr.play(&"glass_crack", 0.0, -8.0)
 	AudioMgr.play(&"level_up", 0.0, -8.0)
 	HitStop.freeze_ms(10.0)

@@ -428,10 +428,14 @@ func _enter_stage2(_dir: Vector2) -> void:
 	_hat_popping = true
 	if _shades_on and shades:
 		var delay_s := Tuning.data.stage2_hat_pop_delay
-		get_tree().create_timer(delay_s, true, false, true).timeout.connect(_pop_shades, CONNECT_ONE_SHOT)
+		var sh_tw := create_tween()
+		sh_tw.tween_interval(delay_s)
+		sh_tw.tween_callback(_pop_shades)
 	else:
 		var delay := Tuning.data.stage2_hat_pop_delay
-		get_tree().create_timer(delay, true, false, true).timeout.connect(_pop_hat, CONNECT_ONE_SHOT)
+		var hat_tw := create_tween()
+		hat_tw.tween_interval(delay)
+		hat_tw.tween_callback(_pop_hat)
 		body.play("limp")
 	if _fx_mat:
 		_fx_mat.set_shader_parameter("tint_amount", 0.55)
@@ -508,7 +512,9 @@ func _begin_cooked() -> void:
 		_fx_mat.set_shader_parameter("flash_color", Color(0.55, 0.85, 1.0, 1))
 	var skel := Tuning.data.stage3_skeleton_time
 	_twitch_loop(skel)
-	get_tree().create_timer(skel, true, false, true).timeout.connect(_begin_cooked_char, CONNECT_ONE_SHOT)
+	var skel_tw := create_tween()
+	skel_tw.tween_interval(skel)
+	skel_tw.tween_callback(_begin_cooked_char)
 
 
 func _begin_cooked_char() -> void:
@@ -532,7 +538,9 @@ func _begin_cooked_char() -> void:
 	AudioMgr.play(&"zap_shock", 0.04, -6.0)
 	var cooked_t := Tuning.data.cooked_time
 	_cooked_wobble(cooked_t)
-	get_tree().create_timer(cooked_t, true, false, true).timeout.connect(_finish_kill.bind(&"cooked"), CONNECT_ONE_SHOT)
+	var cook_tw := create_tween()
+	cook_tw.tween_interval(cooked_t)
+	cook_tw.tween_callback(_finish_kill.bind(&"cooked"))
 
 
 func _cooked_wobble(remaining: float) -> void:
@@ -542,9 +550,9 @@ func _cooked_wobble(remaining: float) -> void:
 	visual.position = Vector2(sin(remaining * 9.0) * 1.6, 0)
 	if fmod(remaining, 0.18) < 0.03:
 		Vfx.smoke(global_position + Vector2(randf_range(-6, 6), -8), 1)
-	var again := func() -> void:
-		_cooked_wobble(remaining - 0.05)
-	get_tree().create_timer(0.05, true, false, true).timeout.connect(again, CONNECT_ONE_SHOT)
+	var wob_tw := create_tween()
+	wob_tw.tween_interval(0.05)
+	wob_tw.tween_callback(_cooked_wobble.bind(remaining - 0.05))
 
 
 func _begin_electric() -> void:
@@ -560,7 +568,9 @@ func _begin_electric() -> void:
 		_fx_mat.set_shader_parameter("flash_color", Color(1, 1, 1, 1))
 	var skel := Tuning.data.stage3_skeleton_time
 	_twitch_loop(skel)
-	get_tree().create_timer(skel, true, false, true).timeout.connect(_finish_kill.bind(&"electric"), CONNECT_ONE_SHOT)
+	var el_tw := create_tween()
+	el_tw.tween_interval(skel)
+	el_tw.tween_callback(_finish_kill.bind(&"electric"))
 
 
 func _begin_disintegrate() -> void:
@@ -589,7 +599,9 @@ func _begin_ice() -> void:
 		_fx_mat.set_shader_parameter("tint_amount", 0.65)
 		_fx_mat.set_shader_parameter("tint_color", Color(0.55, 0.88, 1.0, 1))
 	AudioMgr.play(&"freeze", 0.04, -2.0)
-	get_tree().create_timer(0.12, true, false, true).timeout.connect(_finish_kill.bind(&"ice"), CONNECT_ONE_SHOT)
+	var ice_tw := create_tween()
+	ice_tw.tween_interval(0.12)
+	ice_tw.tween_callback(_finish_kill.bind(&"ice"))
 
 
 func _twitch_loop(remaining: float) -> void:
@@ -598,9 +610,9 @@ func _twitch_loop(remaining: float) -> void:
 	# ~2 frames at 12 fps per swap — readable x-ray, not strobe.
 	skeleton.visible = not skeleton.visible
 	body.visible = not skeleton.visible
-	var again := func() -> void:
-		_twitch_loop(remaining - 0.16)
-	get_tree().create_timer(0.16, true, false, true).timeout.connect(again, CONNECT_ONE_SHOT)
+	var tw_tw := create_tween()
+	tw_tw.tween_interval(0.16)
+	tw_tw.tween_callback(_twitch_loop.bind(remaining - 0.16))
 
 
 func _xray_flicker(left: int, step: float) -> void:
@@ -610,13 +622,16 @@ func _xray_flicker(left: int, step: float) -> void:
 		skeleton.visible = true
 		body.visible = false
 		var hold := Tuning.data.disintegrate_hold_s
-		get_tree().create_timer(hold, true, false, true).timeout.connect(_finish_kill.bind(&"disintegrate"), CONNECT_ONE_SHOT)
+		var hold_tw := create_tween()
+		hold_tw.tween_interval(hold)
+		hold_tw.tween_callback(_finish_kill.bind(&"disintegrate"))
 		return
 	var show_bones := left % 2 == 0
 	skeleton.visible = show_bones
 	body.visible = not show_bones
-	var nxt := _xray_flicker.bind(left - 1, step)
-	get_tree().create_timer(step, true, false, true).timeout.connect(nxt, CONNECT_ONE_SHOT)
+	var nxt_tw := create_tween()
+	nxt_tw.tween_interval(step)
+	nxt_tw.tween_callback(_xray_flicker.bind(left - 1, step))
 
 
 func _finish_kill(kind: StringName = &"cooked") -> void:
@@ -927,7 +942,16 @@ func _draw_aim(on: bool) -> void:
 	aim_line.default_color = Color(0.95, 0.55, 0.22, 0.85) if _role != &"police" else Color(0.95, 0.85, 0.3, 0.85)
 
 
+func _rest_pitchfork() -> void:
+	if pitchfork == null:
+		return
+	pitchfork.position = Vector2(16, -2)
+	pitchfork.rotation = 0.1
+
+
 func _fire_gun() -> void:
+	if _dying or not is_inside_tree():
+		return
 	_draw_aim(false)
 	phase = Phase.FIRE
 	var player := Game.player
@@ -959,18 +983,15 @@ func _fire_gun() -> void:
 	_cooldown = data.attack_cooldown if data else 1.2
 	if _burst_left > 0:
 		_cooldown = 0.12
-		get_tree().create_timer(0.11, true, false, true).timeout.connect(func() -> void:
-			if is_inside_tree() and not _dying:
-				_fire_gun()
-		, CONNECT_ONE_SHOT)
+		var burst_tw := create_tween()
+		burst_tw.tween_interval(0.11)
+		burst_tw.tween_callback(_fire_gun)
 	else:
 		phase = Phase.CHASE
 		body.play("limp" if _stage >= 2 else "run")
-		get_tree().create_timer(0.08, true, false, true).timeout.connect(func() -> void:
-			if is_inside_tree():
-				pitchfork.position = Vector2(16, -2)
-				pitchfork.rotation = 0.1
-		, CONNECT_ONE_SHOT)
+		var rest_tw := create_tween()
+		rest_tw.tween_interval(0.08)
+		rest_tw.tween_callback(_rest_pitchfork)
 
 
 func _pop_shades() -> void:
@@ -983,6 +1004,10 @@ func _pop_shades() -> void:
 	AudioMgr.play(&"hat_pop", 0.06)
 	if ResourceLoader.exists("res://art/characters/police/sunglasses.png"):
 		_spawn_prop(load("res://art/characters/police/sunglasses.png") as Texture2D, global_position + Vector2(0, -18), Vector2.UP.rotated(randf_range(-0.6, 0.6)), 200.0)
+
+
+func apply_knockback(impulse: Vector2) -> void:
+	_knockback += impulse
 
 
 func _apply_knockback(delta: float) -> void:

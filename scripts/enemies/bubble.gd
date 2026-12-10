@@ -266,6 +266,12 @@ func _burst() -> void:
 	Vfx.smoke(global_position, 2)
 
 
+func apply_knockback(impulse: Vector2) -> void:
+	if impulse.length_squared() < 0.0001:
+		return
+	_knock = (_knock + impulse).limit_length(KNOCK_MAX)
+
+
 func _nudge(from: Vector2, impulse: float) -> void:
 	var dir := global_position - from
 	if dir.length_squared() < 0.0001:

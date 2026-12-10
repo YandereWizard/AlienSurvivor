@@ -8,6 +8,21 @@ fi
 echo "Using Godot: $GODOT"
 "$GODOT" --headless --path "$ROOT" --import
 "$GODOT" --headless --path "$ROOT" res://tools/smoke_test.tscn
+echo "Crash-fix: Betsy plow + egg hatch..."
+CRASH_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/crash_fix_test.tscn >"$CRASH_LOG" 2>&1
+CRASH_RC=$?
+set -e
+cat "$CRASH_LOG"
+if [[ $CRASH_RC -ne 0 ]] || grep -E "SCRIPT ERROR|flushing queries|Lambda capture" "$CRASH_LOG"; then
+  echo "CRASH_FIX FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "CRASH_FIX PASS" "$CRASH_LOG"; then
+  echo "CRASH_FIX FAIL (missing PASS line)"
+  exit 1
+fi
 echo "Booting main scene for 90 frames..."
 "$GODOT" --headless --path "$ROOT" --quit-after 90
 echo "All smoke steps finished."

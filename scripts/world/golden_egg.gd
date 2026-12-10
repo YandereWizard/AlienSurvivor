@@ -9,6 +9,7 @@ var _life: float = 1.75
 var _t: float = 0.0
 var _wait: bool = false
 var _popped: bool = false
+var _dropping: bool = false
 var _notified: bool = false
 var _body: Sprite2D
 var _glow: Sprite2D
@@ -149,29 +150,39 @@ func _burst() -> void:
 	if _popped:
 		return
 	_popped = true
+	_dropping = true
 	visible = false
 	set_process(true)
 	AudioMgr.play(&"egg_hatch", 0.02, -4.0)
 	AudioMgr.play(&"chicken_cluck", 0.06, -2.0)
 	Vfx.sparks(global_position, 12)
 	Vfx.smoke(global_position, 4)
+	if Engine.is_in_physics_frame():
+		call_deferred("_spawn_drop")
+		return
+	_spawn_drop()
+
+
+func _spawn_drop() -> void:
 	var tree := get_tree()
 	if tree == null:
 		_finish_wait()
 		return
+	var at := global_position
 	for i in CHICKS:
 		var ang := TAU * float(i) / float(CHICKS) + randf_range(-0.12, 0.12)
-		var dest := global_position + Vector2.from_angle(ang) * randf_range(18.0, 52.0)
+		var dest := at + Vector2.from_angle(ang) * randf_range(18.0, 52.0)
 		Chick.spawn(tree, dest, true, Callable(), true)
 	for i in 6:
 		var jitter := Vector2.from_angle(randf() * TAU) * randf_range(6.0, 28.0)
-		XpGem.spawn(tree, global_position + jitter, 4.0)
+		XpGem.spawn(tree, at + jitter, 4.0)
+	_dropping = false
 	if not _wait:
 		_finish_wait()
 
 
 func _watch_chicks() -> void:
-	if not _wait or _notified:
+	if not _wait or _notified or _dropping:
 		return
 	var tree := get_tree()
 	if tree == null:

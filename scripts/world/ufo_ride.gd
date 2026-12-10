@@ -168,12 +168,7 @@ func _shockwave() -> void:
 		if d.length_squared() > 160.0 * 160.0:
 			continue
 		var push := d.normalized() * 280.0
-		if "_knockback" in n:
-			n._knockback = push
-		elif "_knock" in n:
-			n._knock = push
-		if "velocity" in n:
-			n.velocity += push
+		Knock.apply(n, push)
 
 
 func _hide_pebble(hide: bool) -> void:

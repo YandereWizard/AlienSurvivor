@@ -477,10 +477,7 @@ func _plow() -> void:
 		if n == self or n == null or not is_instance_valid(n):
 			continue
 		if global_position.distance_squared_to(n.global_position) < 70.0 * 70.0:
-			if n.has_method("take_hit") and n != self:
-				n._knockback = _dir * 320.0 if "_knockback" in n else Vector2.ZERO
-				if "velocity" in n:
-					n.velocity += _dir * 280.0
+			Knock.apply(n, _dir * 320.0)
 	var player := Game.player
 	if player and is_instance_valid(player) and player.is_alive():
 		if global_position.distance_to(player.global_position) < 52.0:

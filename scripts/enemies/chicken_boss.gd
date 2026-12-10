@@ -321,10 +321,7 @@ func _land_hit() -> void:
 		if d.length_squared() > 90.0 * 90.0:
 			continue
 		var push := d.normalized() * 220.0
-		if "_knockback" in n:
-			n._knockback = push
-		elif "_knock" in n:
-			n._knock = push
+		Knock.apply(n, push)
 
 
 func _begin_lay() -> void:
@@ -376,7 +373,6 @@ func _fade_glyph() -> void:
 	var tw := _glyph.create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.tween_property(_glyph, "modulate:a", 0.0, 0.08)
-	tw.tween_callback(_stow_glyph)
 
 
 func _stow_glyph() -> void:

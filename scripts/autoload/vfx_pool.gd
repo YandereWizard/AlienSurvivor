@@ -288,6 +288,8 @@ func scorch(at: Vector2) -> void:
 	tw.tween_interval(4.0)
 	tw.tween_property(s, "modulate:a", 0.0, 6.0)
 	tw.tween_callback(func() -> void:
+		if not is_instance_valid(s):
+			return
 		s.visible = false
 		_scorch_pool.append(s)
 	)
@@ -319,12 +321,15 @@ func explosion(at: Vector2, scale: float = 1.0, tint: Color = Color.WHITE) -> vo
 	spr.modulate = tint
 	spr.visible = true
 	spr.play("boom")
-	var done := func() -> void:
-		if is_instance_valid(spr):
-			spr.visible = false
-			spr.stop()
-			_boom_pool.append(spr)
-	get_tree().create_timer(0.7).timeout.connect(done, CONNECT_ONE_SHOT)
+	var tw := spr.create_tween()
+	tw.tween_interval(0.7)
+	tw.tween_callback(func() -> void:
+		if not is_instance_valid(spr):
+			return
+		spr.visible = false
+		spr.stop()
+		_boom_pool.append(spr)
+	)
 
 
 func buff_burst(at: Vector2, col: Color) -> void:
@@ -408,10 +413,9 @@ func zap_impact(at: Vector2) -> void:
 	s.play("hit")
 	var tw := s.create_tween()
 	tw.tween_property(s, "scale", Vector2.ONE, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	get_tree().create_timer(0.3).timeout.connect(func() -> void:
-		if is_instance_valid(s):
-			s.queue_free()
-	, CONNECT_ONE_SHOT)
+	var tw2 := s.create_tween()
+	tw2.tween_interval(0.3)
+	tw2.tween_callback(s.queue_free)
 
 
 func chain_fork(from: Vector2, to: Vector2) -> void:
@@ -432,10 +436,9 @@ func chain_fork(from: Vector2, to: Vector2) -> void:
 	var dist := from.distance_to(to)
 	s.scale = Vector2(clampf(dist / 130.0, 0.55, 1.6), 1.0)
 	s.play("fork")
-	get_tree().create_timer(0.22).timeout.connect(func() -> void:
-		if is_instance_valid(s):
-			s.queue_free()
-	, CONNECT_ONE_SHOT)
+	var tw := s.create_tween()
+	tw.tween_interval(0.22)
+	tw.tween_callback(s.queue_free)
 
 
 func _ensure_zap_fx() -> void:
@@ -502,15 +505,18 @@ func weapon_impact(kind: StringName, at: Vector2, tier: float = 1.0) -> void:
 	s.visible = true
 	s.play("hit")
 	var spr := s
-	get_tree().create_timer(0.22, true, false, true).timeout.connect(func() -> void:
-		if is_instance_valid(spr):
-			spr.visible = false
-			spr.stop()
-			if not _impact_pool.has(key):
-				_impact_pool[key] = []
-			if spr not in _impact_pool[key]:
-				_impact_pool[key].append(spr)
-	, CONNECT_ONE_SHOT)
+	var tw := spr.create_tween()
+	tw.tween_interval(0.22)
+	tw.tween_callback(func() -> void:
+		if not is_instance_valid(spr):
+			return
+		spr.visible = false
+		spr.stop()
+		if not _impact_pool.has(key):
+			_impact_pool[key] = []
+		if spr not in _impact_pool[key]:
+			_impact_pool[key].append(spr)
+	)
 
 
 func muzzle_bloom(kind: StringName, at: Vector2) -> void:
@@ -680,10 +686,13 @@ func _burst(pool: Array, at: Vector2, count: int) -> void:
 	p.restart()
 	p.emitting = true
 	var done := func() -> void:
-		if is_instance_valid(p):
-			p.emitting = false
-			pool.append(p)
-	get_tree().create_timer(p.lifetime + 0.05).timeout.connect(done, CONNECT_ONE_SHOT)
+		if not is_instance_valid(p):
+			return
+		p.emitting = false
+		pool.append(p)
+	var tw := p.create_tween()
+	tw.tween_interval(p.lifetime + 0.05)
+	tw.tween_callback(done)
 
 
 func _make_particles(tex_path: String, amount: int, impulse: float, lifetime: float, col: Color) -> CPUParticles2D:

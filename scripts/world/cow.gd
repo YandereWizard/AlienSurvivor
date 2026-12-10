@@ -22,6 +22,9 @@ var _abduct_hold: float = 0.0
 var _beam: Line2D
 var _lift: float = 0.0
 var _flash: float = 0.0
+var _knock: Vector2 = Vector2.ZERO
+const KNOCK_MAX := 180.0
+const KNOCK_DECAY := 720.0
 
 
 func _ready() -> void:
@@ -113,6 +116,10 @@ func _physics_process(delta: float) -> void:
 				_mood = Mood.WALK
 				_timer = randf_range(1.0, 2.0)
 	_push_from_enemies(delta)
+	_knock = _knock.move_toward(Vector2.ZERO, KNOCK_DECAY * delta)
+	if _knock.length() > KNOCK_MAX:
+		_knock = _knock.limit_length(KNOCK_MAX)
+	velocity += _knock
 	move_and_slide()
 	var half := Tuning.data.arena_size * 0.5 - 24.0
 	global_position.x = clampf(global_position.x, -half, half)
@@ -148,6 +155,12 @@ func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: Str
 
 func is_targetable() -> bool:
 	return not _dead
+
+
+func apply_knockback(impulse: Vector2) -> void:
+	if _dead:
+		return
+	_knock = (_knock + impulse).limit_length(KNOCK_MAX)
 
 
 func _poof() -> void:
