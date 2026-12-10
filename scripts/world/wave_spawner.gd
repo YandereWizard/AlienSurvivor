@@ -20,8 +20,10 @@ const BOSS_SCENE := "res://scenes/entities/tractor_boss.tscn"
 const BossRing := preload("res://scripts/world/boss_arena.gd")
 
 var entity_layer: Node2D
+var director: SpawnDirector = SpawnDirector.new()
 var _pool: Array[Farmer] = []
 var _alive: int = 0
+var _farmer_alive: int = 0
 var _timer: float = 0.2
 var _elapsed: float = 0.0
 var _started: bool = false
@@ -36,6 +38,10 @@ var _surge_sides: PackedInt32Array = PackedInt32Array()
 func _ready() -> void:
 	add_to_group("wave_spawner")
 	_rng.randomize()
+	if not Game.kill_registered.is_connected(_on_kill_registered):
+		Game.kill_registered.connect(_on_kill_registered)
+	if not Game.player_hurt.is_connected(_on_player_hurt):
+		Game.player_hurt.connect(_on_player_hurt)
 
 
 func begin(p_layer: Node2D) -> void:
@@ -45,6 +51,8 @@ func begin(p_layer: Node2D) -> void:
 	_timer = 0.15
 	_boss_out = false
 	_alive = 0
+	_farmer_alive = 0
+	director.reset()
 	_prepare_waves()
 	call_deferred("spawn_wave", Tuning.data.wave_start_count)
 
@@ -66,6 +74,13 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	var lv := Game.current_level
 	var dur := lv.duration if lv else Tuning.data.wave_ramp_seconds
+	var cap := lv.max_alive if lv else Tuning.data.max_alive
+	var hp_f := 1.0
+	var p := Game.player
+	if p and is_instance_valid(p) and p.get("max_hp") != null:
+		hp_f = clampf(float(p.hp) / maxf(float(p.max_hp), 1.0), 0.0, 1.0)
+	director.set_alive(_alive, cap)
+	director.tick(delta, hp_f)
 	_tick_big_waves()
 	if not _boss_out and Game.run_time >= dur:
 		spawn_boss()
@@ -75,7 +90,6 @@ func _process(delta: float) -> void:
 	_timer -= delta
 	if _timer <= 0.0:
 		_timer = _interval()
-		var cap := lv.max_alive if lv else Tuning.data.max_alive
 		var room := cap - _alive
 		if room > 0:
 			spawn_wave(mini(room, _wave_size()))
@@ -147,7 +161,8 @@ func _interval() -> float:
 	var base := lerpf(t.wave_interval_start, t.wave_interval_min, u)
 	if lv:
 		base *= lv.spawn_interval_mult
-	return base
+	var rate := director.multiplier if director else 1.0
+	return base / maxf(rate, 0.2)
 
 
 func _wave_size() -> int:
@@ -156,6 +171,8 @@ func _wave_size() -> int:
 	var lv := Game.current_level
 	if lv:
 		n = int(round(float(n) * lv.wave_size_mult))
+	var rate := director.multiplier if director else 1.0
+	n = int(round(float(n) * lerpf(1.0, rate, 0.45)))
 	return maxi(n, 1)
 
 
@@ -172,7 +189,8 @@ func spawn_one(side: int = -1, surge: bool = false) -> Node2D:
 	var lv := Game.current_level
 	var id: StringName = &"farmer"
 	if lv:
-		id = lv.pick_enemy_id(_rng)
+		var elite := director.elite_chance if director else 0.0
+		id = lv.pick_enemy_id(_rng, _elapsed, _farmer_alive, elite)
 	return _spawn_id(id, side, surge)
 
 
@@ -203,6 +221,7 @@ func _spawn_id(id: StringName, side: int, surge: bool) -> Node2D:
 	f.set_physics_process(true)
 	Vfx.spawn_telegraph(f.global_position)
 	_alive += 1
+	_farmer_alive += 1
 	return f
 
 
@@ -303,9 +322,20 @@ func _offscreen_point() -> Vector2:
 
 func _on_farmer_rest(f: Farmer) -> void:
 	_alive = maxi(_alive - 1, 0)
+	_farmer_alive = maxi(_farmer_alive - 1, 0)
 	if f.get_parent():
 		f.get_parent().remove_child(f)
 	_pool.append(f)
+
+
+func _on_kill_registered(_combo: int) -> void:
+	if director:
+		director.note_kill()
+
+
+func _on_player_hurt() -> void:
+	if director:
+		director.note_hit(1.0)
 
 
 func alive_count() -> int:

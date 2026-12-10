@@ -396,7 +396,14 @@ func _run() -> void:
 		stop_t += step
 	_check(errors, stop_t >= 0.04 and stop_t <= 0.09, "stops in ~0.05–0.08s")
 	_check(errors, is_equal_approx(Tuning.data.xp_base, 6.0) and is_equal_approx(Tuning.data.xp_exponent, 1.18), "XP curve aims ~6 main-weapon upgrades by boss")
-	_check(errors, is_equal_approx(Tuning.data.bubble_spawn_weight, 1.0), "bubble spawn weight default 1")
+	_check(errors, is_equal_approx(Tuning.data.bubble_spawn_weight, 1.55), "bubble spawn weight raised")
+	_check(errors, Tuning.data.bubble_size_mult <= 0.75 and Tuning.data.bubble_size_mult >= 0.70, "bubbles ~70–75% size")
+	_check(errors, Tuning.data.bubble_speed_mult >= 1.15 and Tuning.data.bubble_speed_mult <= 1.20, "bubble drift +15–20%")
+	_check(errors, Tuning.data.director_enabled and is_equal_approx(Tuning.data.director_max_boost, 1.35), "director on, +35% cap")
+	_check(errors, is_equal_approx(Tuning.data.director_floor, 0.70) and is_equal_approx(Tuning.data.director_struggle_hp, 0.4), "director floor −30% and 2/5 HP struggle")
+	_check(errors, Tuning.data.farmer_intro_seconds >= 30.0 and Tuning.data.farmer_intro_seconds <= 45.0, "farmers held back ~30–45s")
+	_check(errors, Tuning.data.farmer_early_cap == 1, "0–1 farmers during intro")
+	_check(errors, Tuning.data.wave_start_count >= 6, "opening spawn is bubble-heavy")
 	_check(errors, AudioMgr.SFX.has(&"bubble_pop"), "bubble pop sfx mapped")
 	var b1d := load("res://data/enemies/bubble_1.tres") as EnemyData
 	var b2d := load("res://data/enemies/bubble_2.tres") as EnemyData
@@ -404,14 +411,87 @@ func _run() -> void:
 	_check(errors, b1d != null and b1d.bubble_layers == 1 and b1d.role == &"bubble", "bubble_1 data")
 	_check(errors, b2d != null and b2d.bubble_layers == 2 and b2d.xp_value > b1d.xp_value, "bubble_2 nested + more XP")
 	_check(errors, b3d != null and b3d.bubble_layers == 3 and b3d.xp_value > b2d.xp_value and b3d.move_speed > b2d.move_speed, "bubble_3 fastest + most XP")
+	_check(errors, b1d.xp_value == 6 and b2d.xp_value == 11 and b3d.xp_value == 18, "bubble XP still 6/11/18")
 	var bub := (load("res://scenes/entities/bubble.tscn") as PackedScene).instantiate()
 	world.add_child(bub)
 	bub.configure(b3d, Callable())
 	_check(errors, bub.layers_left == 3, "3-layer bubble starts gold")
+	_check(errors, bub._radius < 24.0 and bub._radius > 16.0, "3-layer collision shrunk ~72%")
+	_check(errors, bub._visual != null and bub._visual.scale.x <= 0.78, "bubble visual scale ~72%")
 	bub.take_hit(999.0, Vector2.LEFT)
 	_check(errors, bub.layers_left == 2 and bub._iframes > 0.0 and not bub._dead, "outer pop shrinks with i-frames")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	_check(errors, l1.farmer_alive_cap(10.0) == 1 and l1.farmer_alive_cap(20.0) == 1, "L1 farmer cap 1 in first 30s")
+	_check(errors, l1.farmer_alive_cap(220.0) >= 20, "L1 farmer cap ramps toward peak")
+	var early_f := 0
+	var late_f := 0
+	for i in 240:
+		if l1.pick_enemy_id(rng, 12.0, 1, 0.0) == &"farmer":
+			early_f += 1
+		if l1.pick_enemy_id(rng, 210.0, 4, 0.0) == &"farmer":
+			late_f += 1
+	_check(errors, early_f == 0, "farmer cap blocks extra farmers at t=12")
+	_check(errors, late_f > 80, "farmers dominate near boss")
+	var l2_early_armed := 0
+	var l2_late_armed := 0
+	var l3_early_cop := 0
+	var l3_late_cop := 0
+	for i in 200:
+		var a: StringName = l2.pick_enemy_id(rng, 12.0, 0, 0.0)
+		if l2.mix_kind(a) == &"armed":
+			l2_early_armed += 1
+		var b: StringName = l2.pick_enemy_id(rng, 140.0, 8, 0.0)
+		if l2.mix_kind(b) == &"armed":
+			l2_late_armed += 1
+		var c: StringName = l3.pick_enemy_id(rng, 20.0, 0, 0.0)
+		if l3.mix_kind(c) == &"police":
+			l3_early_cop += 1
+		var d: StringName = l3.pick_enemy_id(rng, 160.0, 10, 0.0)
+		if l3.mix_kind(d) == &"police":
+			l3_late_cop += 1
+	_check(errors, l2_early_armed == 0, "armed farmers gated before intro")
+	_check(errors, l2_late_armed > 20, "armed farmers phase in by mid-level")
+	_check(errors, l3_early_cop == 0, "police gated before intro")
+	_check(errors, l3_late_cop > 20, "police phase in by mid-level")
+	_check(errors, is_equal_approx(l1.wave_times()[0], 135.0), "wave clocks unchanged after director")
+	print("DIRECTOR SIM — good player (full HP, 2.2 kps, 8 alive, no hits)")
+	var good_lines := SpawnDirector.simulate(&"good", 60.0)
+	for line in good_lines:
+		print("  ", line)
+	print("DIRECTOR SIM — struggling player (2/5 HP, 0.25 kps, 48 alive, hit every 2.5s)")
+	var bad_lines := SpawnDirector.simulate(&"struggle", 60.0)
+	for line in bad_lines:
+		print("  ", line)
+	var good_x := _snap_x(good_lines[good_lines.size() - 1])
+	var bad_x := _snap_x(bad_lines[bad_lines.size() - 1])
+	_check(errors, good_x >= 1.22, "good player ramps toward +35%")
+	_check(errors, bad_x <= 0.95 and bad_x >= 0.70, "struggling player holds at or below baseline")
+	var log_path := "/opt/cursor/artifacts/pebble-shots/director_sim.txt"
+	var log := FileAccess.open(log_path, FileAccess.WRITE)
+	if log:
+		log.store_line("DIRECTOR SIM — good player (full HP, 2.2 kps, 8 alive, no hits)")
+		for line in good_lines:
+			log.store_line(line)
+		log.store_line("")
+		log.store_line("DIRECTOR SIM — struggling player (2/5 HP, 0.25 kps, 48 alive, hit every 2.5s)")
+		for line in bad_lines:
+			log.store_line(line)
+		log.close()
+	var tmp_log := FileAccess.open("/tmp/director_sim.txt", FileAccess.WRITE)
+	if tmp_log:
+		tmp_log.store_string(FileAccess.get_file_as_string(log_path) if FileAccess.file_exists(log_path) else "")
+		tmp_log.close()
+	var d_off := SpawnDirector.new()
+	d_off.reset()
+	Tuning.data.director_enabled = false
+	d_off.note_kill()
+	d_off.tick(4.0, 1.0)
+	_check(errors, is_equal_approx(d_off.multiplier, 1.0) or absf(d_off.multiplier - 1.0) < 0.05, "director off stays at 1.0")
+	Tuning.data.director_enabled = true
 	var debug_src := FileAccess.get_file_as_string("res://scripts/ui/debug_panel.gd")
 	_check(errors, debug_src.find("Bubble 1") >= 0 and debug_src.find("bubble_spawn_weight") >= 0, "F1 spawn bubbles + weight slider")
+	_check(errors, debug_src.find("Spawn director") >= 0 and debug_src.find("Director  score") >= 0, "F1 director toggle + live score")
 	var lvup_src := FileAccess.get_file_as_string("res://scripts/ui/level_up.gd")
 	_check(errors, lvup_src.find("weapon_cap") >= 0 and lvup_src.find("_pips") >= 0, "level-up cards show x/6 + tree pips")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/ui/level_up.gd").find("grant_player_iframes(0.5)") >= 0, "0.5s i-frames on level-up resume")
@@ -438,6 +518,8 @@ func _run() -> void:
 	_check(errors, FileAccess.get_file_as_string("res://scripts/world/farm_map.gd").find("_scatter_decals") >= 0, "ground scatter decals")
 	_check(errors, farmer_src.find("_jiggle") >= 0, "farmer hit jiggle is sprite-offset")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/world/wave_spawner.gd").find("Vfx.spawn_telegraph") >= 0, "spawn telegraph overlaps spawn, no delay")
+	var spawn_src := FileAccess.get_file_as_string("res://scripts/world/wave_spawner.gd")
+	_check(errors, spawn_src.find("director.multiplier") >= 0 and spawn_src.find("_farmer_alive") >= 0, "spawner uses director rate + farmer cap")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/player/pebble9.gd").find("ChestLight") >= 0, "Pebble chest glow")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/ui/hud.gd").find("_setup_ambient_vignette") >= 0, "ambient vignette + HUD polish")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/player/zapper.gd").find("arc_strip") >= 0, "zapper script still present (look unchanged)")
@@ -520,3 +602,14 @@ func _check(errors: PackedStringArray, cond: bool, label: String) -> void:
 	else:
 		print("  FAIL  ", label)
 		errors.append(label)
+
+
+func _snap_x(line: String) -> float:
+	var i := line.find("x=")
+	if i < 0:
+		return 0.0
+	var rest := line.substr(i + 2)
+	var sp := rest.find(" ")
+	if sp >= 0:
+		rest = rest.substr(0, sp)
+	return float(rest)

@@ -27,6 +27,7 @@ var _core: Sprite2D
 var _shine: Sprite2D
 var _visual: Node2D
 var _col: CollisionShape2D
+var _shadow: Sprite2D
 var _radius: float = 22.0
 var _jiggle: Vector2 = Vector2.ZERO
 var _squash: float = 0.0
@@ -62,12 +63,12 @@ func _ensure_visuals() -> void:
 				hi.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - d2, 0.0, 1.0) * 0.9))
 	_shine.texture = ImageTexture.create_from_image(hi)
 	_shine.position = Vector2(-9, -11)
-	var sh := Sprite2D.new()
-	sh.texture = load(SHADOW) as Texture2D
-	sh.z_index = -2
-	sh.position = Vector2(0, 14)
-	sh.modulate.a = 0.45
-	add_child(sh)
+	_shadow = Sprite2D.new()
+	_shadow.texture = load(SHADOW) as Texture2D
+	_shadow.z_index = -2
+	_shadow.position = Vector2(0, 14)
+	_shadow.modulate.a = 0.45
+	add_child(_shadow)
 	_col = CollisionShape2D.new()
 	var circ := CircleShape2D.new()
 	circ.radius = 22.0
@@ -97,11 +98,18 @@ func configure(p_data: EnemyData, on_out: Callable) -> void:
 	set_physics_process(true)
 
 
+func _size_m() -> float:
+	if Tuning and Tuning.data:
+		return Tuning.data.bubble_size_mult
+	return 0.72
+
+
 func _apply_layer(snap: bool = false) -> void:
 	var d := _layer_data(layers_left)
 	hp = d.max_hp if d else 12.0
 	var sc := d.bubble_scale if d else 1.0
-	_radius = 18.0 * sc + 6.0
+	var sm := _size_m()
+	_radius = (18.0 * sc + 6.0) * sm
 	if _col and _col.shape is CircleShape2D:
 		(_col.shape as CircleShape2D).radius = _radius
 	# Outer soap is translucent so inner colors show through (pink-in-gold, cyan-in-pink).
@@ -116,11 +124,15 @@ func _apply_layer(snap: bool = false) -> void:
 		_core.visible = true
 	else:
 		_core.visible = false
+	if _shadow:
+		_shadow.scale = Vector2.ONE * sm
+		_shadow.position = Vector2(0, 14.0 * sm)
+	var goal := Vector2.ONE * sm
 	if snap:
-		_visual.scale = Vector2.ONE * sc
+		_visual.scale = goal
 	else:
 		var tw := create_tween()
-		tw.tween_property(_visual, "scale", Vector2.ONE * sc, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(_visual, "scale", goal, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _layer_data(n: int) -> EnemyData:
@@ -236,6 +248,8 @@ func _physics_process(delta: float) -> void:
 	_squash = move_toward(_squash, 0.0, delta * 4.0)
 	var d := _layer_data(layers_left)
 	var spd := d.move_speed if d else 48.0
+	if Tuning and Tuning.data:
+		spd *= Tuning.data.bubble_speed_mult
 	var lv := Game.current_level
 	if lv:
 		spd *= lv.speed_mult
@@ -250,15 +264,16 @@ func _physics_process(delta: float) -> void:
 	_knock = _knock.move_toward(Vector2.ZERO, 520.0 * delta)
 	move_and_slide()
 	var amp := d.bubble_bob if d else 10.0
-	_visual.position = _jiggle + Vector2(0, sin(_bob_t) * amp * 0.35)
+	var sm := _size_m()
+	_visual.position = _jiggle + Vector2(0, sin(_bob_t) * amp * 0.35 * sm)
 	_visual.rotation = sin(_wobble) * 0.08
-	_visual.scale = Vector2(1.0 + _squash, 1.0 - _squash * 0.8)
+	_visual.scale = Vector2(sm * (1.0 + _squash), sm * (1.0 - _squash * 0.8))
 	if _shine:
-		_shine.position = Vector2(-9, -11) + Vector2(sin(_bob_t * 1.4) * 1.5, cos(_wobble) * 1.2)
+		_shine.position = Vector2(-9, -11) * sm + Vector2(sin(_bob_t * 1.4) * 1.5, cos(_wobble) * 1.2)
 	_touch_cd = maxf(_touch_cd - delta, 0.0)
 	if _iframes > 0.0:
 		return
 	if player and is_instance_valid(player) and player.has_method("is_alive") and player.is_alive():
-		if _touch_cd <= 0.0 and global_position.distance_to(player.global_position) < _radius + 10.0:
+		if _touch_cd <= 0.0 and global_position.distance_to(player.global_position) < _radius + 8.0:
 			_touch_cd = 0.7
 			player.take_damage(1.0, global_position)

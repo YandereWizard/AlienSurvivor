@@ -18,7 +18,12 @@ const SLIDERS := [
 	["Farmer Damage", "farmer_damage", 0.0, 5.0, 1.0],
 	["Jab reach", "farmer_jab_reach", 8.0, 40.0, 1.0],
 	["Farmer XP", "farmer_xp", 1.0, 20.0, 1.0],
-	["Bubble spawn weight", "bubble_spawn_weight", 0.0, 4.0, 0.05],
+	["Bubble spawn weight", "bubble_spawn_weight", 0.0, 5.0, 0.05],
+	["Bubble size", "bubble_size_mult", 0.4, 1.2, 0.01],
+	["Bubble speed x", "bubble_speed_mult", 0.8, 2.0, 0.01],
+	["Farmer intro s", "farmer_intro_seconds", 10.0, 90.0, 1.0],
+	["Director max x", "director_max_boost", 1.0, 1.8, 0.01],
+	["Director hold x", "director_hit_hold", 0.4, 1.0, 0.01],
 	["XP base", "xp_base", 4.0, 40.0, 1.0],
 	["XP exponent", "xp_exponent", 1.0, 2.0, 0.05],
 	["Pickup radius", "pickup_radius", 20.0, 200.0, 1.0],
@@ -50,6 +55,7 @@ const SLIDERS := [
 @onready var list: VBoxContainer = $Root/Scroll/List
 
 var _spawner: WaveSpawner
+var _dir_lab: Label
 
 
 func _ready() -> void:
@@ -68,6 +74,13 @@ func _build() -> void:
 	list.add_child(title)
 
 	_add_check("God Mode", Game.god_mode, func(v: bool) -> void: Game.god_mode = v)
+	_add_check("Spawn director", Tuning.data.director_enabled, func(v: bool) -> void: Tuning.data.director_enabled = v)
+	_dir_lab = Label.new()
+	_dir_lab.name = "DirectorStatus"
+	_dir_lab.add_theme_font_size_override("font_size", 14)
+	_dir_lab.add_theme_color_override("font_color", Color("8CE8FF"))
+	_dir_lab.text = "Director  score --  x1.00"
+	list.add_child(_dir_lab)
 	_add_check("Force chain lightning", Tuning.data.zapper_chain_enabled, func(v: bool) -> void: Tuning.data.zapper_chain_enabled = v)
 	_add_check("Damage Numbers", Tuning.data.damage_numbers, func(v: bool) -> void:
 		Tuning.data.damage_numbers = v
@@ -157,6 +170,20 @@ func _add_finisher_row() -> void:
 	box.add_child(lab)
 	box.add_child(opt)
 	list.add_child(box)
+
+
+func _process(_delta: float) -> void:
+	if _dir_lab == null or not is_instance_valid(_dir_lab):
+		return
+	if _spawner == null:
+		_spawner = get_tree().get_first_node_in_group("wave_spawner") as WaveSpawner
+	var on := Tuning.data.director_enabled
+	var score := 0.5
+	var mult := 1.0
+	if _spawner and _spawner.director:
+		score = _spawner.director.score
+		mult = _spawner.director.multiplier
+	_dir_lab.text = "Director  score %.2f  x%.2f  %s" % [score, mult, "ON" if on else "OFF"]
 
 
 func _add_check(text: String, start: bool, cb: Callable) -> void:

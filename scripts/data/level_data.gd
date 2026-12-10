@@ -39,7 +39,108 @@ func wave_times() -> PackedFloat32Array:
 	return out
 
 
-func pick_enemy_id(rng: RandomNumberGenerator) -> StringName:
+func mix_kind(id: StringName) -> StringName:
+	var s := String(id)
+	if s.begins_with("bubble"):
+		return &"bubble"
+	if s.begins_with("police"):
+		return &"police"
+	if id == &"farmer":
+		return &"farmer"
+	return &"armed"
+
+
+func is_human(id: StringName) -> bool:
+	return mix_kind(id) != &"bubble"
+
+
+func _phase_mult(id: StringName, elapsed: float) -> float:
+	var t: GameTuning = Tuning.data if Tuning else null
+	var fade := 55.0
+	var farmer_intro := 38.0
+	var armed_intro := 50.0
+	var police_intro := 58.0
+	var early_w := 0.06
+	var bubble_bonus := 1.35
+	if t:
+		fade = maxf(t.enemy_phase_in_seconds, 1.0)
+		farmer_intro = t.farmer_intro_seconds
+		armed_intro = t.armed_intro_seconds
+		police_intro = t.police_intro_seconds
+		early_w = t.farmer_early_weight
+		bubble_bonus = t.bubble_early_bonus
+	var kind := mix_kind(id)
+	if kind == &"bubble":
+		var early := 1.0 - _smooth_gate(elapsed, farmer_intro, fade, 0.0)
+		return 1.0 + early * bubble_bonus
+	if kind == &"farmer":
+		return _smooth_gate(elapsed, farmer_intro, fade, early_w)
+	if kind == &"armed":
+		return _smooth_gate(elapsed, armed_intro, fade, 0.0)
+	return _smooth_gate(elapsed, police_intro, fade, 0.0)
+
+
+func _smooth_gate(elapsed: float, intro: float, fade: float, early: float) -> float:
+	if elapsed <= intro:
+		return early
+	var u := clampf((elapsed - intro) / maxf(fade, 1.0), 0.0, 1.0)
+	u = u * u * (3.0 - 2.0 * u)
+	return lerpf(early, 1.0, u)
+
+
+func farmer_alive_cap(elapsed: float) -> int:
+	var t: GameTuning = Tuning.data if Tuning else null
+	var intro := 38.0
+	var early := 1
+	if t:
+		intro = t.farmer_intro_seconds
+		early = maxi(t.farmer_early_cap, 0)
+	if elapsed <= intro:
+		return early
+	var peak_t := maxf(duration * 0.82, intro + 1.0)
+	var u := clampf((elapsed - intro) / maxf(peak_t - intro, 1.0), 0.0, 1.0)
+	u = u * u * (3.0 - 2.0 * u)
+	var human_share := 0.7
+	var tot := 0.0
+	var humans := 0.0
+	for i in mix_ids.size():
+		var w := mix_weights[i] if i < mix_weights.size() else 1.0
+		tot += w
+		if is_human(mix_ids[i]):
+			humans += w
+	if tot > 0.0:
+		human_share = humans / tot
+	var peak := int(round(float(max_alive) * human_share))
+	return maxi(early, int(round(lerpf(float(early), float(maxi(peak, early + 1)), u))))
+
+
+func _fallback_bubble() -> StringName:
+	for id in mix_ids:
+		if mix_kind(id) == &"bubble":
+			return id
+	if mix_ids.is_empty():
+		return &"farmer"
+	return mix_ids[0]
+
+
+func _bump_bubble(id: StringName, rng: RandomNumberGenerator, elite_chance: float) -> StringName:
+	if elite_chance <= 0.0 or mix_kind(id) != &"bubble":
+		return id
+	if rng.randf() > elite_chance:
+		return id
+	var nxt := id
+	if id == &"bubble_1":
+		nxt = &"bubble_2"
+	elif id == &"bubble_2":
+		nxt = &"bubble_3"
+	else:
+		return id
+	if mix_ids.has(nxt):
+		return nxt
+	return id
+
+
+func pick_enemy_id(rng: RandomNumberGenerator, elapsed: float = 0.0, farmer_alive: int = 0, elite_chance: float = 0.0) -> StringName:
 	if mix_ids.is_empty():
 		return &"farmer"
 	var total := 0.0
@@ -48,16 +149,26 @@ func pick_enemy_id(rng: RandomNumberGenerator) -> StringName:
 	var bubble_w := 1.0
 	if Tuning and Tuning.data:
 		bubble_w = Tuning.data.bubble_spawn_weight
+	var cap := farmer_alive_cap(elapsed)
+	var humans_blocked := farmer_alive >= cap
 	for i in mix_ids.size():
 		var w := mix_weights[i] if i < mix_weights.size() else 1.0
-		if String(mix_ids[i]).begins_with("bubble"):
+		var id: StringName = mix_ids[i]
+		if mix_kind(id) == &"bubble":
 			w *= bubble_w
-		weighted[i] = w
-		total += w
-	var r := rng.randf() * maxf(total, 0.001)
+		w *= _phase_mult(id, elapsed)
+		if humans_blocked and is_human(id):
+			w = 0.0
+		weighted[i] = maxf(w, 0.0)
+		total += weighted[i]
+	if total <= 0.001:
+		return _bump_bubble(_fallback_bubble(), rng, elite_chance)
+	var r := rng.randf() * total
 	var acc := 0.0
+	var picked: StringName = mix_ids[mix_ids.size() - 1]
 	for i in mix_ids.size():
 		acc += weighted[i]
 		if r <= acc:
-			return mix_ids[i]
-	return mix_ids[mix_ids.size() - 1]
+			picked = mix_ids[i]
+			break
+	return _bump_bubble(picked, rng, elite_chance)

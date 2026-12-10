@@ -73,7 +73,7 @@ extends Resource
 @export var combo_evil: int = 50
 
 @export_group("Waves")
-@export var wave_start_count: int = 4
+@export var wave_start_count: int = 6
 @export var wave_interval_start: float = 6.0
 @export var wave_interval_min: float = 1.55
 @export var wave_ramp_seconds: float = 221.0
@@ -83,7 +83,25 @@ extends Resource
 @export var boss_hp_per_bar: float = 420.0
 @export var boss_telegraph: float = 0.8
 @export var cow_max_hp: float = 64.0
-@export var bubble_spawn_weight: float = 1.0
+@export var bubble_spawn_weight: float = 1.55
+@export var bubble_size_mult: float = 0.72
+@export var bubble_speed_mult: float = 1.18
+@export var farmer_intro_seconds: float = 38.0
+@export var farmer_early_cap: int = 1
+@export var farmer_early_weight: float = 0.06
+@export var armed_intro_seconds: float = 50.0
+@export var police_intro_seconds: float = 58.0
+@export var enemy_phase_in_seconds: float = 55.0
+@export var bubble_early_bonus: float = 1.35
+@export var director_enabled: bool = true
+@export var director_max_boost: float = 1.35
+@export var director_floor: float = 0.70
+@export var director_hit_hold: float = 0.70
+@export var director_hit_hold_seconds: float = 3.5
+@export var director_lerp_seconds: float = 3.5
+@export var director_damage_window: float = 10.0
+@export var director_struggle_hp: float = 0.4
+@export var director_elite_bonus: float = 0.14
 
 @export_group("XP")
 @export var xp_base: float = 6.0
