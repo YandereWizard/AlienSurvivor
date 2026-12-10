@@ -22,6 +22,7 @@ const GAME_SCENE := "res://scenes/game/game.tscn"
 const UPGRADES_SCENE := "res://scenes/ui/upgrades.tscn"
 const SETTINGS_PATH := "user://settings.cfg"
 const MAX_WEAPON_SLOTS := 4
+const MAX_EXTRA_WEAPONS := 3
 const ICON_DIR := "res://art/ui/upgrade_icons/"
 
 
@@ -50,6 +51,12 @@ func upgrade_accent(id: StringName) -> Color:
 			return Color("8879C4")
 		&"cryo":
 			return Color("8CE8FF")
+		&"goo":
+			return Color("8EE046")
+		&"probe_rain":
+			return Color("3EC8E8")
+		&"saucer":
+			return Color("F3C75E")
 		_:
 			return Color("F3C75E")
 
@@ -75,6 +82,7 @@ var selected_level_id: StringName = &"level_1"
 var current_level: LevelData
 
 var run_loadout: Dictionary = {}
+var run_main: StringName = &"zapper"
 var run_xp: float = 0.0
 var run_level: int = 1
 var pending_level_ups: int = 0
@@ -137,7 +145,10 @@ func start_run(level_id: StringName = &"") -> void:
 	god_mode = false
 	player = null
 	boss_arena = null
-	run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
+	run_main = Meta.main_weapon_id() if Meta.has_method("main_weapon_id") else &"zapper"
+	if WeaponCatalog.get_data(run_main) == null:
+		run_main = &"zapper"
+	run_loadout = {run_main: WeaponCatalog.blank_entry(run_main)}
 	run_xp = 0.0
 	run_level = 1
 	pending_level_ups = 0
@@ -295,6 +306,18 @@ func owned_weapon_count() -> int:
 	return n
 
 
+func extra_weapon_count() -> int:
+	var n := 0
+	for id in run_loadout.keys():
+		if owns_weapon(id) and id != run_main:
+			n += 1
+	return n
+
+
+func can_own_new_weapon() -> bool:
+	return extra_weapon_count() < MAX_EXTRA_WEAPONS
+
+
 func apply_offer(offer: Dictionary) -> void:
 	var id: StringName = offer.get("id", &"")
 	if id == &"heal":
@@ -302,6 +325,8 @@ func apply_offer(offer: Dictionary) -> void:
 			player.heal(1.0)
 		return
 	if bool(offer.get("is_new", false)):
+		if id != run_main and not can_own_new_weapon() and not owns_weapon(id):
+			return
 		run_loadout[id] = WeaponCatalog.blank_entry(id)
 	else:
 		var path_id: StringName = offer.get("path_id", &"")
@@ -318,7 +343,7 @@ func apply_offer(offer: Dictionary) -> void:
 
 func build_offers() -> Array[Dictionary]:
 	var pool: Array[Dictionary] = []
-	var slots_left := owned_weapon_count() < MAX_WEAPON_SLOTS
+	var slots_left := can_own_new_weapon()
 	for id in WeaponCatalog.offer_ids():
 		var data := WeaponCatalog.get_data(id)
 		if data == null:

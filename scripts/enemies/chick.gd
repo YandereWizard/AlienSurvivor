@@ -23,6 +23,9 @@ var _flash: float = 0.0
 var _touch_cd: float = 0.0
 var _knock: Vector2 = Vector2.ZERO
 var _walk: Vector2 = Vector2.ZERO
+var _slow_left: float = 0.0
+var _slow_remain: float = 1.0
+var _vuln: float = 1.0
 var _frame_t: float = 0.0
 var _frame: int = 0
 var _on_out: Callable
@@ -122,6 +125,12 @@ func apply_knockback(impulse: Vector2) -> void:
 	_knock = (_knock + impulse).limit_length(KNOCK_MAX)
 
 
+func apply_slow(remain: float, duration: float, vuln: float = 1.0) -> void:
+	_slow_left = maxf(_slow_left, duration)
+	_slow_remain = minf(_slow_remain, clampf(remain, 0.2, 1.0))
+	_vuln = maxf(_vuln, vuln)
+
+
 func abduct(instant: bool = false) -> void:
 	if _dead or _abducted:
 		return
@@ -145,7 +154,7 @@ func abduct(instant: bool = false) -> void:
 func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: StringName = &"", _status: Dictionary = {}) -> void:
 	if _dead or _iframes > 0.0:
 		return
-	hp = maxf(hp - amount, 0.0)
+	hp = maxf(hp - amount * _vuln, 0.0)
 	_flash = 0.05
 	_nudge(from, KNOCK_HIT)
 	Vfx.damage_number(global_position + Vector2(0, -10), amount, false)
@@ -212,6 +221,12 @@ func _physics_process(delta: float) -> void:
 	var lv := Game.current_level
 	if lv:
 		spd *= lv.speed_mult
+	_slow_left = maxf(_slow_left - delta, 0.0)
+	if _slow_left <= 0.0:
+		_slow_remain = 1.0
+		_vuln = 1.0
+	else:
+		spd *= _slow_remain
 	var player := Game.player
 	var wish := Vector2.ZERO
 	if player and is_instance_valid(player):

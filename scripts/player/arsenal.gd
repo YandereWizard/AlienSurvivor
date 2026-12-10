@@ -15,18 +15,21 @@ const FOLDERS := {
 	&"cryo": "res://art/weapons/cryo",
 	&"grenade": "res://art/weapons/grenade",
 	&"disc": "res://art/weapons/disc",
+	&"goo": "res://art/weapons/goo",
 }
 const EMITTER_POS := {
 	&"disintegrator": Vector2(16, -18),
 	&"grenade": Vector2(16, -18),
 	&"cryo": Vector2(-16, -14),
 	&"disc": Vector2(-14, -20),
+	&"goo": Vector2(18, -16),
 }
 const TINT := {
 	&"disintegrator": Color("5CE0A8"),
 	&"cryo": Color("8CE8FF"),
 	&"grenade": Color("EF765E"),
 	&"disc": Color("F48FB1"),
+	&"goo": Color("8EE046"),
 }
 
 var _probe_drones: Array[Sprite2D] = []
@@ -39,6 +42,8 @@ var _orbit_t: float = 0.0
 var _mist: Array[Sprite2D] = []
 var _motes: Array[Sprite2D] = []
 var _add_mat: CanvasItemMaterial
+var _rain_sat: Sprite2D
+var _saucers: Array[SaucerCraft] = []
 
 
 func _ready() -> void:
@@ -71,16 +76,22 @@ func rebuild() -> void:
 	_sync_emitter(&"grenade")
 	_sync_emitter(&"cryo")
 	_sync_emitter(&"disc")
+	_sync_emitter(&"goo")
+	_sync_rain()
+	_sync_saucers()
 	_cd[&"probe"] = 0.0
 	_cd[&"disintegrator"] = 0.0
 	_cd[&"grenade"] = 0.0
 	_cd[&"cryo"] = 0.0
 	_cd[&"disc"] = 0.0
+	_cd[&"goo"] = 0.0
+	_cd[&"probe_rain"] = 0.0
 	_kick[&"probe"] = 0.0
 	_kick[&"disintegrator"] = 0.0
 	_kick[&"grenade"] = 0.0
 	_kick[&"cryo"] = 0.0
 	_kick[&"disc"] = 0.0
+	_kick[&"goo"] = 0.0
 
 
 func _sync_probes() -> void:
@@ -144,7 +155,7 @@ func _sync_emitter(id: StringName) -> void:
 			node.scale = Vector2(1.05, 1.05)
 		node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		node.z_index = 5
-		node.scale = Vector2(0.5, 0.5)
+		node.scale = Vector2(0.82, 0.82) if id == &"goo" else Vector2(0.5, 0.5)
 		var glow := Sprite2D.new()
 		glow.name = "Glow"
 		glow.texture = node.texture
@@ -206,6 +217,9 @@ func _physics_process(delta: float) -> void:
 	_tick_weapon(&"grenade", delta)
 	_tick_weapon(&"cryo", delta)
 	_tick_weapon(&"disc", delta)
+	_tick_weapon(&"goo", delta)
+	_tick_weapon(&"probe_rain", delta)
+	_place_rain(delta)
 	_idle_fx(delta)
 
 
@@ -243,14 +257,14 @@ func _place_probes() -> void:
 
 
 func _idle_fx(delta: float) -> void:
-	for id in [&"disintegrator", &"grenade", &"cryo", &"disc"]:
+	for id in [&"disintegrator", &"grenade", &"cryo", &"disc", &"goo"]:
 		var s: Sprite2D = _emitters.get(id)
 		if s == null or not s.visible:
 			continue
 		var base: Vector2 = EMITTER_POS.get(id, Vector2.ZERO)
 		var kick := float(_kick.get(id, 0.0))
 		var bob := sin(_orbit_t * 3.0 + float(id.hash() % 7)) * 2.0
-		s.position = base + Vector2(-kick if id == &"disintegrator" or id == &"grenade" else kick * 0.4, bob)
+		s.position = base + Vector2(-kick if id == &"disintegrator" or id == &"grenade" or id == &"goo" else kick * 0.4, bob)
 		var glow := s.get_node_or_null("Glow") as Sprite2D
 		if glow:
 			var pulse := 0.5 + 0.5 * sin(_orbit_t * (4.2 if id == &"disintegrator" else 2.6))
@@ -291,7 +305,7 @@ func _tick_motes(_delta: float) -> void:
 	var cap := 6
 	if _motes.size() >= cap:
 		return
-	for id in [&"disintegrator", &"grenade", &"cryo", &"disc"]:
+	for id in [&"disintegrator", &"grenade", &"cryo", &"disc", &"goo"]:
 		if not Game.owns_weapon(id):
 			continue
 		if _motes.size() >= cap:
@@ -355,6 +369,18 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
 		_kick[id] = 4.0
 		_fire_grenades(st, origin, land, host)
+		return
+	if id == &"goo":
+		var land_g := _cluster_point(origin, st.attack_range)
+		if land_g.x > 900000.0:
+			return
+		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
+		_kick[id] = 3.5
+		_fire_goo(st, origin, land_g, host)
+		return
+	if id == &"probe_rain":
+		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
+		_fire_rain(st)
 		return
 	if id == &"disc":
 		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
@@ -468,6 +494,116 @@ func _fire_grenades(st: WeaponRuntime, origin: Vector2, land: Vector2, host: Nod
 			opts = opts.duplicate()
 			opts["arc"] = st.arc_time + side * 0.04
 		Grenade.launch(get_tree(), origin, dest, dmg, splash, opts)
+
+
+func _fire_goo(st: WeaponRuntime, origin: Vector2, land: Vector2, host: Node2D) -> void:
+	var n := clampi(st.blob_count, 1, 5)
+	AudioMgr.play(&"grenade_thump", 0.08, -16.0)
+	_play_muzzle(&"goo", host, null, 1.0)
+	var dmg := st.damage * Game.buff_damage_mult()
+	var opts := {
+		"arc": 0.4,
+		"splash": 16.0,
+		"puddle_radius": st.puddle_radius,
+		"puddle_time": st.pool_time,
+		"pool_tick": st.pool_tick,
+		"pool_dps": st.pool_dps,
+		"slow_remain": st.slow_remain,
+		"stuck_bonus": st.stuck_bonus,
+		"acid": st.acid,
+	}
+	for i in n:
+		var dest := land
+		if n > 1:
+			var side := float(i) - float(n - 1) * 0.5
+			var along := land - origin
+			if along.length_squared() < 16.0:
+				along = Vector2.RIGHT * 80.0
+			var perp := Vector2(-along.y, along.x).normalized()
+			dest = land + perp * side * 38.0 + along.normalized() * side * 6.0
+			opts = opts.duplicate()
+			opts["arc"] = 0.4 + side * 0.03
+		GooBlob.launch(get_tree(), origin, dest, dmg, opts)
+
+
+func _fire_rain(st: WeaponRuntime) -> void:
+	var n := clampi(st.dart_count, 1, 4)
+	var origin := _rain_sat.global_position if _rain_sat else global_position
+	var used: Array[Node2D] = []
+	var dmg := st.damage * Game.buff_damage_mult()
+	for i in n:
+		var t: Node2D
+		if st.homing:
+			t = _strongest_or_nearest(origin, st.attack_range)
+			if t in used:
+				t = _nearest(origin, st.attack_range, used)
+		else:
+			t = _nearest(origin, st.attack_range, used)
+		if t == null:
+			break
+		used.append(t)
+		ProbeDart.drop(get_tree(), t.global_position, dmg, {
+			"warn": 0.35,
+			"splash": st.splash_radius if st.splash_radius > 8.0 else 28.0,
+			"crit": st.crit_chance,
+			"uplink": st.uplink,
+		})
+
+
+func _sync_rain() -> void:
+	var want := Game.owns_weapon(&"probe_rain")
+	if not want:
+		if _rain_sat:
+			_rain_sat.visible = false
+		return
+	if _rain_sat == null:
+		_rain_sat = Sprite2D.new()
+		if ResourceLoader.exists("res://art/weapons/probe_rain/sat.png"):
+			_rain_sat.texture = load("res://art/weapons/probe_rain/sat.png") as Texture2D
+		_rain_sat.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_rain_sat.z_index = 7
+		_rain_sat.centered = true
+		_rain_sat.scale = Vector2(0.95, 0.95)
+		var glow := Sprite2D.new()
+		glow.name = "Glow"
+		glow.texture = _rain_sat.texture
+		glow.material = _add_mat
+		glow.modulate = Color(0.4, 0.85, 1.0, 0.35)
+		glow.scale = Vector2(1.12, 1.12)
+		glow.z_index = -1
+		_rain_sat.add_child(glow)
+		add_child(_rain_sat)
+	_rain_sat.visible = true
+	_cd[&"probe_rain"] = 0.0
+
+
+func _place_rain(_delta: float) -> void:
+	if _rain_sat == null or not _rain_sat.visible:
+		return
+	var bob := sin(_orbit_t * 2.6) * 3.0
+	_rain_sat.position = Vector2(22.0, -46.0 + bob)
+	_rain_sat.rotation = sin(_orbit_t * 1.4) * 0.08
+	var glow := _rain_sat.get_node_or_null("Glow") as Sprite2D
+	if glow:
+		glow.modulate.a = 0.28 + 0.22 * (0.5 + 0.5 * sin(_orbit_t * 5.0))
+
+
+func _sync_saucers() -> void:
+	var want := 0
+	if Game.owns_weapon(&"saucer"):
+		want = maxi(1, WeaponCatalog.resolve(&"saucer").saucer_count)
+	while _saucers.size() < want:
+		var s := SaucerCraft.new()
+		s.index = _saucers.size()
+		add_child(s)
+		_saucers.append(s)
+	while _saucers.size() > want:
+		var extra: SaucerCraft = _saucers.pop_back()
+		extra.queue_free()
+	for i in _saucers.size():
+		_saucers[i].index = i
+		_saucers[i].of = want
+		_saucers[i].visible = want > 0
 
 
 func _fire_discs(st: WeaponRuntime, origin: Vector2, host: Node2D) -> void:

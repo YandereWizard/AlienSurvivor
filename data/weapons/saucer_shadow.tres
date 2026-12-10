@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+
+[sub_resource type="Resource" id="p_beam"]
+script = ExtResource("2_p")
+id = &"beam"
+display_name = "Beam"
+max_rank = 6
+per_rank = 0.0
+card_line = "Wider death-ray ({from} → {to})"
+milestone_3 = "A fat yellow ray that lingers as burn."
+milestone_6 = "A scorching column with a long ember ring."
+
+[sub_resource type="Resource" id="p_squadron"]
+script = ExtResource("2_p")
+id = &"squadron"
+display_name = "Squadron"
+max_rank = 6
+per_rank = 0.0
+card_line = "More mini saucers ({from} → {to})"
+milestone_3 = "A second saucer joins in a V."
+milestone_6 = "Three saucers fly formation."
+
+[sub_resource type="Resource" id="p_abduct"]
+script = ExtResource("2_p")
+id = &"abduct"
+display_name = "Abduct"
+max_rank = 6
+per_rank = 0.0
+card_line = "Kills can beam up ({from} → {to})"
+milestone_3 = "Lethal hits sometimes lift foes in mint glow."
+milestone_6 = "Abducts drop a small buff or XP burst."
+
+[resource]
+script = ExtResource("1_w")
+id = &"saucer"
+display_name = "Saucer Shadow"
+blurb = "A tiny 1950s saucer trails Pebble and fires a down-beam."
+projectile_scene = "res://scripts/combat/saucer_craft.gd"
+emitter_sprite = "res://art/weapons/saucer/craft.png"
+icon = "res://art/ui/upgrade_icons/saucer.png"
+kill_effect_id = &"cooked"
+evolution_id = &""
+max_path_sum = 6
+base_damage = 6.5
+base_fire_rate = 2.4
+base_range = 90.0
+base_speed = 140.0
+base_chain = 0
+base_drones = 1
+base_pierce = 0
+paths = Array[WeaponPath]([SubResource("p_beam"), SubResource("p_squadron"), SubResource("p_abduct")])

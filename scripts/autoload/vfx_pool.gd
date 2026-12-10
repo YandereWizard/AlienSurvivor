@@ -183,6 +183,9 @@ func sweep_live() -> void:
 	Grenade.hide_live()
 	PinkDisc.hide_live()
 	EmberPool.hide_live()
+	GooBlob.hide_live()
+	GooPuddle.hide_live()
+	ProbeDart.hide_live()
 	for n in get_tree().get_nodes_in_group("boss"):
 		if n and is_instance_valid(n) and n.has_method("clear_telegraph"):
 			n.clear_telegraph()

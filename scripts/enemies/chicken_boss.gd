@@ -112,6 +112,10 @@ func is_stunned() -> bool:
 	return false
 
 
+func apply_slow(_remain: float, _duration: float, _vuln: float = 1.0) -> void:
+	pass
+
+
 func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: StringName = &"", _status: Dictionary = {}) -> void:
 	if _dying:
 		return

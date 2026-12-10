@@ -68,6 +68,8 @@ var _panic_flick: float = 0.0
 var _pending_effect: StringName = &"cooked"
 var _frozen: bool = false
 var _slow_left: float = 0.0
+var _slow_remain: float = 1.0
+var _vuln: float = 1.0
 var _cooked: bool = false
 var _xp_dropped: bool = false
 var _stun_left: float = 0.0
@@ -239,6 +241,8 @@ func reset_farmer() -> void:
 	_pending_effect = &"cooked"
 	_frozen = false
 	_slow_left = 0.0
+	_slow_remain = 1.0
+	_vuln = 1.0
 	_cooked = false
 	_xp_dropped = false
 	_stun_left = 0.0
@@ -336,6 +340,12 @@ func apply_stun(seconds: float = -1.0) -> void:
 	AudioMgr.play(&"stun", 0.04, -4.0)
 
 
+func apply_slow(remain: float, duration: float, vuln: float = 1.0) -> void:
+	_slow_left = maxf(_slow_left, duration)
+	_slow_remain = minf(_slow_remain, clampf(remain, 0.2, 1.0))
+	_vuln = maxf(_vuln, vuln)
+
+
 func take_hit(amount: float, from: Vector2, chained: bool = false, effect: StringName = &"cooked", status: Dictionary = {}) -> void:
 	if _dying or not _targetable:
 		return
@@ -370,9 +380,10 @@ func take_hit(amount: float, from: Vector2, chained: bool = false, effect: Strin
 		ice.visible = true
 		AudioMgr.play(&"freeze", 0.06, -4.0)
 		Vfx.ice_crust(self, 0.8)
+	amount *= _vuln
 	var slow_for := float(status.get("slow", 0.0))
 	if slow_for > 0.0 and not applying_freeze:
-		_slow_left = maxf(_slow_left, slow_for)
+		apply_slow(0.42, slow_for, 1.0)
 		Vfx.ice_crust(self, slow_for)
 		if _fx_mat:
 			_fx_mat.set_shader_parameter("tint_amount", 0.35)
@@ -714,6 +725,9 @@ func _physics_process(delta: float) -> void:
 	var sx := 1.0 + _squash
 	var sy := 1.0 - _squash * 0.85
 	_slow_left = maxf(_slow_left - delta, 0.0)
+	if _slow_left <= 0.0:
+		_slow_remain = 1.0
+		_vuln = 1.0
 
 	if _dying:
 		_apply_knockback(delta)
@@ -830,7 +844,7 @@ func _chase(_delta: float, t: GameTuning) -> void:
 	if lv:
 		speed *= lv.speed_mult
 	if _slow_left > 0.0:
-		speed *= 0.42
+		speed *= _slow_remain
 	if dist < t.farmer_attack_range and _cooldown <= 0.0:
 		phase = Phase.WINDUP
 		_windup_left = t.farmer_windup
@@ -887,7 +901,7 @@ func _ranged_chase(_delta: float, t: GameTuning) -> void:
 	if lv:
 		speed *= lv.speed_mult
 	if _slow_left > 0.0:
-		speed *= 0.42
+		speed *= _slow_remain
 	var to_p: Vector2 = player.global_position - global_position
 	if _role == &"police":
 		to_p = (player.global_position + _flank) - global_position

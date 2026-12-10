@@ -40,6 +40,8 @@ var _boss_pip_dots: Array[Panel] = []
 var _boss_count: Label
 var _ufo_ring: TextureProgressBar
 var _ufo_lab: Label
+var _wep_row: HBoxContainer
+var _wep_sig: String = ""
 
 const BOSS_BAR_COLORS: Array[Color] = [
 	Color("51BFB4"),
@@ -93,6 +95,7 @@ func _ready() -> void:
 	_build_progress()
 	_build_wave_alert()
 	_build_boss_stack()
+	_build_weapon_row()
 
 
 func _process(_delta: float) -> void:
@@ -106,6 +109,62 @@ func _process(_delta: float) -> void:
 		combo.text = "x%d" % Game.combo
 		combo.modulate.a = 1.0
 	_tick_buff_timers()
+	_refresh_weapon_row()
+
+
+func _build_weapon_row() -> void:
+	_wep_row = HBoxContainer.new()
+	_wep_row.name = "Weapons"
+	_wep_row.position = Vector2(360, 48)
+	_wep_row.add_theme_constant_override("separation", 6)
+	$Root.add_child(_wep_row)
+	_refresh_weapon_row()
+
+
+func _refresh_weapon_row() -> void:
+	if _wep_row == null:
+		return
+	var sig := "%s:%d:%d" % [String(Game.run_main), Game.owned_weapon_count(), Game.extra_weapon_count()]
+	for id in Game.run_loadout.keys():
+		if Game.owns_weapon(id):
+			sig += "|%s" % String(id)
+	if sig == _wep_sig:
+		return
+	_wep_sig = sig
+	for c in _wep_row.get_children():
+		c.queue_free()
+	var count := Label.new()
+	count.text = "%d/3" % Game.extra_weapon_count()
+	count.add_theme_font_size_override("font_size", 13)
+	count.add_theme_color_override("font_color", Color("AFCEDB"))
+	count.add_theme_color_override("font_outline_color", Color("25354C"))
+	count.add_theme_constant_override("outline_size", 3)
+	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_wep_row.add_child(count)
+	for id in WeaponCatalog.ORDER:
+		if not Game.owns_weapon(id):
+			continue
+		var cell := Control.new()
+		cell.custom_minimum_size = Vector2(28, 28)
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(24, 24)
+		icon.size = Vector2(24, 24)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		var path := Game.upgrade_icon(id, &"", true)
+		if ResourceLoader.exists(path):
+			icon.texture = load(path) as Texture2D
+		cell.add_child(icon)
+		if id == Game.run_main:
+			var star := Label.new()
+			star.text = "★"
+			star.add_theme_font_size_override("font_size", 11)
+			star.add_theme_color_override("font_color", Color("F3C75E"))
+			star.add_theme_color_override("font_outline_color", Color("25354C"))
+			star.add_theme_constant_override("outline_size", 3)
+			star.position = Vector2(14, -8)
+			cell.add_child(star)
+		_wep_row.add_child(cell)
 
 
 func _build_pips(count: int) -> void:

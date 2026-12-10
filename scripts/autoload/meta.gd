@@ -14,6 +14,7 @@ var ranks: Dictionary = {"max_health": 0, "pickup_radius": 0, "xp_value": 0}
 var unlocked_levels: Array = [1]
 var plasma_unlocked: bool = false
 var heavy_weapon: String = "grenade"
+var main_weapon: String = "zapper"
 
 
 func _ready() -> void:
@@ -140,6 +141,7 @@ func reset_all() -> void:
 	unlocked_levels = [1]
 	plasma_unlocked = false
 	heavy_weapon = "grenade"
+	main_weapon = "zapper"
 	save_meta()
 	changed.emit()
 
@@ -187,6 +189,29 @@ func set_heavy_slot(id: StringName) -> void:
 	if id != &"grenade" and id != &"disintegrator":
 		return
 	heavy_weapon = String(id)
+	save_meta()
+	changed.emit()
+
+
+func main_weapon_id() -> StringName:
+	var id := StringName(main_weapon)
+	if id == &"disintegrator" and not plasma_unlocked:
+		return &"zapper"
+	if WeaponCatalog.get_data(id) == null:
+		return &"zapper"
+	return id
+
+
+func set_main_weapon(id: StringName) -> void:
+	if id == &"disintegrator" and not plasma_unlocked:
+		return
+	if WeaponCatalog.get_data(id) == null:
+		return
+	main_weapon = String(id)
+	if id == &"grenade":
+		heavy_weapon = "grenade"
+	elif id == &"disintegrator":
+		heavy_weapon = "disintegrator"
 	save_meta()
 	changed.emit()
 
@@ -254,6 +279,10 @@ func load_meta() -> void:
 	plasma_unlocked = bool(d.get("plasma_unlocked", false))
 	var hw := String(d.get("heavy_weapon", "grenade"))
 	heavy_weapon = hw if hw == "disintegrator" and plasma_unlocked else "grenade"
+	var mw := String(d.get("main_weapon", "zapper"))
+	main_weapon = mw
+	if main_weapon == "disintegrator" and not plasma_unlocked:
+		main_weapon = "zapper"
 	var ul: Variant = d.get("unlocked_levels", [1])
 	unlocked_levels = []
 	if typeof(ul) == TYPE_ARRAY:
@@ -273,6 +302,7 @@ func save_meta() -> void:
 		"unlocked_levels": unlocked_levels.duplicate(),
 		"plasma_unlocked": plasma_unlocked,
 		"heavy_weapon": heavy_weapon,
+		"main_weapon": main_weapon,
 	}
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f == null:

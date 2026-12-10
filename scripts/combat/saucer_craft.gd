@@ -1,0 +1,224 @@
+class_name SaucerCraft
+extends Node2D
+## Tiny 1950s saucer. Trails Pebble, fires a down-beam, optional abduct.
+
+const CRAFT := "res://art/weapons/saucer/craft.png"
+const SCORCH := "res://art/weapons/saucer/scorch.png"
+const SHADOW := "res://art/vfx/shadow.png"
+
+var index: int = 0
+var of: int = 1
+var _spr: Sprite2D
+var _shade: Sprite2D
+var _cd: float = 0.0
+var _aim: Vector2 = Vector2.ZERO
+var _beam_on: float = 0.0
+var _beam_w: float = 10.0
+var _t: float = 0.0
+var _add: CanvasItemMaterial
+var _blink: float = 0.0
+
+
+func _ready() -> void:
+	add_to_group("saucer_craft")
+	z_index = 8
+	_add = CanvasItemMaterial.new()
+	_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_spr = Sprite2D.new()
+	_spr.centered = true
+	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if ResourceLoader.exists(CRAFT):
+		_spr.texture = load(CRAFT) as Texture2D
+	_spr.scale = Vector2(1.35, 1.35)
+	add_child(_spr)
+	_shade = Sprite2D.new()
+	_shade.centered = true
+	_shade.z_index = -4
+	_shade.z_as_relative = false
+	if ResourceLoader.exists(SHADOW):
+		_shade.texture = load(SHADOW) as Texture2D
+	_shade.modulate = Color(0.08, 0.1, 0.16, 0.4)
+	_shade.scale = Vector2(0.7, 0.28)
+	add_child(_shade)
+	_aim = Vector2.ZERO
+
+
+func _process(delta: float) -> void:
+	if Game.ufo_active or Game.player == null or not is_instance_valid(Game.player) or Game.is_dead:
+		visible = false
+		return
+	if not Game.owns_weapon(&"saucer"):
+		visible = false
+		return
+	visible = true
+	_t += delta
+	_blink += delta
+	var st := WeaponCatalog.resolve(&"saucer")
+	_beam_w = st.beam_width
+	var origin: Vector2 = Game.player.global_position
+	var slot := _slot_offset(st.saucer_count)
+	var want := origin + slot + Vector2(sin(_t * 1.6 + float(index)) * 4.0, -6.0 + sin(_t * 2.4 + float(index)) * 3.0)
+	global_position = global_position.lerp(want, 1.0 - exp(-delta * 5.5))
+	_shade.global_position = Vector2(global_position.x, origin.y + 10.0)
+	_shade.modulate.a = 0.32
+	if _spr:
+		_spr.rotation = sin(_t * 1.8 + float(index)) * 0.06
+		# blink rim via modulate pulse
+		_spr.modulate = Color(1, 1, 1, 1).lerp(Color(1.15, 1.05, 0.9, 1), 0.5 + 0.5 * sin(_blink * 8.0 + float(index)))
+	_cd -= delta
+	_beam_on = maxf(_beam_on - delta, 0.0)
+	var nearest := _nearest(st.attack_range + 40.0)
+	if nearest:
+		var foot := Vector2(nearest.global_position.x, nearest.global_position.y)
+		_aim = _aim.lerp(foot, 1.0 - exp(-delta * 4.0))
+	else:
+		_aim = _aim.lerp(global_position + Vector2(0, 48), 1.0 - exp(-delta * 2.0))
+	if _cd <= 0.0 and nearest:
+		_cd = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.2)
+		_fire(st, nearest)
+	queue_redraw()
+
+
+func _slot_offset(count: int) -> Vector2:
+	var n := maxi(count, 1)
+	if n == 1:
+		return Vector2(-26.0, -44.0)
+	if n == 2:
+		return Vector2(-28.0 if index == 0 else 28.0, -42.0)
+	match index:
+		0:
+			return Vector2(0.0, -54.0)
+		1:
+			return Vector2(-32.0, -38.0)
+		_:
+			return Vector2(32.0, -38.0)
+
+
+func _nearest(radius: float) -> Node2D:
+	var best: Node2D = null
+	var best_d := radius * radius
+	var from := Vector2(global_position.x, global_position.y + 36.0)
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if n == null or not is_instance_valid(n):
+			continue
+		if n.has_method("is_targetable") and not n.is_targetable():
+			continue
+		var d: float = from.distance_squared_to(n.global_position)
+		if d < best_d:
+			best_d = d
+			best = n
+	return best
+
+
+func _fire(st: WeaponRuntime, target: Node2D) -> void:
+	_beam_on = 0.16
+	_aim = target.global_position
+	AudioMgr.play(&"zap_shot", 0.1, -14.0, 0.7)
+	var half := _beam_w * 0.5
+	var foot := Vector2(global_position.x, _aim.y)
+	foot.x = lerpf(global_position.x, _aim.x, 0.85)
+	var dmg := st.damage * Game.buff_damage_mult()
+	var hit_any := false
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if n == null or not is_instance_valid(n):
+			continue
+		if n.has_method("is_targetable") and not n.is_targetable():
+			continue
+		var p: Vector2 = n.global_position
+		if absf(p.x - foot.x) > half + 8.0:
+			continue
+		if p.y < global_position.y - 4.0 or p.y > foot.y + 18.0:
+			# also allow slightly above foot
+			if p.distance_squared_to(foot) > (half + 14.0) * (half + 14.0):
+				continue
+		hit_any = true
+		var lethal := false
+		var hpv: Variant = n.get("hp")
+		if (typeof(hpv) == TYPE_FLOAT or typeof(hpv) == TYPE_INT) and float(hpv) <= dmg + 0.01 and not n.is_in_group("boss"):
+			lethal = true
+		if lethal and st.abduct_on_kill and randf() < st.abduct_chance:
+			_abduct(n, st)
+		elif n.has_method("take_hit"):
+			n.take_hit(dmg, foot, false, &"cooked", {})
+	_drop_scorch(foot, st)
+	if hit_any:
+		Vfx.sparks(foot, 3)
+
+
+func _abduct(n: Node, st: WeaponRuntime) -> void:
+	if n.has_method("abduct"):
+		n.abduct()
+	elif n.has_method("take_hit"):
+		n.take_hit(9999.0, global_position, false, &"electric", {})
+	Vfx.sparks(global_position, 4)
+	AudioMgr.play(&"beam", 0.08, -10.0)
+	if st.abduct_chance >= 0.28:
+		if randf() < 0.5:
+			var kinds: Array[StringName] = [&"speed", &"damage", &"rapid", &"double_xp"]
+			BuffPickup.spawn(get_tree(), n.global_position if n is Node2D else global_position, kinds[randi() % kinds.size()])
+		else:
+			XpGem.spawn(get_tree(), global_position + Vector2(0, 20), 8.0)
+
+
+func _drop_scorch(at: Vector2, st: WeaponRuntime) -> void:
+	var s := Sprite2D.new()
+	s.centered = true
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if ResourceLoader.exists(SCORCH):
+		s.texture = load(SCORCH) as Texture2D
+	s.z_index = -2
+	s.z_as_relative = false
+	s.modulate = Color(1, 0.7, 0.3, 0.85)
+	s.scale = Vector2.ONE * clampf(_beam_w / 12.0, 0.8, 1.8)
+	var parent := get_tree().get_first_node_in_group("entity_layer")
+	if parent == null:
+		parent = get_parent()
+	parent.add_child(s)
+	s.global_position = at + Vector2(0, 6)
+	var life := 0.35 if not st.linger_burn else 1.4
+	var tw := s.create_tween()
+	tw.tween_property(s, "modulate:a", 0.0, life)
+	tw.tween_callback(s.queue_free)
+	if st.linger_burn:
+		var dps := st.pool_dps if st.pool_dps > 0.0 else 3.0
+		_burn_ticks(at, _beam_w * 0.9, life, dps)
+
+
+func _burn_ticks(at: Vector2, radius: float, life: float, dps: float) -> void:
+	var left := life
+	while left > 0.0:
+		await get_tree().create_timer(0.28).timeout
+		left -= 0.28
+		if not is_inside_tree():
+			return
+		var r2 := radius * radius
+		for n in get_tree().get_nodes_in_group("enemies"):
+			if n == null or not is_instance_valid(n):
+				continue
+			if n.has_method("is_targetable") and not n.is_targetable():
+				continue
+			if at.distance_squared_to(n.global_position) > r2:
+				continue
+			if n.has_method("take_hit"):
+				n.take_hit(dps, at, false, &"cooked", {})
+
+
+func _draw() -> void:
+	if _beam_on <= 0.02:
+		return
+	var u := clampf(_beam_on / 0.16, 0.0, 1.0)
+	var top := Vector2(0, 10)
+	var foot := to_local(Vector2(lerpf(global_position.x, _aim.x, 0.85), _aim.y))
+	var w := _beam_w * 0.5 * u
+	var col := Color(1.0, 0.85, 0.25, 0.45 * u)
+	var core := Color(1.0, 0.35, 0.18, 0.7 * u)
+	var pts := PackedVector2Array([
+		top + Vector2(-3, 0), top + Vector2(3, 0),
+		foot + Vector2(w, 0), foot + Vector2(-w, 0),
+	])
+	draw_colored_polygon(pts, col)
+	var ipts := PackedVector2Array([
+		top + Vector2(-1.2, 0), top + Vector2(1.2, 0),
+		foot + Vector2(w * 0.32, 0), foot + Vector2(-w * 0.32, 0),
+	])
+	draw_colored_polygon(ipts, core)

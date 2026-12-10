@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+
+[sub_resource type="Resource" id="p_gloop"]
+script = ExtResource("2_p")
+id = &"gloop"
+display_name = "Gloop"
+max_rank = 6
+per_rank = 0.0
+card_line = "Bigger, longer-lasting puddles ({from} → {to})"
+milestone_3 = "Wide sticky pools that linger."
+milestone_6 = "Acid Goo — purple puddles, DoT, and armor shred."
+
+[sub_resource type="Resource" id="p_stickier"]
+script = ExtResource("2_p")
+id = &"stickier"
+display_name = "Stickier"
+max_rank = 6
+per_rank = 0.0
+card_line = "Slow 30% → 60% ({from} → {to})"
+milestone_3 = "Stuck foes take extra damage."
+milestone_6 = "Max glue. Fully slowed enemies really suffer."
+
+[sub_resource type="Resource" id="p_splatter"]
+script = ExtResource("2_p")
+id = &"splatter"
+display_name = "Splatter"
+max_rank = 6
+per_rank = 0.0
+card_line = "More goo blobs per lob ({from} → {to})"
+milestone_3 = "Three wobbling blobs fan out."
+milestone_6 = "Five blobs paint the field."
+
+[resource]
+script = ExtResource("1_w")
+id = &"goo"
+display_name = "Goo Blaster"
+blurb = "Lobs wobbly lime blobs that splat into sticky puddles."
+projectile_scene = "res://scripts/combat/goo_blob.gd"
+emitter_sprite = "res://art/weapons/goo/gun.png"
+icon = "res://art/ui/upgrade_icons/goo.png"
+kill_effect_id = &"cooked"
+evolution_id = &""
+max_path_sum = 6
+base_damage = 8.0
+base_fire_rate = 0.95
+base_range = 240.0
+base_speed = 260.0
+base_chain = 0
+base_drones = 0
+base_pierce = 0
+paths = Array[WeaponPath]([SubResource("p_gloop"), SubResource("p_stickier"), SubResource("p_splatter")])

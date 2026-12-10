@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+
+[sub_resource type="Resource" id="p_volley"]
+script = ExtResource("2_p")
+id = &"volley"
+display_name = "Volley"
+max_rank = 6
+per_rank = 0.0
+card_line = "More darts per drop ({from} → {to})"
+milestone_3 = "Two probe darts rain down."
+milestone_6 = "A three-dart strike."
+
+[sub_resource type="Resource" id="p_homing"]
+script = ExtResource("2_p")
+id = &"homing"
+display_name = "Homing"
+max_rank = 6
+per_rank = 0.0
+card_line = "Locks the toughest target ({from} → {to})"
+milestone_3 = "Always tracks the highest-HP foe."
+milestone_6 = "Uplink crits, and hits can drop extra XP."
+
+[sub_resource type="Resource" id="p_impact"]
+script = ExtResource("2_p")
+id = &"impact"
+display_name = "Impact"
+max_rank = 6
+per_rank = 0.0
+card_line = "Bigger blast and more damage ({from} → {to})"
+milestone_3 = "Wider cyan ring, heavier hit."
+milestone_6 = "A fat impact crater."
+
+[resource]
+script = ExtResource("1_w")
+id = &"probe_rain"
+display_name = "Probe Rain"
+blurb = "A chrome satellite drops finned darts on marked ground."
+projectile_scene = "res://scripts/combat/probe_dart.gd"
+emitter_sprite = "res://art/weapons/probe_rain/sat.png"
+icon = "res://art/ui/upgrade_icons/probe_rain.png"
+kill_effect_id = &"electric"
+evolution_id = &""
+max_path_sum = 6
+base_damage = 11.0
+base_fire_rate = 0.625
+base_range = 280.0
+base_speed = 520.0
+base_chain = 0
+base_drones = 1
+base_pierce = 0
+paths = Array[WeaponPath]([SubResource("p_volley"), SubResource("p_homing"), SubResource("p_impact")])

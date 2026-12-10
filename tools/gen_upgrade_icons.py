@@ -544,6 +544,134 @@ def heal() -> Image.Image:
     return img
 
 
+LIME_G = (150, 220, 55, 255)
+LIME_G_D = (90, 160, 40, 255)
+ACID = (170, 90, 210, 255)
+CYAN_R = (50, 200, 230, 255)
+SAUCER_Y = (255, 210, 70, 255)
+SAUCER_R = (230, 70, 50, 255)
+MINT = (140, 230, 180, 255)
+
+
+def goo_new() -> Image.Image:
+    m, d = mask()
+    d.rounded_rectangle((CX - 160, CY - 50, CX + 90, CY + 50), radius=40, fill=255)
+    d.ellipse((CX + 70, CY - 28, CX + 190, CY + 28), fill=255)
+    d.rounded_rectangle((CX - 20, CY + 20, CX + 50, CY + 150), radius=22, fill=255)
+    img = compose(outlined(m, SILVER, NAVY, 13))
+    tank, td = mask()
+    td.ellipse((CX - 70, CY - 40, CX + 50, CY + 40), fill=255)
+    img = compose([img, glow(tank, LIME_G, 20, 180), colorize(dilate(tank, 6), NAVY), colorize(tank, LIME_G)])
+    hi, hd = mask()
+    hd.ellipse((CX - 40, CY - 28, CX - 8, CY + 4), fill=255)
+    img = Image.alpha_composite(img, colorize(hi, (230, 255, 160, 150)))
+    return img
+
+
+def goo_gloop() -> Image.Image:
+    m, d = mask()
+    d.ellipse((CX - 170, CY - 40, CX + 170, CY + 90), fill=255)
+    d.ellipse((CX - 90, CY - 110, CX + 40, CY + 20), fill=255)
+    d.ellipse((CX + 40, CY - 20, CX + 190, CY + 80), fill=255)
+    return compose(outlined(m, LIME_G, NAVY, 13))
+
+
+def goo_stickier() -> Image.Image:
+    m, d = mask()
+    d.ellipse((CX - 150, CY - 80, CX + 150, CY + 140), fill=255)
+    img = compose(outlined(m, LIME_G_D, NAVY, 13))
+    drop, dd = mask()
+    dd.ellipse((CX - 40, CY - 160, CX + 40, CY - 40), fill=255)
+    dd.polygon([(CX - 20, CY - 50), (CX + 20, CY - 50), (CX, CY + 40)], fill=255)
+    img = compose([img, colorize(dilate(drop, 6), NAVY), colorize(drop, LIME_G)])
+    return img
+
+
+def goo_splatter() -> Image.Image:
+    m, d = mask()
+    d.ellipse((CX - 50, CY - 50, CX + 50, CY + 50), fill=255)
+    for ang, r in ((-0.6, 160), (0.15, 190), (0.9, 150), (2.4, 170), (-2.2, 140)):
+        x = CX + math.cos(ang) * r
+        y = CY + math.sin(ang) * r
+        d.ellipse((x - 38, y - 28, x + 38, y + 28), fill=255)
+    return compose(outlined(m, LIME_G, NAVY, 12))
+
+
+def rain_new() -> Image.Image:
+    m, d = mask()
+    d.ellipse((CX - 130, CY - 90, CX + 130, CY + 170), fill=255)
+    d.rectangle((CX - 12, CY - 200, CX + 12, CY - 70), fill=255)
+    d.ellipse((CX - 34, CY - 230, CX + 34, CY - 162), fill=255)
+    img = compose(outlined(m, SILVER, NAVY, 13))
+    eye, ed = mask()
+    ed.ellipse((CX - 55, CY - 10, CX + 55, CY + 100), fill=255)
+    img = compose([img, glow(eye, CYAN_R, 18, 180), colorize(dilate(eye, 6), NAVY), colorize(eye, CYAN_R)])
+    hi, hd = mask()
+    hd.ellipse((CX - 20, CY + 10, CX + 10, CY + 48), fill=255)
+    img = Image.alpha_composite(img, colorize(hi, (255, 255, 255, 170)))
+    return img
+
+
+def rain_volley() -> Image.Image:
+    m, d = mask()
+    for dx in (-90, 0, 90):
+        d.polygon([(CX + dx, CY - 190), (CX + dx + 28, CY + 40), (CX + dx - 28, CY + 40)], fill=255)
+        d.ellipse((CX + dx - 22, CY + 20, CX + dx + 22, CY + 170), fill=255)
+    return compose(outlined(m, CYAN_R, NAVY, 12))
+
+
+def rain_homing() -> Image.Image:
+    m, d = mask()
+    d.ellipse((CX - 40, CY - 40, CX + 40, CY + 40), fill=255)
+    d.arc((CX - 160, CY - 160, CX + 160, CY + 160), 200, 520, fill=255, width=28)
+    d.polygon([(CX + 40, CY - 180), (CX + 90, CY - 40), (CX - 10, CY - 70)], fill=255)
+    return compose(outlined(m, CYAN_R, NAVY, 13))
+
+
+def rain_impact() -> Image.Image:
+    m, d = mask()
+    for r, w in ((190, 22), (130, 22), (70, 22)):
+        d.ellipse((CX - r, CY - r * 0.55, CX + r, CY + r * 0.55), outline=255, width=w)
+    d.ellipse((CX - 28, CY - 28, CX + 28, CY + 28), fill=255)
+    return compose(outlined(m, CYAN_R, NAVY, 12))
+
+
+def saucer_new() -> Image.Image:
+    m, d = mask()
+    d.ellipse((CX - 190, CY - 20, CX + 190, CY + 90), fill=255)
+    d.ellipse((CX - 90, CY - 140, CX + 90, CY + 40), fill=255)
+    img = compose(outlined(m, SILVER, NAVY, 13))
+    dome, dd = mask()
+    dd.ellipse((CX - 70, CY - 130, CX + 70, CY + 10), fill=255)
+    img = compose([img, glow(dome, ICE, 16, 160), colorize(dilate(dome, 5), NAVY), colorize(dome, ICE)])
+    return img
+
+
+def saucer_beam() -> Image.Image:
+    m, d = mask()
+    d.polygon([(CX - 18, CY - 200), (CX + 18, CY - 200), (CX + 110, CY + 200), (CX - 110, CY + 200)], fill=255)
+    img = compose(outlined(m, SAUCER_Y, NAVY, 12))
+    core, cd = mask()
+    cd.polygon([(CX - 8, CY - 180), (CX + 8, CY - 180), (CX + 40, CY + 180), (CX - 40, CY + 180)], fill=255)
+    img = compose([img, colorize(core, SAUCER_R)])
+    return img
+
+
+def saucer_squadron() -> Image.Image:
+    m, d = mask()
+    for cx, cy, s in ((CX, CY - 90, 1.0), (CX - 110, CY + 70, 0.78), (CX + 110, CY + 70, 0.78)):
+        d.ellipse((cx - 90 * s, cy - 18 * s, cx + 90 * s, cy + 40 * s), fill=255)
+        d.ellipse((cx - 40 * s, cy - 70 * s, cx + 40 * s, cy + 10 * s), fill=255)
+    return compose(outlined(m, SILVER, NAVY, 12))
+
+
+def saucer_abduct() -> Image.Image:
+    m, d = mask()
+    d.polygon([(CX - 30, CY - 160), (CX + 30, CY - 160), (CX + 150, CY + 180), (CX - 150, CY + 180)], fill=255)
+    d.ellipse((CX - 80, CY - 200, CX + 80, CY - 80), fill=255)
+    return compose(outlined(m, MINT, NAVY, 13))
+
+
 ICONS = {
     "zapper.png": zapper_new,
     "zapper_targets.png": zapper_chain,
@@ -570,6 +698,18 @@ ICONS = {
     "disc_volley.png": disc_volley,
     "disc_orbit.png": disc_orbit,
     "disc_edge.png": disc_edge,
+    "goo.png": goo_new,
+    "goo_gloop.png": goo_gloop,
+    "goo_stickier.png": goo_stickier,
+    "goo_splatter.png": goo_splatter,
+    "probe_rain.png": rain_new,
+    "probe_rain_volley.png": rain_volley,
+    "probe_rain_homing.png": rain_homing,
+    "probe_rain_impact.png": rain_impact,
+    "saucer.png": saucer_new,
+    "saucer_beam.png": saucer_beam,
+    "saucer_squadron.png": saucer_squadron,
+    "saucer_abduct.png": saucer_abduct,
 }
 
 LABELS = [
@@ -598,11 +738,23 @@ LABELS = [
     ("disc_volley.png", "Volley"),
     ("disc_orbit.png", "Orbit"),
     ("disc_edge.png", "Edge"),
+    ("goo.png", "Goo Blaster"),
+    ("goo_gloop.png", "Gloop"),
+    ("goo_stickier.png", "Stickier"),
+    ("goo_splatter.png", "Splatter"),
+    ("probe_rain.png", "Probe Rain"),
+    ("probe_rain_volley.png", "Volley"),
+    ("probe_rain_homing.png", "Homing"),
+    ("probe_rain_impact.png", "Impact"),
+    ("saucer.png", "Saucer"),
+    ("saucer_beam.png", "Beam"),
+    ("saucer_squadron.png", "Squadron"),
+    ("saucer_abduct.png", "Abduct"),
 ]
 
 
 def contact_sheet() -> None:
-    cols, rows = 5, 5
+    cols, rows = 5, 8
     cell = 280
     pad = 24
     sheet = Image.new("RGBA", (cols * cell + pad * 2, rows * cell + pad * 2 + 20), (37, 53, 76, 255))

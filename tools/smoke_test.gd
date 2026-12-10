@@ -597,13 +597,16 @@ func _run() -> void:
 		"cryo.png", "cryo_pierce.png", "cryo_damage.png", "cryo_freeze.png", "heal.png",
 		"grenade.png", "grenade_blast.png", "grenade_trigger.png", "grenade_barrage.png",
 		"disc.png", "disc_volley.png", "disc_orbit.png", "disc_edge.png",
+		"goo.png", "goo_gloop.png", "goo_stickier.png", "goo_splatter.png",
+		"probe_rain.png", "probe_rain_volley.png", "probe_rain_homing.png", "probe_rain_impact.png",
+		"saucer.png", "saucer_beam.png", "saucer_squadron.png", "saucer_abduct.png",
 	])
 	var icons_ok := true
 	for n in icon_files:
 		if not ResourceLoader.exists("res://art/ui/upgrade_icons/%s" % n):
 			icons_ok = false
 			break
-	_check(errors, icons_ok, "all 25 upgrade icons exist")
+	_check(errors, icons_ok, "all upgrade icons exist")
 	_check(errors, Game.upgrade_icon(&"zapper", &"targets", false).ends_with("zapper_targets.png"), "Chain uses unique tree icon")
 	_check(errors, Game.upgrade_icon(&"zapper", &"", true).ends_with("zapper.png"), "new-weapon zapper icon")
 	_check(errors, Game.upgrade_icon(&"heal").ends_with("heal.png"), "heal card icon")
@@ -870,6 +873,75 @@ func _run() -> void:
 	_check(errors, FileAccess.get_file_as_string("res://scripts/world/cow.gd").find("func apply_knockback") >= 0, "Cow has apply_knockback")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/world/chicken_egg.gd").find("call_deferred(\"_hatch\"") >= 0, "egg smash defers hatch")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/enemies/chick.gd").find("add_child.call_deferred") >= 0, "chick spawn defers CollisionShape2D in physics")
+	var goo := WeaponCatalog.get_data(&"goo")
+	_check(errors, goo != null and goo.display_name == "Goo Blaster" and goo.max_path_sum == 6 and goo.paths.size() == 3, "goo 3-tree 6-cap")
+	_check(errors, goo.path_by_id(&"gloop") != null and goo.path_by_id(&"stickier") != null and goo.path_by_id(&"splatter") != null, "goo Gloop/Stickier/Splatter")
+	var rain := WeaponCatalog.get_data(&"probe_rain")
+	_check(errors, rain != null and rain.display_name == "Probe Rain" and rain.max_path_sum == 6, "Probe Rain named distinctly, 6-cap")
+	_check(errors, rain.path_by_id(&"volley") != null and rain.path_by_id(&"homing") != null and rain.path_by_id(&"impact") != null, "rain Volley/Homing/Impact")
+	var sau := WeaponCatalog.get_data(&"saucer")
+	_check(errors, sau != null and sau.display_name == "Saucer Shadow" and sau.max_path_sum == 6, "Saucer Shadow 6-cap")
+	_check(errors, sau.path_by_id(&"beam") != null and sau.path_by_id(&"squadron") != null and sau.path_by_id(&"abduct") != null, "saucer Beam/Squadron/Abduct")
+	var pool := WeaponCatalog.offer_ids()
+	_check(errors, pool.has(&"goo") and pool.has(&"probe_rain") and pool.has(&"saucer"), "new weapons in offer pool")
+	_check(errors, pool.has(&"zapper") and pool.has(&"disc") and pool.has(&"probe"), "zapper/disc/probe still in pool")
+	Game.run_main = &"zapper"
+	Game.run_loadout = {&"goo": WeaponCatalog.blank_entry(&"goo")}
+	var gb := WeaponCatalog.resolve(&"goo")
+	_check(errors, gb.blob_count == 1 and is_equal_approx(gb.slow_remain, 0.70) and not gb.acid, "goo base 1 blob / 30% slow")
+	Game.run_loadout[&"goo"] = {"owned": true, "paths": {"gloop": 6, "stickier": 0, "splatter": 0}}
+	var goo6 := WeaponCatalog.resolve(&"goo")
+	_check(errors, goo6.acid and goo6.puddle_radius > 50.0, "gloop r6 Acid Goo")
+	Game.run_loadout[&"goo"] = {"owned": true, "paths": {"gloop": 0, "stickier": 6, "splatter": 0}}
+	var gs6 := WeaponCatalog.resolve(&"goo")
+	_check(errors, is_equal_approx(gs6.slow_remain, 0.40) and gs6.stuck_bonus >= 0.6, "stickier r6 60% slow + amp")
+	Game.run_loadout[&"goo"] = {"owned": true, "paths": {"gloop": 0, "stickier": 0, "splatter": 6}}
+	_check(errors, WeaponCatalog.resolve(&"goo").blob_count == 5, "splatter r6 five blobs")
+	Game.run_loadout = {&"probe_rain": WeaponCatalog.blank_entry(&"probe_rain")}
+	var pr0 := WeaponCatalog.resolve(&"probe_rain")
+	_check(errors, pr0.dart_count == 1 and not pr0.uplink and is_equal_approx(pr0.splash_radius, 28.0), "rain base 1 dart")
+	Game.run_loadout[&"probe_rain"] = {"owned": true, "paths": {"volley": 6, "homing": 0, "impact": 0}}
+	_check(errors, WeaponCatalog.resolve(&"probe_rain").dart_count == 3, "rain volley r6 three darts")
+	Game.run_loadout[&"probe_rain"] = {"owned": true, "paths": {"volley": 0, "homing": 6, "impact": 0}}
+	var prh := WeaponCatalog.resolve(&"probe_rain")
+	_check(errors, prh.homing and prh.uplink and prh.crit_chance > 0.2, "rain homing r6 crits + uplink")
+	Game.run_loadout[&"probe_rain"] = {"owned": true, "paths": {"volley": 0, "homing": 0, "impact": 6}}
+	_check(errors, WeaponCatalog.resolve(&"probe_rain").splash_radius >= 54.0, "rain impact r6 fat splash")
+	Game.run_loadout = {&"saucer": WeaponCatalog.blank_entry(&"saucer")}
+	var sc0 := WeaponCatalog.resolve(&"saucer")
+	_check(errors, sc0.saucer_count == 1 and not sc0.linger_burn, "saucer base 1 craft")
+	Game.run_loadout[&"saucer"] = {"owned": true, "paths": {"beam": 6, "squadron": 0, "abduct": 0}}
+	var scb := WeaponCatalog.resolve(&"saucer")
+	_check(errors, scb.linger_burn and scb.beam_width >= 28.0, "saucer beam r6 linger + width")
+	Game.run_loadout[&"saucer"] = {"owned": true, "paths": {"beam": 0, "squadron": 6, "abduct": 0}}
+	_check(errors, WeaponCatalog.resolve(&"saucer").saucer_count == 3, "squadron r6 three saucers")
+	Game.run_loadout[&"saucer"] = {"owned": true, "paths": {"beam": 0, "squadron": 0, "abduct": 6}}
+	var sca := WeaponCatalog.resolve(&"saucer")
+	_check(errors, sca.abduct_on_kill and sca.abduct_chance >= 0.4, "abduct r6 mint lift")
+	Game.run_main = &"grenade"
+	Game.run_loadout = {&"grenade": WeaponCatalog.blank_entry(&"grenade")}
+	_check(errors, Game.extra_weapon_count() == 0 and Game.can_own_new_weapon(), "main grenade is free, extras 0/3")
+	_check(errors, WeaponCatalog.offer_ids().has(&"zapper") and not WeaponCatalog.offer_ids().has(&"disintegrator"), "main grenade: zapper in pool, no plasma")
+	Game.apply_offer({"id": &"zapper", "is_new": true})
+	Game.apply_offer({"id": &"probe", "is_new": true})
+	Game.apply_offer({"id": &"disc", "is_new": true})
+	_check(errors, Game.owns_weapon(&"zapper") and Game.extra_weapon_count() == 3, "zapper counts toward extra cap")
+	_check(errors, not Game.can_own_new_weapon(), "extra cap holds at 3")
+	var capped_off := Game.build_offers()
+	var any_new := false
+	for o2 in capped_off:
+		if bool(o2.get("is_new", false)):
+			any_new = true
+	_check(errors, not any_new, "at 3 extras, offers are owned upgrades / heal only")
+	Game.apply_offer({"id": &"goo", "is_new": true})
+	_check(errors, not Game.owns_weapon(&"goo"), "apply_offer refuses a 4th extra")
+	_check(errors, Game.owned_weapon_count() == 4, "total owned is 4 (1 main + 3 extra)")
+	_check(errors, Game.MAX_EXTRA_WEAPONS == 3 and Game.MAX_WEAPON_SLOTS == 4, "cap constants 3 extra / 4 total")
+	_check(errors, Meta.has_method("set_main_weapon") and Meta.has_method("main_weapon_id"), "meta persists main weapon")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/ui/title_screen.gd").find("MAIN WEAPON") >= 0, "title has Main Weapon picker")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/ui/hud.gd").find("%d/3") >= 0, "HUD shows extra x/3")
+	Game.run_main = &"zapper"
+	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
 	AudioMgr.play(&"glass_crack", 0.0, -8.0)
 	AudioMgr.play(&"level_up", 0.0, -8.0)
 	HitStop.freeze_ms(10.0)
