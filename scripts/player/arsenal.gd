@@ -2,7 +2,13 @@ class_name Arsenal
 extends Node2D
 ## Non-handheld weapons: orbiting probes + floating emitters with idle/fire VFX.
 
-const ORBIT_R := 52.0
+## World-space orbit around Pebble. Tight r=52 read as glued-on and the old
+## `rotation = ang + PI/2` flipped the sprite upside-down at the bottom of the loop.
+const ORBIT_R := 120.0
+const ORBIT_R_PER := 8.0
+const ORBIT_R_MIN := 96.0
+const ORBIT_SPIN := 2.8
+const ORBIT_BOB := 2.4
 const FOLDERS := {
 	&"disintegrator": "res://art/weapons/disintegrator",
 	&"probe": "res://art/weapons/probe",
@@ -91,6 +97,10 @@ func _sync_probes() -> void:
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		s.z_index = 5
 		s.scale = Vector2(0.5, 0.5)
+		s.centered = true
+		s.top_level = true
+		s.rotation = 0.0
+		s.flip_v = false
 		var glow := Sprite2D.new()
 		glow.name = "Glow"
 		glow.texture = s.texture
@@ -196,21 +206,35 @@ func _physics_process(delta: float) -> void:
 	_idle_fx(delta)
 
 
+func orbit_radius(drone_count: int = -1) -> float:
+	var n := drone_count if drone_count >= 0 else _probe_drones.size()
+	return maxf(ORBIT_R_MIN, ORBIT_R + ORBIT_R_PER * float(maxi(n - 1, 0)))
+
+
 func _place_probes() -> void:
 	var n := _probe_drones.size()
 	if n == 0:
 		return
+	var player := Game.player as Node2D
+	var origin: Vector2 = player.global_position if player and is_instance_valid(player) else global_position
 	var st := WeaponCatalog.resolve(&"probe")
-	var spin := st.orbit_speed if st.orbit_speed > 0.1 else 2.4
+	var spin := st.orbit_speed if st.orbit_speed > 0.1 else ORBIT_SPIN
+	var rad := orbit_radius(n)
 	for i in n:
 		var ang := _orbit_t * spin + TAU * float(i) / float(n)
-		var bob := sin(_orbit_t * 3.4 + float(i) * 1.1) * 2.4
-		_probe_drones[i].position = Vector2(cos(ang), sin(ang)) * ORBIT_R + Vector2(0, bob)
-		_probe_drones[i].rotation = ang + PI * 0.5
-		var glow := _probe_drones[i].get_node_or_null("Glow") as Sprite2D
+		var dir := Vector2.from_angle(ang)
+		var travel := Vector2(-dir.y, dir.x)
+		var bob := sin(_orbit_t * 3.4 + float(i) * 1.1) * ORBIT_BOB
+		var drone := _probe_drones[i]
+		drone.top_level = true
+		drone.global_position = origin + dir * rad + Vector2(0, bob)
+		drone.rotation = clampf(travel.x * 0.04, -0.12, 0.12)
+		drone.flip_v = false
+		drone.flip_h = travel.x < 0.0
+		var glow := drone.get_node_or_null("Glow") as Sprite2D
 		if glow:
 			glow.modulate.a = 0.28 + 0.22 * (0.5 + 0.5 * sin(_orbit_t * 5.0 + float(i)))
-		var th := _probe_drones[i].get_node_or_null("Thrust") as Sprite2D
+		var th := drone.get_node_or_null("Thrust") as Sprite2D
 		if th:
 			th.modulate.a = 0.55 + 0.45 * sin(_orbit_t * 14.0 + float(i))
 
@@ -389,7 +413,7 @@ func _fire_probe_burst(drone: Node2D, st: WeaponRuntime) -> void:
 	var live := maxi(_probe_drones.size(), 1)
 	if live * n > 24:
 		n = maxi(2, int(floor(24.0 / float(live))))
-	var base := drone.rotation + randf_range(-0.08, 0.08)
+	var base := randf_range(-0.08, 0.08)
 	var origin := drone.global_position
 	var dmg := st.damage * Game.buff_damage_mult()
 	var spd := st.projectile_speed

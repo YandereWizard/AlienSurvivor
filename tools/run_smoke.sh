@@ -23,6 +23,17 @@ if ! grep -q "CRASH_FIX PASS" "$CRASH_LOG"; then
   echo "CRASH_FIX FAIL (missing PASS line)"
   exit 1
 fi
+echo "Probe orbit + offscreen spawns..."
+PROBE_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/probe_spawn_test.tscn >"$PROBE_LOG" 2>&1
+PROBE_RC=$?
+set -e
+cat "$PROBE_LOG"
+if [[ $PROBE_RC -ne 0 ]] || ! grep -q "PROBE_SPAWN PASS" "$PROBE_LOG"; then
+  echo "PROBE_SPAWN FAIL"
+  exit 1
+fi
 echo "Booting main scene for 90 frames..."
 "$GODOT" --headless --path "$ROOT" --quit-after 90
 echo "All smoke steps finished."

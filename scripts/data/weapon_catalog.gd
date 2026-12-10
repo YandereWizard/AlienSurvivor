@@ -168,7 +168,7 @@ static func _apply_milestones(id: StringName, rt: WeaponRuntime) -> void:
 			var needle_r := Game.path_rank(id, &"damage")
 			var tag_r := Game.path_rank(id, &"mark")
 			rt.burst_count = 3
-			rt.orbit_speed = 2.4
+			rt.orbit_speed = 2.8
 			if swarm_r >= 3:
 				rt.burst_count += 1
 				rt.fire_rate += 0.45

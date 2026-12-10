@@ -20,11 +20,7 @@ func _spawn_cows(count: int) -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 17
-	var half := 1600.0
 	for i in count:
 		var c := packed.instantiate() as Node2D
-		c.position = Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
-		# Keep cows out of the exact spawn center.
-		if c.position.length() < 180.0:
-			c.position = c.position.normalized() * 220.0
 		add_child(c)
+		c.global_position = WaveSpawner.pick_offscreen(get_tree(), rng)

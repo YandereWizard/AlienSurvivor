@@ -24,6 +24,9 @@ const CHICK_SCENE := "res://scenes/entities/chick.tscn"
 const BOSS_SCENE := "res://scenes/entities/tractor_boss.tscn"
 const CHICKEN_BOSS_SCENE := "res://scenes/entities/chicken_boss.tscn"
 const BossRing := preload("res://scripts/world/boss_arena.gd")
+const VIEW_MARGIN := 96.0
+const SPAWN_BAND := 88.0
+const SPAWN_TRIES := 10
 
 var entity_layer: Node2D
 var director: SpawnDirector = SpawnDirector.new()
@@ -361,49 +364,127 @@ func _enemy_data(id: StringName) -> EnemyData:
 
 
 func _spawn_point() -> Vector2:
-	var arena = Game.boss_arena
-	if arena and arena.has_method("is_up") and arena.is_up():
-		return arena.inner_point(_rng)
 	var farm := Game.arena as FarmMap
-	var roll := _rng.randf()
-	if farm and roll < 0.22 and not farm.barn_doors.is_empty():
-		return farm.barn_doors[_rng.randi_range(0, farm.barn_doors.size() - 1)]
-	if farm and roll < 0.42 and not farm.corn_fields.is_empty():
-		var p := farm.corn_spawn(_rng)
-		AudioMgr.play_at(&"corn_rustle", p, 0.1, -10.0)
-		return p
-	return _offscreen_point()
+	var forbidden := camera_view_rect(get_tree(), _view_margin())
+	if farm and not farm.barn_doors.is_empty() and _rng.randf() < 0.22:
+		var door: Vector2 = farm.barn_doors[_rng.randi_range(0, farm.barn_doors.size() - 1)]
+		if not forbidden.has_point(door) and _in_play(door):
+			return door
+	if farm and not farm.corn_fields.is_empty() and _rng.randf() < 0.28:
+		var corn := farm.corn_spawn(_rng)
+		if not forbidden.has_point(corn) and _in_play(corn):
+			AudioMgr.play_at(&"corn_rustle", corn, 0.1, -10.0)
+			return corn
+	return pick_offscreen(get_tree(), _rng)
 
 
 func _side_point(side: int) -> Vector2:
-	var arena = Game.boss_arena
-	if arena and arena.has_method("is_up") and arena.is_up():
-		return arena.edge_spawn(side)
-	var cam := get_viewport().get_camera_2d()
-	var center := Game.player.global_position if Game.player else Vector2.ZERO
-	if cam:
-		center = cam.global_position
-	var vis := get_viewport().get_visible_rect().size / (cam.zoom if cam else Vector2.ONE)
-	var margin := Tuning.data.spawn_margin
-	var half := vis * 0.5 + Vector2(margin, margin)
-	var p := center
-	match side:
-		0:
-			p = Vector2(center.x - half.x, center.y + randf_range(-half.y, half.y))
-		1:
-			p = Vector2(center.x + half.x, center.y + randf_range(-half.y, half.y))
-		2:
-			p = Vector2(center.x + randf_range(-half.x, half.x), center.y - half.y)
-		_:
-			p = Vector2(center.x + randf_range(-half.x, half.x), center.y + half.y)
-	var arena_half := Tuning.data.arena_size * 0.5 - 8.0
-	p.x = clampf(p.x, -arena_half, arena_half)
-	p.y = clampf(p.y, -arena_half, arena_half)
-	return p
+	return pick_offscreen(get_tree(), _rng, side)
 
 
 func _offscreen_point() -> Vector2:
-	return _side_point(_rng.randi() % 4)
+	return pick_offscreen(get_tree(), _rng)
+
+
+static func _view_margin() -> float:
+	if Tuning.data:
+		return maxf(Tuning.data.spawn_margin, VIEW_MARGIN)
+	return VIEW_MARGIN
+
+
+static func camera_view_rect(tree: SceneTree, extra: float = 0.0) -> Rect2:
+	var size := Vector2(1280, 720)
+	var zoom := Vector2.ONE
+	var center := Vector2.ZERO
+	var have_cam := false
+	if tree:
+		var vp := tree.root
+		if vp:
+			size = vp.get_visible_rect().size
+			var cam := vp.get_camera_2d()
+			if cam and is_instance_valid(cam):
+				have_cam = true
+				zoom = cam.zoom
+				center = cam.get_screen_center_position()
+	if not have_cam and Game.player and is_instance_valid(Game.player):
+		center = Game.player.global_position
+	var world := Vector2(size.x / maxf(zoom.x, 0.001), size.y / maxf(zoom.y, 0.001))
+	var grow := Vector2(extra, extra)
+	return Rect2(center - world * 0.5 - grow, world + grow * 2.0)
+
+
+static func play_bounds() -> Rect2:
+	var ring = Game.boss_arena
+	if ring and ring.has_method("is_up") and ring.is_up() and ring.has_method("inner_half"):
+		var h: float = maxf(float(ring.inner_half()) - 80.0, 120.0)
+		var c: Vector2 = ring.center
+		return Rect2(c - Vector2(h, h), Vector2(h, h) * 2.0)
+	var half := 2000.0
+	if Tuning.data:
+		half = Tuning.data.arena_size * 0.5 - 8.0
+	return Rect2(Vector2(-half, -half), Vector2(half * 2.0, half * 2.0))
+
+
+static func _in_play(p: Vector2) -> bool:
+	return play_bounds().has_point(p)
+
+
+static func pick_offscreen(tree: SceneTree, rng: RandomNumberGenerator, force_side: int = -1) -> Vector2:
+	var margin := _view_margin()
+	var view := camera_view_rect(tree, 0.0)
+	var padded := view.grow(margin)
+	var bounds := play_bounds()
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.randomize()
+	for _i in SPAWN_TRIES:
+		var side := force_side if force_side >= 0 else rng.randi() % 4
+		var t := rng.randf()
+		var depth := rng.randf_range(0.0, SPAWN_BAND)
+		var p := _edge_outside(padded, side, t, depth)
+		p = _clamp_to(p, bounds)
+		if not padded.has_point(p) and bounds.has_point(p):
+			return p
+	return _fallback_offscreen(padded, bounds)
+
+
+static func _edge_outside(padded: Rect2, side: int, t: float, depth: float) -> Vector2:
+	var d := 2.0 + depth
+	var x0 := padded.position.x
+	var y0 := padded.position.y
+	var x1 := padded.position.x + padded.size.x
+	var y1 := padded.position.y + padded.size.y
+	match side:
+		0:
+			return Vector2(x0 - d, lerpf(y0, y1, t))
+		1:
+			return Vector2(x1 + d, lerpf(y0, y1, t))
+		2:
+			return Vector2(lerpf(x0, x1, t), y0 - d)
+		_:
+			return Vector2(lerpf(x0, x1, t), y1 + d)
+
+
+static func _clamp_to(p: Vector2, bounds: Rect2) -> Vector2:
+	p.x = clampf(p.x, bounds.position.x, bounds.position.x + bounds.size.x)
+	p.y = clampf(p.y, bounds.position.y, bounds.position.y + bounds.size.y)
+	return p
+
+
+static func _fallback_offscreen(padded: Rect2, bounds: Rect2) -> Vector2:
+	var center := padded.get_center()
+	var best := _clamp_to(center, bounds)
+	var best_d := -1.0
+	for i in 24:
+		var p := center + Vector2.from_angle(TAU * float(i) / 24.0) * 8000.0
+		p = _clamp_to(p, bounds)
+		if padded.has_point(p):
+			continue
+		var d := p.distance_squared_to(center)
+		if d > best_d:
+			best_d = d
+			best = p
+	return best
 
 
 func _on_farmer_rest(f: Farmer) -> void:
