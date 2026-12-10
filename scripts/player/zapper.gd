@@ -43,7 +43,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _fire(st: WeaponRuntime) -> void:
-	_cooldown = 1.0 / maxf(st.fire_rate, 0.1)
+	_cooldown = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
 	AudioMgr.play(&"zap_shot", 0.1, -4.0)
 	flash.visible = true
 	flash.modulate.a = 1.0
@@ -84,7 +84,7 @@ func _chain_from(first: Node2D, st: WeaponRuntime) -> void:
 
 
 func _spawn_bolt(origin: Vector2, target: Node2D, st: WeaponRuntime) -> void:
-	var bolt := Bolt.spawn(get_tree(), origin, target, st.damage, st.projectile_speed, {
+	var bolt := Bolt.spawn(get_tree(), origin, target, st.damage * Game.buff_damage_mult(), st.projectile_speed, {
 		"kind": &"zapper",
 		"effect": &"cooked",
 		"status": _status(st),

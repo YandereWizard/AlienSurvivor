@@ -126,7 +126,8 @@ func spawn_boss() -> TractorBoss:
 		boss.global_position = farm.spawn_points[0]
 	else:
 		boss.global_position = Vector2(Tuning.data.arena_size * 0.4, 0)
-	AudioMgr.start_music(&"police" if Game.current_level and Game.current_level.music_id == &"police" else &"farm")
+	AudioMgr.start_music(&"boss")
+	AudioMgr.duck(0.35, 1.1)
 	return boss
 
 

@@ -20,6 +20,8 @@ var _scorch_pool: Array[Sprite2D] = []
 var _number_pool: Array[Node2D] = []
 var _pop_pool: Array[Node2D] = []
 var _arc_pool: Array[Line2D] = []
+var _boom_pool: Array[AnimatedSprite2D] = []
+var _boom_frames: SpriteFrames
 var _shake: float = 0.0
 var camera: Camera2D
 
@@ -54,6 +56,9 @@ func bind_world(layer: Node2D) -> void:
 		_pop_pool.append(_make_label(20))
 	for i in 12:
 		_arc_pool.append(_make_arc())
+	_boom_frames = FrameSheets.from_folder("res://art/vfx/explosion", {"boom": [11, 16.0]}, {"boom": false})
+	for i in 10:
+		_boom_pool.append(_make_boom())
 
 
 func unbind() -> void:
@@ -69,6 +74,7 @@ func unbind() -> void:
 	_number_pool.clear()
 	_pop_pool.clear()
 	_arc_pool.clear()
+	_boom_pool.clear()
 
 
 func _process(delta: float) -> void:
@@ -77,7 +83,8 @@ func _process(delta: float) -> void:
 	if _shake > 0.0:
 		_shake = maxf(_shake - Tuning.data.shake_decay * delta, 0.0)
 		var mag := minf(_shake, Tuning.data.shake_max)
-		camera.offset = Vector2(randf_range(-mag, mag), randf_range(-mag, mag))
+		var ang := Time.get_ticks_msec() * 0.018
+		camera.offset = Vector2(cos(ang), sin(ang * 1.37)) * mag
 	else:
 		camera.offset = camera.offset.lerp(Vector2.ZERO, 0.35)
 
@@ -96,11 +103,13 @@ func smoke(at: Vector2, count: int = 4) -> void:
 
 func electric_burst(at: Vector2, count: int = 24) -> void:
 	_burst(_burst_pool, at, count)
+	explosion(at, 0.85)
 	scorch(at)
 
 
 func green_crumble(at: Vector2, count: int = 32) -> void:
 	_burst(_green_pool, at, count)
+	explosion(at, 0.9, Color("5CE0A8"))
 
 
 func ice_burst(at: Vector2, count: int = 24) -> void:
@@ -109,6 +118,7 @@ func ice_burst(at: Vector2, count: int = 24) -> void:
 
 func ash_burst(at: Vector2, count: int = 20) -> void:
 	_burst(_ash_pool, at, count)
+	explosion(at, 0.8)
 	scorch(at)
 
 
@@ -147,6 +157,43 @@ func damage_number(at: Vector2, amount: float, big: bool = false) -> void:
 	_float_label(holder, at + Vector2(randf_range(-8, 8), -12), _number_pool)
 
 
+func explosion(at: Vector2, scale: float = 1.0, tint: Color = Color.WHITE) -> void:
+	if _layer == null:
+		return
+	var spr := _take(_boom_pool) as AnimatedSprite2D
+	if spr == null:
+		spr = _make_boom()
+	spr.global_position = at
+	spr.scale = Vector2.ONE * scale
+	spr.modulate = tint
+	spr.visible = true
+	spr.play("boom")
+	var done := func() -> void:
+		if is_instance_valid(spr):
+			spr.visible = false
+			spr.stop()
+			_boom_pool.append(spr)
+	get_tree().create_timer(0.7).timeout.connect(done, CONNECT_ONE_SHOT)
+
+
+func buff_burst(at: Vector2, col: Color) -> void:
+	sparks(at, 10)
+	smoke(at, 3)
+	explosion(at, 0.55, col)
+
+
+func _make_boom() -> AnimatedSprite2D:
+	var s := AnimatedSprite2D.new()
+	s.sprite_frames = _boom_frames
+	s.visible = false
+	s.z_index = 12
+	s.centered = true
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if _layer:
+		_layer.add_child(s)
+	return s
+
+
 func kernels(at: Vector2, count: int = 5) -> void:
 	for i in count:
 		var s := Sprite2D.new()
@@ -154,6 +201,7 @@ func kernels(at: Vector2, count: int = 5) -> void:
 		var path := "res://art/vfx/husk.png" if husk else "res://art/vfx/kernel.png"
 		if ResourceLoader.exists(path):
 			s.texture = load(path) as Texture2D
+			s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		if _layer:
 			_layer.add_child(s)
 		s.global_position = at
@@ -229,11 +277,14 @@ func _make_particles(tex_path: String, amount: int, impulse: float, lifetime: fl
 	p.initial_velocity_min = impulse * 0.35
 	p.initial_velocity_max = impulse
 	p.gravity = Vector2(0, 40)
-	p.scale_amount_min = 0.5
-	p.scale_amount_max = 1.1
+	p.scale_amount_min = 0.45
+	p.scale_amount_max = 1.05
 	p.color = col
 	p.z_index = 8
 	p.local_coords = false
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	p.damping_min = 8.0
+	p.damping_max = 18.0
 	if _layer:
 		_layer.add_child(p)
 	return p
@@ -244,6 +295,8 @@ func _make_scorch() -> Sprite2D:
 	s.texture = load(SCORCH_TEX) as Texture2D
 	s.visible = false
 	s.z_index = -2
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	s.modulate.a = 0.7
 	if _layer:
 		_layer.add_child(s)
 	return s
@@ -273,7 +326,7 @@ func _make_arc() -> Line2D:
 	var l := Line2D.new()
 	l.width = 2.5
 	l.default_color = Color("51BFB4")
-	l.antialiased = false
+	l.antialiased = true
 	l.visible = false
 	l.z_index = 12
 	l.joint_mode = Line2D.LINE_JOINT_ROUND

@@ -10,7 +10,10 @@ This is not a content checklist. If the zap is wrong, nothing else counts.
 - [ ] **Upgrades** is its own screen (level, points, three upgrades) with a **Back** button — not an overlay on the title.
 - [ ] Title shows **player level** and **upgrade points**.
 - [ ] Settings sliders move Master / SFX / Music.
-- [ ] Level 1 drops you on a **designed farm** (~4×4 screens): farmhouse, red barn, silo, tractor, hay, fences, **several tall cornfields**, trees, trough, scarecrow. Buildings block at **feet**; corn is walk-through.
+- [ ] Level 1 drops you on a **huge farm** (~12×12 screens): clustered homesteads, **big cornfields**, trees, hay, fences. Buildings block at **feet**; corn is walk-through. Enemies keep spawning around you wherever you roam.
+- [ ] Title credits line includes **Music: Dark Fantasy Studio**.
+- [ ] Timed **buff pickups** (speed / damage / rapid / shield / double XP / magnet) show a HUD icon + timer. Off-screen pickups occasionally ping a **soft glowing edge orb**. Magnet **vacuums every gem** with a rising chime. Gems **do not despawn**.
+- [ ] Code-drawn FX (orbs, corn sway, hit flash, skeleton flicker, gem trails, explosions, boss bar) should feel **smooth** — no pixel-snap jitter, no hard aliased glow edges.
 - [ ] WASD, arrows, and a gamepad left stick all move Pebble-9. The **Zapper is the only gun in his hand**. Tiny floating emitters appear when you pick Probe / Disintegrator / Cryo.
 - [ ] HUD shows **helmet pips** (five unless you bought Max Health) and a **teal XP bar**. Pebble is the **production 192 stack** (body, combo face, glass, HP crack). Cute face. Cracks sit on the **glass**, not the face. Full HP = **no crack**. Left/right is a **flip**. Walk has a **slight bob**.
 

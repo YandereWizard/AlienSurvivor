@@ -362,13 +362,6 @@ def gen_farm_ground() -> None:
     dirt((200, 400), (900, 1024), 36)
     dirt((1100, 1100), (1800, 1600), 40)
     dirt((400, 1500), (1600, 1700), 34)
-    # corn-tinted plots
-    for rect in [(80, 220, 520, 820), (1280, 1280, 1900, 1860), (140, 1280, 620, 1780)]:
-        fd.rectangle(rect, fill=(90, 160, 70, 90))
-        for _ in range(80):
-            x = rng.randint(rect[0], rect[2])
-            y = rng.randint(rect[1], rect[3])
-            fd.point((x, y), fill=MUSTARD)
     save(farm, "art/world/farm_ground.png")
 
 

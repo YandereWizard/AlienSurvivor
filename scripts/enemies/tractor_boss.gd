@@ -73,6 +73,7 @@ func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: Str
 	hp = maxf(hp - amount, 0.0)
 	Vfx.damage_number(global_position + Vector2(0, -28), amount, true)
 	Vfx.sparks(global_position, 4)
+	Vfx.explosion(global_position + Vector2(randf_range(-12, 12), randf_range(-8, 4)), 0.7)
 	_emit_hp()
 	_update_damage_look()
 	if hp <= 0.0:
@@ -183,7 +184,7 @@ func _physics_process(delta: float) -> void:
 				_cd = 0.5
 		Phase.STAGGER:
 			velocity = Vector2.ZERO
-			visual.rotation = sin(Time.get_ticks_msec() * 0.02) * 0.12
+			visual.rotation = sin(_phase_t * 18.0) * 0.12
 			if _phase_t <= 0.0:
 				visual.rotation = 0.0
 				phase = Phase.IDLE
@@ -226,8 +227,9 @@ func _build_lane() -> void:
 	for i in 10:
 		var s := Sprite2D.new()
 		s.texture = tex
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		s.position = Vector2(36.0 + i * 42.0, 0)
-		s.modulate = Color(1.0, 0.55, 0.25, 0.85)
+		s.modulate = Color(1.0, 0.55, 0.25, 0.72)
 		s.z_index = -1
 		lane.add_child(s)
 	lane.rotation = 0.0

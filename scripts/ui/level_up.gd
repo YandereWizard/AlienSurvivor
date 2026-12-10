@@ -89,7 +89,8 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 	b.add_child(col)
 	b.pressed.connect(_pick.bind(offer))
 	if idx == 0:
-		b.grab_focus()
+		b.focus_mode = Control.FOCUS_ALL
+		b.call_deferred("grab_focus")
 	return b
 
 

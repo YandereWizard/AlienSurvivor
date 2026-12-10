@@ -27,6 +27,9 @@ func _ready() -> void:
 	camera.follow(player)
 	Game.player = player
 	spawner.begin(entities)
+	var buffs := BuffSpawner.new()
+	buffs.name = "BuffSpawner"
+	add_child(buffs)
 	Game.notify_hp(player.hp, player.max_hp)
 	pause_menu.visible = false
 	death_screen.visible = false

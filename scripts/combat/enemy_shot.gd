@@ -23,10 +23,13 @@ static func spawn(tree: SceneTree, origin: Vector2, dir: Vector2, speed: float, 
 	if _scene == null:
 		_scene = load(SCENE_PATH) as PackedScene
 	var b: EnemyShot
-	if _pool.is_empty():
-		b = _scene.instantiate() as EnemyShot
-	else:
+	while not _pool.is_empty():
 		b = _pool.pop_back()
+		if is_instance_valid(b):
+			break
+		b = null
+	if b == null:
+		b = _scene.instantiate() as EnemyShot
 	var parent := tree.get_first_node_in_group("projectile_layer")
 	if parent == null:
 		parent = tree.current_scene
@@ -61,7 +64,7 @@ func _activate(origin: Vector2, dir: Vector2, speed: float, opts: Dictionary = {
 	_kind = opts.get("kind", &"pellet")
 	_spent = false
 	visible = true
-	monitoring = true
+	set_deferred("monitoring", true)
 	rotation = _dir.angle()
 	scale = Vector2.ONE * float(opts.get("scale", 1.15))
 	var spr := get_node_or_null("Sprite") as Sprite2D
@@ -69,6 +72,7 @@ func _activate(origin: Vector2, dir: Vector2, speed: float, opts: Dictionary = {
 		var path: String = TEX.get(_kind, TEX[&"pellet"])
 		if ResourceLoader.exists(path):
 			spr.texture = load(path) as Texture2D
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		spr.modulate = Color("F38C46") if _kind == &"pellet" else Color("F3C75E")
 	set_physics_process(true)
 
@@ -92,7 +96,7 @@ func _on_body(body: Node) -> void:
 
 func _release() -> void:
 	set_physics_process(false)
-	monitoring = false
+	set_deferred("monitoring", false)
 	visible = false
 	if self in _pool:
 		return

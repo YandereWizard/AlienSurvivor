@@ -36,6 +36,13 @@ func _sync_probes() -> void:
 			s.texture = load(path) as Texture2D
 		s.z_index = 5
 		s.scale = Vector2(0.5, 0.5)
+		var thrust := Sprite2D.new()
+		thrust.name = "Thrust"
+		if ResourceLoader.exists("res://art/vfx/thrusters/vertical_thrust_01.png"):
+			thrust.texture = load("res://art/vfx/thrusters/vertical_thrust_01.png") as Texture2D
+		thrust.position = Vector2(0, 10)
+		thrust.z_index = -1
+		s.add_child(thrust)
 		add_child(s)
 		_probe_drones.append(s)
 	while _probe_drones.size() > want:
@@ -87,6 +94,9 @@ func _place_probes() -> void:
 		var ang := _orbit_t * 2.2 + TAU * float(i) / float(n)
 		_probe_drones[i].position = Vector2(cos(ang), sin(ang) * 0.72) * ORBIT_R
 		_probe_drones[i].rotation = ang + PI * 0.5
+		var th := _probe_drones[i].get_node_or_null("Thrust") as Sprite2D
+		if th:
+			th.modulate.a = 0.55 + 0.45 * sin(_orbit_t * 14.0 + float(i))
 
 
 func _bob_emitters() -> void:
@@ -118,7 +128,7 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 			_fire_bolt(id, st, drone.global_position, target)
 			fired = true
 		if fired:
-			_cd[id] = 1.0 / maxf(st.fire_rate, 0.1)
+			_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
 		return
 	if id == &"disintegrator":
 		origin = (_emitters.get(id) as Node2D).global_position if _emitters.get(id) else global_position
@@ -128,7 +138,7 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 		target = _nearest(origin, st.attack_range)
 	if target == null:
 		return
-	_cd[id] = 1.0 / maxf(st.fire_rate, 0.1)
+	_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
 	_fire_bolt(id, st, origin, target)
 
 
@@ -154,7 +164,7 @@ func _fire_bolt(id: StringName, st: WeaponRuntime, origin: Vector2, target: Node
 	elif id == &"probe":
 		sfx = &"probe_shot"
 	AudioMgr.play(sfx, 0.1, -6.0)
-	Bolt.spawn(get_tree(), origin, target, st.damage, st.projectile_speed, opts)
+	Bolt.spawn(get_tree(), origin, target, st.damage * Game.buff_damage_mult(), st.projectile_speed, opts)
 
 
 func _status(id: StringName, st: WeaponRuntime) -> Dictionary:

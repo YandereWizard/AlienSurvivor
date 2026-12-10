@@ -100,7 +100,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var t := Tuning.data
 	var input_vec := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = input_vec * t.player_speed
+	velocity = input_vec * t.player_speed * Game.buff_speed_mult()
 	move_and_slide()
 	_clamp_to_arena()
 	var farm := Game.arena as FarmMap
@@ -109,7 +109,7 @@ func _physics_process(delta: float) -> void:
 	_aura_t += delta
 	var walking := input_vec.length_squared() > 0.04
 	# Production walk cycle is subtle — extra bob on the whole stack so layers stay locked.
-	var bob := sin(_aura_t * (10.0 if walking else 5.0)) * (2.0 if walking else 1.2)
+	var bob := sin(_aura_t * (7.0 if walking else 3.4)) * (2.0 if walking else 1.1)
 	visual.position.y = bob
 	head_root.position = Vector2.ZERO
 	zapper.position.y = ZAPPER_HOLD.y * ART_SCALE + bob
@@ -137,10 +137,14 @@ func _physics_process(delta: float) -> void:
 		if _hurt_flash <= 0.0:
 			visual.modulate = Color(1, 1, 1, visual.modulate.a)
 
+	if Game.has_buff(&"shield"):
+		aura.visible = true
+		aura.modulate = Color(0.7, 0.55, 1.0, 0.55)
 	if aura.visible:
 		var pulse := 1.0 + sin(_aura_t * 6.0) * 0.08
 		aura.scale = Vector2(pulse, pulse)
-		aura.modulate.a = 0.45 + sin(_aura_t * 4.0) * 0.12
+		if not Game.has_buff(&"shield"):
+			aura.modulate.a = 0.45 + sin(_aura_t * 4.0) * 0.12
 
 
 func _apply_flip() -> void:
@@ -162,6 +166,11 @@ func take_damage(amount: float, from: Vector2) -> void:
 	if not _alive or _iframes > 0.0:
 		return
 	if Game.god_mode:
+		return
+	if Game.has_buff(&"shield"):
+		_iframes = 0.2
+		AudioMgr.play(&"buff_shield", 0.04, -8.0)
+		Vfx.sparks(global_position, 3)
 		return
 	var hits := maxi(1, int(round(amount)))
 	hp = maxf(hp - float(hits), 0.0)

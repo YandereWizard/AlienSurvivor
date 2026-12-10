@@ -43,11 +43,11 @@ extends Resource
 @export var stage2_wobble: float = 0.38
 @export var stage2_smoke: int = 5
 @export var stage2_hat_pop_delay: float = 0.18
-@export var stage3_skeleton_time: float = 0.35
+@export var stage3_skeleton_time: float = 0.50
 @export var stage3_burst_particles: int = 26
 @export var kill_finisher: String = "weapon"
 @export var disintegrate_flickers: int = 5
-@export var disintegrate_flicker_s: float = 0.07
+@export var disintegrate_flicker_s: float = 0.16
 @export var cooked_time: float = 0.55
 
 @export_group("Juice")
@@ -75,7 +75,7 @@ extends Resource
 @export var wave_ramp_seconds: float = 180.0
 @export var max_alive: int = 56
 @export var spawn_margin: float = 56.0
-@export var arena_size: float = 3840.0
+@export var arena_size: float = 12000.0
 @export var boss_hp_per_bar: float = 420.0
 @export var boss_telegraph: float = 0.8
 

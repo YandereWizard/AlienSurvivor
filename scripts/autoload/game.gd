@@ -12,6 +12,7 @@ signal boss_hp_changed(current: float, per_bar: float, bar_index: int, bars: int
 signal boss_spawned(boss: Node)
 signal boss_phase(bar_index: int, bars: int)
 signal run_won
+signal buffs_changed
 
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
 const GAME_SCENE := "res://scenes/game/game.tscn"
@@ -45,6 +46,8 @@ var run_level: int = 1
 var pending_level_ups: int = 0
 var last_meta_award: float = 0.0
 var last_meta_gained_levels: int = 0
+var active_buffs: Dictionary = {} ## StringName -> remaining seconds
+var _magnet_chime: int = 0
 
 
 func _ready() -> void:
@@ -69,6 +72,7 @@ func _process(delta: float) -> void:
 			combo = maxi(combo - 1, 0)
 			combo_timer = Tuning.data.combo_decay_interval if combo > 0 else 0.0
 			run_stats_changed.emit()
+	_tick_buffs(real_dt)
 
 
 func start_run(level_id: StringName = &"") -> void:
@@ -97,6 +101,7 @@ func start_run(level_id: StringName = &"") -> void:
 	pending_level_ups = 0
 	last_meta_award = 0.0
 	last_meta_gained_levels = 0
+	clear_buffs()
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	get_tree().change_scene_to_file(GAME_SCENE)
@@ -130,10 +135,67 @@ func register_kill() -> void:
 	run_stats_changed.emit()
 
 
+func apply_buff(id: StringName, seconds: float) -> void:
+	active_buffs[id] = maxf(float(active_buffs.get(id, 0.0)), seconds)
+	if id == &"magnet":
+		_magnet_chime = 0
+	buffs_changed.emit()
+
+
+func has_buff(id: StringName) -> bool:
+	return float(active_buffs.get(id, 0.0)) > 0.0
+
+
+func buff_left(id: StringName) -> float:
+	return float(active_buffs.get(id, 0.0))
+
+
+func clear_buffs() -> void:
+	active_buffs.clear()
+	_magnet_chime = 0
+	buffs_changed.emit()
+
+
+func buff_speed_mult() -> float:
+	return 1.55 if has_buff(&"speed") else 1.0
+
+
+func buff_damage_mult() -> float:
+	return 1.65 if has_buff(&"damage") else 1.0
+
+
+func buff_fire_mult() -> float:
+	return 1.85 if has_buff(&"rapid") else 1.0
+
+
+func _tick_buffs(delta: float) -> void:
+	if active_buffs.is_empty():
+		return
+	var changed := false
+	var keys: Array = active_buffs.keys()
+	for k in keys:
+		var left := float(active_buffs[k]) - delta
+		if left <= 0.0:
+			active_buffs.erase(k)
+			changed = true
+		else:
+			active_buffs[k] = left
+	if changed:
+		buffs_changed.emit()
+
+
+func magnet_chime() -> void:
+	_magnet_chime += 1
+	AudioMgr.play_streak(&"magnet_chime", _magnet_chime, 0.02, -6.0)
+
+
 func add_run_xp(amount: float) -> void:
 	if amount <= 0.0 or is_dead:
 		return
-	run_xp += amount * Meta.xp_value_mult()
+	var xp := amount * Meta.xp_value_mult()
+	if has_buff(&"double_xp"):
+		xp *= 2.0
+	run_xp += xp
 	var need := xp_to_next()
 	var ding := false
 	while need > 0.0 and run_xp >= need:

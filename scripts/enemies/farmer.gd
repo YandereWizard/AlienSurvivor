@@ -443,9 +443,9 @@ func _begin_cooked_char() -> void:
 func _cooked_wobble(remaining: float) -> void:
 	if remaining <= 0.0 or not is_inside_tree():
 		return
-	visual.rotation = sin(Time.get_ticks_msec() * 0.02) * 0.35
-	visual.position = Vector2(sin(remaining * 18.0) * 3.0, 0)
-	if fmod(remaining, 0.12) < 0.04:
+	visual.rotation = sin(remaining * 7.0) * 0.18
+	visual.position = Vector2(sin(remaining * 9.0) * 1.6, 0)
+	if fmod(remaining, 0.18) < 0.03:
 		Vfx.smoke(global_position + Vector2(randf_range(-6, 6), -8), 1)
 	var again := func() -> void:
 		_cooked_wobble(remaining - 0.05)
@@ -500,12 +500,12 @@ func _begin_ice() -> void:
 func _twitch_loop(remaining: float) -> void:
 	if remaining <= 0.0 or not is_inside_tree():
 		return
-	visual.position = Vector2(randf_range(-3, 3), randf_range(-2, 2))
+	# ~2 frames at 12 fps per swap — readable x-ray, not strobe.
 	skeleton.visible = not skeleton.visible
 	body.visible = not skeleton.visible
 	var again := func() -> void:
-		_twitch_loop(remaining - 0.04)
-	get_tree().create_timer(0.04, true, false, true).timeout.connect(again, CONNECT_ONE_SHOT)
+		_twitch_loop(remaining - 0.16)
+	get_tree().create_timer(0.16, true, false, true).timeout.connect(again, CONNECT_ONE_SHOT)
 
 
 func _xray_flicker(left: int, step: float) -> void:
@@ -517,7 +517,6 @@ func _xray_flicker(left: int, step: float) -> void:
 	var show_bones := left % 2 == 0
 	skeleton.visible = show_bones
 	body.visible = not show_bones
-	visual.position = Vector2(randf_range(-3, 3), randf_range(-2, 2))
 	var nxt := _xray_flicker.bind(left - 1, step)
 	get_tree().create_timer(step, true, false, true).timeout.connect(nxt, CONNECT_ONE_SHOT)
 
@@ -624,11 +623,7 @@ func _physics_process(delta: float) -> void:
 
 	var wob := 0.0
 	if _stage >= 2:
-		wob = sin(_wobble_t * 1.6) * t.stage2_wobble
-		_panic_flick -= delta
-		if _panic_flick <= 0.0:
-			_panic_flick = randf_range(0.18, 0.4)
-			visual.rotation = randf_range(-0.2, 0.2)
+		wob = sin(_wobble_t * 1.6) * t.stage2_wobble + sin(_wobble_t * 5.5) * 0.06
 		if fmod(_wobble_t, 0.55) < delta:
 			Vfx.smoke(global_position + Vector2(randf_range(-6, 6), 4), 1)
 	else:
@@ -734,6 +729,9 @@ func _chase(_delta: float, t: GameTuning) -> void:
 
 
 func _separate(_delta: float, t: GameTuning) -> void:
+	var player := Game.player
+	if player and global_position.distance_squared_to(player.global_position) > 900.0 * 900.0:
+		return
 	var push := Vector2.ZERO
 	var r := t.farmer_separation
 	var r2 := r * r

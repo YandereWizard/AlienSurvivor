@@ -44,6 +44,13 @@ const SFX := {
 	&"boss_defeat": "res://audio/sfx/boss_defeat.wav",
 	&"victory": "res://audio/sfx/victory.wav",
 	&"beam": "res://audio/sfx/beam.wav",
+	&"buff_speed": "res://audio/sfx/buff_speed.wav",
+	&"buff_damage": "res://audio/sfx/buff_damage.wav",
+	&"buff_rapid": "res://audio/sfx/buff_rapid.wav",
+	&"buff_shield": "res://audio/sfx/buff_shield.wav",
+	&"buff_double_xp": "res://audio/sfx/buff_double_xp.wav",
+	&"buff_magnet": "res://audio/sfx/buff_magnet.wav",
+	&"magnet_chime": "res://audio/sfx/magnet_chime.wav",
 }
 
 const CAP := {
@@ -51,25 +58,33 @@ const CAP := {
 	&"gun_pop": 4,
 	&"zap_shot": 5,
 	&"xp_pickup": 4,
+	&"magnet_chime": 6,
 	&"corn_rustle": 2,
 	&"kill_pop": 4,
 	&"cow_moo": 2,
 }
 
 const MUSIC := {
-	&"title": "res://audio/music/title_theme.wav",
-	&"farm": "res://audio/music/farm_chase.wav",
-	&"police": "res://audio/music/police_chase.wav",
+	&"title": "res://audio/music/dfs_particle_voyager.ogg",
+	&"level_1": "res://audio/music/dfs_start_your_engine.ogg",
+	&"level_2": "res://audio/music/dfs_laser_gun.ogg",
+	&"level_3": "res://audio/music/dfs_faster_stronger_harder.ogg",
+	&"farm": "res://audio/music/dfs_run_baby_run.ogg",
+	&"police": "res://audio/music/dfs_black_hole.ogg",
+	&"boss": "res://audio/music/dfs_demolition_race.ogg",
 }
 
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _cursor: int = 0
 var _voices: Dictionary = {}
+var _music_a: AudioStreamPlayer
+var _music_b: AudioStreamPlayer
 var _music: AudioStreamPlayer
 var _duck_left: float = 0.0
 var _duck_to: float = 1.0
 var _music_id: StringName = &""
+var _xfade: Tween
 
 
 func _ready() -> void:
@@ -85,10 +100,13 @@ func _ready() -> void:
 		p.max_polyphony = 1
 		add_child(p)
 		_players.append(p)
-	_music = AudioStreamPlayer.new()
-	_music.bus = "Music"
-	_music.autoplay = false
-	add_child(_music)
+	_music_a = AudioStreamPlayer.new()
+	_music_b = AudioStreamPlayer.new()
+	for p in [_music_a, _music_b]:
+		p.bus = "Music"
+		p.autoplay = false
+		add_child(p)
+	_music = _music_a
 
 
 func _process(delta: float) -> void:
@@ -157,20 +175,36 @@ func start_music(kind: StringName = &"") -> void:
 		elif Game.current_level:
 			kind = Game.current_level.music_id
 		else:
-			kind = &"farm"
+			kind = &"level_1"
 	if kind == _music_id and _music.playing:
 		return
-	_music_id = kind
-	var path: String = MUSIC.get(kind, MUSIC[&"farm"])
+	var path: String = MUSIC.get(kind, MUSIC[&"level_1"])
 	if not ResourceLoader.exists(path):
 		path = "res://audio/music/farm_hum.wav"
-	_music.stream = load(path)
-	_music.play()
+	var incoming := _music_b if _music == _music_a else _music_a
+	var stream: AudioStream = load(path)
+	if stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = true
+	elif stream is AudioStreamWAV:
+		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+	incoming.stream = stream
+	incoming.volume_db = -40.0
+	incoming.play()
+	if _xfade and _xfade.is_valid():
+		_xfade.kill()
+	_xfade = create_tween().set_parallel(true)
+	_xfade.tween_property(incoming, "volume_db", 0.0, 0.85)
+	if _music.playing:
+		_xfade.tween_property(_music, "volume_db", -48.0, 0.85)
+		_xfade.chain().tween_callback(_music.stop)
+	_music = incoming
+	_music_id = kind
 	_set_music_lin(Game.music_volume)
 
 
 func stop_music() -> void:
-	_music.stop()
+	_music_a.stop()
+	_music_b.stop()
 	_music_id = &""
 
 

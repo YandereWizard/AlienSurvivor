@@ -3,10 +3,10 @@ extends Area2D
 
 const SCENE_PATH := "res://scenes/entities/bolt.tscn"
 const BOLT_TEX := {
-	&"zapper": "res://art/weapons/zapper/bolt_0.png",
-	&"probe": "res://art/weapons/probe/bolt_0.png",
-	&"disintegrator": "res://art/weapons/disintegrator/bolt_0.png",
-	&"cryo": "res://art/weapons/cryo/bolt_0.png",
+	&"zapper": "res://art/vfx/projectiles/projectile_blue.png",
+	&"probe": "res://art/vfx/projectiles/projectile_blue.png",
+	&"disintegrator": "res://art/vfx/projectiles/projectile_green.png",
+	&"cryo": "res://art/vfx/projectiles/projectile_blue.png",
 }
 
 static var _scene: PackedScene
@@ -33,10 +33,13 @@ static func spawn(tree: SceneTree, origin: Vector2, target: Node2D, damage: floa
 	if _scene == null:
 		_scene = load(SCENE_PATH) as PackedScene
 	var b: Bolt
-	if _pool.is_empty():
-		b = _scene.instantiate() as Bolt
-	else:
+	while not _pool.is_empty():
 		b = _pool.pop_back()
+		if is_instance_valid(b):
+			break
+		b = null
+	if b == null:
+		b = _scene.instantiate() as Bolt
 	var parent := tree.get_first_node_in_group("projectile_layer")
 	if parent == null:
 		parent = tree.current_scene
@@ -76,14 +79,19 @@ func _activate(origin: Vector2, target: Node2D, damage: float, speed: float, opt
 	_hit.clear()
 	_home = true
 	visible = true
-	monitoring = true
+	set_deferred("monitoring", true)
 	modulate = Color.WHITE
+	if _kind == &"cryo":
+		modulate = Color("8CE8FF")
+	elif _kind == &"probe":
+		modulate = Color("C8A0FF")
 	scale = Vector2.ONE * float(opts.get("scale", 1.0))
 	var spr := get_node_or_null("Sprite") as Sprite2D
 	if spr:
 		var tex_path: String = BOLT_TEX.get(_kind, BOLT_TEX[&"zapper"])
 		if ResourceLoader.exists(tex_path):
 			spr.texture = load(tex_path) as Texture2D
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	set_physics_process(true)
 	if target and is_instance_valid(target):
 		_dir = (target.global_position - origin).normalized()
@@ -157,7 +165,7 @@ func _splash_near(primary: Node) -> void:
 
 func _release() -> void:
 	set_physics_process(false)
-	monitoring = false
+	set_deferred("monitoring", false)
 	visible = false
 	_target = null
 	_hit.clear()

@@ -20,7 +20,7 @@ func _spawn_cows(count: int) -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 17
-	var half := size * 0.32
+	var half := 1600.0
 	for i in count:
 		var c := packed.instantiate() as Node2D
 		c.position = Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))

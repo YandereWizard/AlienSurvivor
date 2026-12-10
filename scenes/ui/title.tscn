@@ -123,7 +123,7 @@ offset_right = 900.0
 offset_bottom = -16.0
 theme_override_colors/font_color = Color(0.686275, 0.807843, 0.858824, 1)
 theme_override_font_sizes/font_size = 14
-text = "WASD / arrows / stick to move  ·  Esc pause  ·  F1 debug (grant / reset meta)"
+text = "WASD / arrows / stick to move  ·  Esc pause  ·  F1 debug  ·  Music: Dark Fantasy Studio"
 
 [node name="SettingsLayer" type="Control" parent="."]
 layout_mode = 1

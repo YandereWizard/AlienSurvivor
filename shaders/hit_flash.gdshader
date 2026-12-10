@@ -10,12 +10,12 @@ uniform vec4 zap_b : source_color = vec4(0.55, 0.9, 1.0, 1.0);
 
 void fragment() {
 	vec4 base = texture(TEXTURE, UV);
-	vec3 rgb = base.rgb * mix(vec3(1.0), tint_color.rgb, tint_amount);
-	rgb = mix(rgb, flash_color.rgb, flash);
-	float n = fract(sin(dot(UV * vec2(37.0, 19.0) + TIME * 22.0, vec2(12.9898, 78.233))) * 43758.5453);
-	float veins = abs(sin(UV.y * 34.0 + TIME * 48.0 + UV.x * 10.0));
-	float bolt = (smoothstep(0.72, 0.95, n) + (1.0 - smoothstep(0.0, 0.18, veins)) * 0.7) * lightning;
-	rgb = mix(rgb, mix(zap_a.rgb, zap_b.rgb, n), clamp(bolt, 0.0, 1.0));
-	rgb += zap_b.rgb * bolt * 0.55;
+	vec3 rgb = mix(base.rgb, tint_color.rgb, tint_amount);
+	rgb = mix(rgb, flash_color.rgb, flash * flash);
+	float veins = 0.5 + 0.5 * sin(UV.y * 18.0 + TIME * 14.0 + UV.x * 6.0);
+	veins *= 0.5 + 0.5 * sin(UV.x * 11.0 - TIME * 9.0);
+	float bolt = smoothstep(0.62, 0.92, veins) * lightning;
+	rgb = mix(rgb, mix(zap_a.rgb, zap_b.rgb, veins), bolt * 0.85);
+	rgb += zap_b.rgb * bolt * 0.35;
 	COLOR = vec4(rgb, base.a);
 }

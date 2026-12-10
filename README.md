@@ -19,16 +19,17 @@ Do not open this project in 4.3 or earlier.
 - Pitchfork farmer: wind-up then a forward jab, hat-pop, cooked blue-skeleton / green-skeleton / ice-shatter finales.
 - In-run teal XP gems, HUD bar, Vampire Survivors-style 3-card level-up.
 - Meta player level 1–20 in `user://meta.json` (versioned). Title Upgrades: Max Health, Pickup Radius, XP Value. Refund / reset.
+- Three test levels on a **~12×12-screen farm** (corn, homesteads, Ol' Betsy). Timed buff orbs (speed / damage / rapid / shield / double XP / magnet) with HUD chips and an off-screen hint.
 - Farm field with non-blocking decor. Title, settings, pause, death + meta XP fill.
 - Pooled VFX, hit-stop, capped shake, damage numbers, combo pops.
 
-Art is placeholder, palette-locked, and structured so real sheets drop into `art/characters/<name>/`. See those READMEs.
+Production Pebble/farmer frames live under `art/characters/`. Polished enemy/cow/tractor/corn packs are not in yet — current cow/tractor/armed/police/corn stalks are placeholders. Code-drawn FX (orbs, corn sway, flashes, gem trails, explosions) use linear filtering; character sprites stay nearest.
 
 ## Docs
 
 - [`docs/DESIGN.md`](docs/DESIGN.md) — pillars, damage spec, weapons, meta, how to add content.
 - [`docs/PLAYTEST.md`](docs/PLAYTEST.md) — feel checklist for killing a farmer.
-- [`audio/CREDITS.md`](audio/CREDITS.md) — CC0 synthesized SFX.
+- [`audio/CREDITS.md`](audio/CREDITS.md) — **Music: Dark Fantasy Studio** (PIXEL Faster Stronger Harder) plus CC0 synthesized SFX.
 
 ## Headless smoke
 

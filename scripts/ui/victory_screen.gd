@@ -42,4 +42,4 @@ func show_summary() -> void:
 	else:
 		unlock_l.text = "ALL TEST LEVELS COMPLETE"
 	AudioMgr.play(&"victory", 0.0, -4.0)
-	retry_btn.grab_focus()
+	retry_btn.call_deferred("grab_focus")

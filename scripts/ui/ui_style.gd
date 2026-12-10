@@ -43,6 +43,8 @@ static func polish_button(b: Button) -> void:
 	n.content_margin_right = 12
 	n.content_margin_top = 6
 	n.content_margin_bottom = 6
+	n.anti_aliasing = true
+	n.anti_aliasing_size = 0.6
 	var h := n.duplicate() as StyleBoxFlat
 	h.bg_color = MUSTARD
 	var p := n.duplicate() as StyleBoxFlat

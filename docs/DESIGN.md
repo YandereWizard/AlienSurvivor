@@ -166,7 +166,9 @@ Data in `data/levels/level_*.tres`. Title picks Level 1/2/3. Survive the **tunab
 
 **Ol' Betsy** — revs with smoke, warm ground arrows ~0.8s, charges a straight line, plows hay/fences, knocks enemies, skids/turns. Low health: double charge, hay spit, summons farmers. Each emptied bar is a stagger / angrier / more smoke. Defeat: bolts + hay burst, driver ejected, victory screen.
 
-**Farm** — ~4×4 screens, feet-collision buildings, **several tall corn patches** (walk-through, fade + outline on Pebble, rustle, burst spawns, zap pops kernels). Cows wander; rare health pip; hold **E** to abduct.
+**Farm** — about **12×12 screens** (arena ~12000 px), feet-collision buildings in varied homesteads, **big cornfields** (walk-through, fade + outline on Pebble, rustle, burst spawns, zap pops kernels). Enemies spawn around the camera. Far props/corn cull. Cows wander; rare health pip; hold **E** to abduct.
+
+**Buff pickups** — speed, damage, rapid fire, shield, double XP, and an XP **magnet vacuum**. Timed, HUD icon + timer, off-screen hint orb every 20–30s. XP gems never despawn (far gems merge).
 
 ### Evolutions (hooks only)
 

@@ -75,8 +75,19 @@ func _run() -> void:
 		"res://art/characters/police/sunglasses.png",
 		"res://audio/music/farm_chase.wav",
 		"res://audio/music/title_theme.wav",
+		"res://audio/music/dfs_particle_voyager.ogg",
+		"res://audio/music/dfs_start_your_engine.ogg",
+		"res://audio/music/dfs_laser_gun.ogg",
+		"res://audio/music/dfs_faster_stronger_harder.ogg",
+		"res://audio/music/dfs_demolition_race.ogg",
 		"res://audio/sfx/tractor_charge.wav",
 		"res://audio/sfx/boss_defeat.wav",
+		"res://audio/sfx/buff_magnet.wav",
+		"res://art/vfx/explosion/explosion_0.png",
+		"res://art/vfx/projectiles/projectile_blue.png",
+		"res://art/vfx/thrusters/vertical_thrust_01.png",
+		"res://art/vfx/buffs/magnet.png",
+		"res://art/vfx/buffs/hint_orb.png",
 	]:
 		_check(errors, ResourceLoader.exists(path), "exists %s" % path)
 
@@ -211,6 +222,7 @@ func _run() -> void:
 	var l2 := LevelCatalog.get_data(&"level_2")
 	var l3 := LevelCatalog.get_data(&"level_3")
 	_check(errors, l1 != null and l1.boss_bars == 1 and l1.mix_ids.has(&"farmer"), "level 1 pitchfork + 1 bar")
+	_check(errors, l1.arena_size >= 11000.0 and l1.music_id == &"level_1", "level 1 huge map + DFS music")
 	_check(errors, l2 != null and l2.boss_bars == 2 and l2.mix_ids.has(&"rifle"), "level 2 armed + 2 bars")
 	_check(errors, l3 != null and l3.boss_bars == 3 and l3.show_police_cars, "level 3 police + 3 bars")
 	Meta.reset_all()
@@ -255,6 +267,15 @@ func _run() -> void:
 	_check(errors, title_lv.find("Level1") >= 0 and title_lv.find("Level3") >= 0, "title has 3 level buttons")
 	_check(errors, ResourceLoader.exists("res://scenes/ui/victory_screen.tscn"), "victory screen exists")
 	_check(errors, FileAccess.file_exists("res://art/SPRITES.md"), "production SPRITES.md present")
+	Game.clear_buffs()
+	Game.apply_buff(&"speed", 4.0)
+	Game.apply_buff(&"magnet", 3.0)
+	_check(errors, Game.has_buff(&"speed") and Game.has_buff(&"magnet"), "buffs apply")
+	_check(errors, Game.buff_speed_mult() > 1.0 and Game.buff_fire_mult() == 1.0, "speed buff multiplier")
+	Game.clear_buffs()
+	var title_credit := FileAccess.get_file_as_string("res://scenes/ui/title.tscn")
+	_check(errors, title_credit.find("Dark Fantasy Studio") >= 0, "title credits Dark Fantasy Studio")
+	_check(errors, AudioMgr.MUSIC.has(&"boss") and String(AudioMgr.MUSIC[&"title"]).ends_with(".ogg"), "DFS music map")
 
 	AudioMgr.play(&"glass_crack", 0.0, -8.0)
 	AudioMgr.play(&"level_up", 0.0, -8.0)
