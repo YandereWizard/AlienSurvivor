@@ -47,3 +47,5 @@ var beam_width: float = 12.0
 var linger_burn: bool = false
 var abduct_on_kill: bool = false
 var abduct_chance: float = 0.0
+var flags: Dictionary = {}
+var is_main: bool = false

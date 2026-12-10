@@ -17,30 +17,13 @@ const PATHS := {
 static var _cache: Dictionary = {}
 
 
-## In-run offer pool. Equal odds for every unowned weapon. Grenade and Plasma
-## never share a run: the main weapon locks that pair, otherwise Meta.heavy_slot.
+## In-run offer pool. Equal odds. Disintegrator is on hold; Grenade is always the heavy.
 static func offer_ids() -> Array[StringName]:
-	var heavy: StringName = &"grenade"
-	if Engine.get_main_loop() != null and typeof(Meta) != TYPE_NIL and Meta.has_method("heavy_slot"):
-		heavy = Meta.heavy_slot()
-	var main: StringName = &"zapper"
-	if Engine.get_main_loop() != null and typeof(Game) != TYPE_NIL:
-		if Game.run_main != &"":
-			main = Game.run_main
-		elif typeof(Meta) != TYPE_NIL and Meta.has_method("main_weapon_id"):
-			main = Meta.main_weapon_id()
-	if main == &"grenade":
-		heavy = &"grenade"
-	elif main == &"disintegrator":
-		heavy = &"disintegrator"
-	return [&"zapper", &"probe", heavy, &"cryo", &"disc", &"goo", &"probe_rain", &"saucer"]
+	return [&"zapper", &"probe", &"grenade", &"cryo", &"disc", &"goo", &"probe_rain", &"saucer"]
 
 
 static func picker_ids() -> Array[StringName]:
-	var ids: Array[StringName] = [&"zapper", &"grenade", &"disc", &"probe", &"cryo", &"goo", &"probe_rain", &"saucer"]
-	if Engine.get_main_loop() != null and typeof(Meta) != TYPE_NIL and Meta.plasma_unlocked:
-		ids.insert(2, &"disintegrator")
-	return ids
+	return [&"zapper", &"grenade", &"disc", &"probe", &"cryo", &"goo", &"probe_rain", &"saucer"]
 
 
 static func get_data(id: StringName) -> WeaponData:
@@ -119,6 +102,9 @@ static func resolve(id: StringName) -> WeaponRuntime:
 			"freeze":
 				rt.freeze_chance += add
 	_apply_milestones(id, rt)
+	_apply_tier_flags(id, rt)
+	_apply_epic(id, rt)
+	_scale_for_slot(id, rt)
 	if Tuning.data.zapper_chain_enabled and id == &"zapper":
 		rt.chain_hops = maxi(rt.chain_hops, Tuning.data.zapper_chain_targets)
 	return rt
@@ -131,17 +117,17 @@ static func _apply_milestones(id: StringName, rt: WeaponRuntime) -> void:
 			var volt_r := Game.path_rank(id, &"damage")
 			var over_r := Game.path_rank(id, &"stun")
 			var charge_base := Tuning.data.zapper_charge_time if Tuning.data else 0.18
-			rt.charge_time = charge_base * (1.0 - float(clampi(over_r, 0, 6)) / 6.0)
+			rt.charge_time = charge_base * (1.0 - float(clampi(over_r, 0, 5)) / 5.0)
 			if chain_r >= 3:
 				rt.chain_hops += 1
-			if chain_r >= 6:
+			if chain_r >= 5:
 				rt.fork_arcs = true
 			if volt_r >= 3:
 				rt.arc_width = 1.55
 				rt.crackling = true
 				rt.damage += 4.0
 				rt.bolt_scale = 1.25
-			if volt_r >= 6:
+			if volt_r >= 5:
 				rt.arc_width = 2.25
 				rt.bolt_scale = 1.85
 				rt.hit_shake = 5.2
@@ -149,7 +135,7 @@ static func _apply_milestones(id: StringName, rt: WeaponRuntime) -> void:
 			if over_r >= 3:
 				rt.overload_pop = true
 				rt.stun_chance += 0.08
-			if over_r >= 6:
+			if over_r >= 5:
 				rt.chain_explode = true
 				rt.stun_chance += 0.12
 		"disintegrator":
@@ -158,18 +144,18 @@ static func _apply_milestones(id: StringName, rt: WeaponRuntime) -> void:
 			var sh_r := Game.path_rank(id, &"execute")
 			if blast_r >= 3:
 				rt.splash_radius += 22.0
-			if blast_r >= 6:
+			if blast_r >= 5:
 				rt.splash_radius += 40.0
 				rt.bolt_scale = 1.7
 			if pay_r >= 3:
 				rt.pierce += 1
 				rt.damage += 10.0
-			if pay_r >= 6:
+			if pay_r >= 5:
 				rt.double_shot = true
 				rt.damage += 18.0
 			if sh_r >= 3:
 				rt.disintegrate_chance += 0.08
-			if sh_r >= 6:
+			if sh_r >= 5:
 				rt.disintegrate_chance += 0.15
 				rt.splash_radius += 28.0
 		"grenade":
@@ -192,12 +178,12 @@ static func _apply_milestones(id: StringName, rt: WeaponRuntime) -> void:
 			if g_blast >= 3:
 				rt.splash_radius += 16.0
 				rt.damage += 5.0
-			if g_blast >= 6:
+			if g_blast >= 5:
 				rt.splash_radius += 24.0
 				rt.damage += 8.0
 			if g_bar >= 3:
 				rt.grenade_count = 2
-			if g_bar >= 6:
+			if g_bar >= 5:
 				rt.grenade_count = 3
 		"probe":
 			var swarm_r := Game.path_rank(id, &"drones")
@@ -208,7 +194,7 @@ static func _apply_milestones(id: StringName, rt: WeaponRuntime) -> void:
 			if swarm_r >= 3:
 				rt.burst_count += 1
 				rt.fire_rate += 0.45
-			if swarm_r >= 6:
+			if swarm_r >= 5:
 				rt.drones += 1
 				rt.burst_count += 1
 				rt.fire_rate += 0.55
@@ -216,13 +202,13 @@ static func _apply_milestones(id: StringName, rt: WeaponRuntime) -> void:
 				rt.pierce += 1
 				rt.damage += 3.0
 				rt.projectile_speed += 40.0
-			if needle_r >= 6:
+			if needle_r >= 5:
 				rt.pierce += 1
 				rt.damage += 6.0
 				rt.projectile_speed += 80.0
 			if tag_r >= 3:
 				rt.mark_chance += 0.10
-			if tag_r >= 6:
+			if tag_r >= 5:
 				rt.mark_chance += 0.16
 		"cryo":
 			var hail_r := Game.path_rank(id, &"pierce")
@@ -230,16 +216,16 @@ static func _apply_milestones(id: StringName, rt: WeaponRuntime) -> void:
 			var peri_r := Game.path_rank(id, &"freeze")
 			if hail_r >= 3:
 				rt.pierce += 1
-			if hail_r >= 6:
+			if hail_r >= 5:
 				rt.pierce += 2
 			if frost_r >= 3:
 				rt.damage += 4.0
-			if frost_r >= 6:
+			if frost_r >= 5:
 				rt.damage += 8.0
 				rt.splash_radius += 42.0
 			if peri_r >= 3:
 				rt.freeze_chance += 0.08
-			if peri_r >= 6:
+			if peri_r >= 5:
 				rt.freeze_chance += 0.12
 				rt.splash_radius += 24.0
 		"disc":
@@ -249,21 +235,21 @@ static func _apply_milestones(id: StringName, rt: WeaponRuntime) -> void:
 			rt.burst_count = 1
 			rt.arc_time = 2.2
 			rt.orbit_radius = PinkDisc.ORBIT_RX + 10.0 * float(orb_r)
-			if orb_r >= 6:
+			if orb_r >= 5:
 				rt.orbit_radius += 20.0
 			if vol_r >= 3:
 				rt.burst_count = 2
-			if vol_r >= 6:
+			if vol_r >= 5:
 				rt.burst_count = 3
 			if orb_r >= 3:
 				rt.arc_time += 0.7
 				rt.pierce += 1
-			if orb_r >= 6:
+			if orb_r >= 5:
 				rt.arc_time += 1.1
 				rt.pierce += 2
 			if ed_r >= 3:
 				rt.damage += 3.0
-			if ed_r >= 6:
+			if ed_r >= 5:
 				rt.damage += 6.0
 		"goo":
 			var gl := Game.path_rank(id, &"gloop")
@@ -280,19 +266,19 @@ static func _apply_milestones(id: StringName, rt: WeaponRuntime) -> void:
 			if gl >= 3:
 				rt.puddle_radius += 10.0
 				rt.pool_time += 0.6
-			if gl >= 6:
+			if gl >= 5:
 				rt.acid = true
 				rt.puddle_radius += 8.0
 				rt.pool_dps += 3.5
 				rt.pool_time += 0.5
 			if sk >= 3:
 				rt.stuck_bonus = 0.35
-			if sk >= 6:
+			if sk >= 5:
 				rt.stuck_bonus = 0.6
 				rt.slow_remain = 0.40
 			if sp >= 3:
 				rt.blob_count = 3
-			if sp >= 6:
+			if sp >= 5:
 				rt.blob_count = 5
 		"probe_rain":
 			var vol := Game.path_rank(id, &"volley")
@@ -306,17 +292,17 @@ static func _apply_milestones(id: StringName, rt: WeaponRuntime) -> void:
 			rt.damage += 1.4 * float(imp)
 			if vol >= 3:
 				rt.dart_count = 2
-			if vol >= 6:
+			if vol >= 5:
 				rt.dart_count = 3
 			if hom >= 3:
 				rt.homing = true
-			if hom >= 6:
+			if hom >= 5:
 				rt.crit_chance = 0.28
 				rt.uplink = true
 			if imp >= 3:
 				rt.splash_radius += 10.0
 				rt.damage += 4.0
-			if imp >= 6:
+			if imp >= 5:
 				rt.splash_radius += 16.0
 				rt.damage += 7.0
 		"saucer":
@@ -333,18 +319,18 @@ static func _apply_milestones(id: StringName, rt: WeaponRuntime) -> void:
 				rt.beam_width += 8.0
 				rt.linger_burn = true
 				rt.pool_dps = 3.2
-			if bm >= 6:
+			if bm >= 5:
 				rt.beam_width += 10.0
 				rt.pool_dps = 5.5
 				rt.damage += 4.0
 			if sq >= 3:
 				rt.saucer_count = 2
-			if sq >= 6:
+			if sq >= 5:
 				rt.saucer_count = 3
 			if ab >= 3:
 				rt.abduct_on_kill = true
 				rt.abduct_chance = 0.28
-			if ab >= 6:
+			if ab >= 5:
 				rt.abduct_chance = 0.45
 				rt.abduct_on_kill = true
 
@@ -361,7 +347,94 @@ static func blank_entry(id: StringName) -> Dictionary:
 		for p in d.paths:
 			if p:
 				paths[String(p.id)] = 0
-	return {"owned": true, "paths": paths}
+	return {"owned": true, "paths": paths, "epic": false, "picks": 0}
+
+
+static func epic_of(id: StringName) -> WeaponEpic:
+	var d := get_data(id)
+	if d == null:
+		return null
+	if d.epic:
+		return d.epic
+	return _placeholder_epic(d)
+
+
+static func _placeholder_epic(d: WeaponData) -> WeaponEpic:
+	if d == null or d.paths.size() < 2:
+		return null
+	var e := WeaponEpic.new()
+	e.id = &"epic"
+	e.display_name = "%s Overdrive" % d.display_name
+	e.blurb = "A bonus evolution. Fill this in from the design doc."
+	e.requires = {String(d.paths[0].id): 4, String(d.paths[1].id): 2}
+	e.counts_as_pick = false
+	e.flag = &"overdrive"
+	return e
+
+
+static func _apply_tier_flags(id: StringName, rt: WeaponRuntime) -> void:
+	var d := get_data(id)
+	if d == null:
+		return
+	for p in d.paths:
+		if p == null:
+			continue
+		var r := Game.path_rank(id, p.id)
+		for k in r:
+			var t := p.tier_at(k + 1)
+			if t == null:
+				continue
+			if t.flag != &"":
+				rt.flags[String(t.flag)] = true
+			_apply_stat_dict(rt, t.stats)
+
+
+static func _apply_epic(id: StringName, rt: WeaponRuntime) -> void:
+	if Engine.get_main_loop() == null or typeof(Game) == TYPE_NIL:
+		return
+	if not Game.has_epic(id):
+		return
+	var e := epic_of(id)
+	if e == null:
+		return
+	if e.flag != &"":
+		rt.flags[String(e.flag)] = true
+	_apply_stat_dict(rt, e.stats)
+
+
+static func _apply_stat_dict(rt: WeaponRuntime, stats: Dictionary) -> void:
+	if stats.is_empty():
+		return
+	for k in stats.keys():
+		var key := String(k)
+		var cur: Variant = rt.get(key)
+		if typeof(cur) == TYPE_NIL:
+			continue
+		var add: Variant = stats[k]
+		if typeof(cur) == TYPE_BOOL:
+			rt.set(key, bool(add))
+		elif typeof(cur) == TYPE_INT:
+			rt.set(key, int(cur) + int(add))
+		elif typeof(cur) == TYPE_FLOAT:
+			rt.set(key, float(cur) + float(add))
+
+
+static func _scale_for_slot(id: StringName, rt: WeaponRuntime) -> void:
+	var d := get_data(id)
+	if d == null or Tuning.data == null:
+		return
+	var is_main := false
+	if Engine.get_main_loop() != null and typeof(Game) != TYPE_NIL:
+		is_main = id == Game.run_main
+		if not Game.is_run_active:
+			rt.is_main = is_main
+			return
+	rt.is_main = is_main
+	var base := d.base_damage
+	var bonus := rt.damage - base
+	var dmg_m := Tuning.data.main_weapon_damage_mult if is_main else Tuning.data.extra_weapon_damage_mult
+	var tier_m := Tuning.data.main_tier_scale if is_main else Tuning.data.extra_tier_scale
+	rt.damage = base * dmg_m + bonus * tier_m
 
 
 static func clear_cache() -> void:

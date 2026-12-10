@@ -146,7 +146,7 @@ func start_run(level_id: StringName = &"") -> void:
 	player = null
 	boss_arena = null
 	run_main = Meta.main_weapon_id() if Meta.has_method("main_weapon_id") else &"zapper"
-	if WeaponCatalog.get_data(run_main) == null:
+	if not WeaponCatalog.picker_ids().has(run_main) or WeaponCatalog.get_data(run_main) == null:
 		run_main = &"zapper"
 	run_loadout = {run_main: WeaponCatalog.blank_entry(run_main)}
 	run_xp = 0.0
@@ -306,6 +306,13 @@ func owned_weapon_count() -> int:
 	return n
 
 
+func has_epic(id: StringName) -> bool:
+	if not owns_weapon(id):
+		return false
+	var e: Dictionary = run_loadout[id]
+	return bool(e.get("epic", false))
+
+
 func extra_weapon_count() -> int:
 	var n := 0
 	for id in run_loadout.keys():
@@ -328,14 +335,36 @@ func apply_offer(offer: Dictionary) -> void:
 		if id != run_main and not can_own_new_weapon() and not owns_weapon(id):
 			return
 		run_loadout[id] = WeaponCatalog.blank_entry(id)
+	elif bool(offer.get("is_epic", false)):
+		if not owns_weapon(id):
+			return
+		var ev: Dictionary = run_loadout[id]
+		ev["epic"] = true
+		var epic_data := WeaponCatalog.epic_of(id)
+		if epic_data and epic_data.counts_as_pick:
+			ev["picks"] = int(ev.get("picks", weapon_level(id))) + 1
+		run_loadout[id] = ev
 	else:
 		var path_id: StringName = offer.get("path_id", &"")
 		if not owns_weapon(id):
 			run_loadout[id] = WeaponCatalog.blank_entry(id)
+		var data := WeaponCatalog.get_data(id)
+		var pick_cap := Tuning.data.weapon_pick_cap if Tuning.data else 6
+		if data:
+			pick_cap = data.max_path_sum
+		if weapon_level(id) >= pick_cap:
+			return
 		var e: Dictionary = run_loadout[id]
 		var paths: Dictionary = e.get("paths", {})
-		paths[String(path_id)] = int(offer.get("next", path_rank(id, path_id) + 1))
+		var cap := Tuning.data.path_tier_count if Tuning.data else 5
+		if data:
+			var pth := data.path_by_id(path_id)
+			if pth:
+				cap = pth.max_rank
+		var nxt := int(offer.get("next", path_rank(id, path_id) + 1))
+		paths[String(path_id)] = mini(nxt, cap)
 		e["paths"] = paths
+		e["picks"] = weapon_level(id)
 		run_loadout[id] = e
 	if player and player.has_method("rebuild_arsenal"):
 		player.rebuild_arsenal()
@@ -362,6 +391,25 @@ func build_offers() -> Array[Dictionary]:
 					"accent": upgrade_accent(id),
 				})
 			continue
+		var epic := WeaponCatalog.epic_of(id)
+		if epic and not has_epic(id) and epic.met(run_loadout[id].get("paths", {})):
+			pool.append({
+				"id": id,
+				"is_new": false,
+				"is_epic": true,
+				"path_id": &"epic",
+				"from": 0,
+				"next": 1,
+				"title": epic.display_name,
+				"body": epic.blurb + "  (" + epic.req_line() + ")",
+				"icon": upgrade_icon(id, &"", true),
+				"accent": Color("C9A0FF"),
+				"weapon_name": data.display_name,
+				"tree_name": epic.display_name,
+				"weapon_level": weapon_level(id),
+				"weapon_cap": data.max_path_sum,
+				"max_rank": 5,
+			})
 		if weapon_level(id) >= data.max_path_sum:
 			continue
 		for p in data.paths:
@@ -370,9 +418,13 @@ func build_offers() -> Array[Dictionary]:
 			var r := path_rank(id, p.id)
 			if r >= p.max_rank:
 				continue
+			var hint := ""
+			if epic and not has_epic(id):
+				hint = "Epic locked · " + epic.req_line()
 			pool.append({
 				"id": id,
 				"is_new": false,
+				"is_epic": false,
 				"path_id": p.id,
 				"from": r,
 				"next": r + 1,
@@ -385,6 +437,7 @@ func build_offers() -> Array[Dictionary]:
 				"weapon_level": weapon_level(id),
 				"weapon_cap": data.max_path_sum,
 				"max_rank": p.max_rank,
+				"epic_hint": hint,
 			})
 	pool.shuffle()
 	var out: Array[Dictionary] = []

@@ -69,7 +69,9 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var tag := Label.new()
-	if bool(offer.get("is_new", false)):
+	if bool(offer.get("is_epic", false)):
+		tag.text = "EPIC  ·  BONUS"
+	elif bool(offer.get("is_new", false)):
 		tag.text = "NEW WEAPON"
 	elif StringName(offer.get("id", &"")) == &"heal":
 		tag.text = "HEAL"
@@ -85,8 +87,19 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 	var badge := _icon_badge(offer, accent)
 	col.add_child(badge)
 
-	if not bool(offer.get("is_new", false)) and StringName(offer.get("id", &"")) != &"heal":
+	if bool(offer.get("is_epic", false)):
+		col.add_child(_epic_banner())
+	elif not bool(offer.get("is_new", false)) and StringName(offer.get("id", &"")) != &"heal":
 		col.add_child(_tier_pips(offer, accent))
+		var eh := String(offer.get("epic_hint", ""))
+		if eh != "":
+			var hint := Label.new()
+			hint.text = eh
+			hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			hint.add_theme_font_size_override("font_size", 11)
+			hint.add_theme_color_override("font_color", Color("C9A0FF"))
+			col.add_child(hint)
 
 	var title := Label.new()
 	title.text = String(offer.get("tree_name", offer.get("title", "??")))
@@ -105,6 +118,8 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 		col.add_child(_charge_chip(offer, accent))
 
 	b.add_child(col)
+	if bool(offer.get("is_epic", false)):
+		_paint_epic_card(b)
 	b.pressed.connect(_pick.bind(offer))
 	b.mouse_entered.connect(func() -> void:
 		if not is_instance_valid(b):
@@ -232,13 +247,60 @@ func _charge_chip(offer: Dictionary, accent: Color) -> Panel:
 	return wrap
 
 
+func _epic_banner() -> Panel:
+	var wrap := Panel.new()
+	wrap.custom_minimum_size = Vector2(220, 26)
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("3A2060")
+	sb.border_color = Color("F3C75E")
+	sb.border_width_left = 2
+	sb.border_width_top = 2
+	sb.border_width_right = 2
+	sb.border_width_bottom = 2
+	sb.corner_radius_top_left = 10
+	sb.corner_radius_top_right = 10
+	sb.corner_radius_bottom_left = 10
+	sb.corner_radius_bottom_right = 10
+	wrap.add_theme_stylebox_override("panel", sb)
+	var lab := Label.new()
+	lab.text = "DOES NOT SPEND A PICK"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lab.add_theme_font_size_override("font_size", 11)
+	lab.add_theme_color_override("font_color", Color("F3C75E"))
+	wrap.add_child(lab)
+	return wrap
+
+
+func _paint_epic_card(b: Button) -> void:
+	var n := StyleBoxFlat.new()
+	n.bg_color = Color("2A1848")
+	n.border_color = Color("F3C75E")
+	n.border_width_left = 3
+	n.border_width_top = 3
+	n.border_width_right = 3
+	n.border_width_bottom = 3
+	n.corner_radius_top_left = 12
+	n.corner_radius_top_right = 12
+	n.corner_radius_bottom_left = 12
+	n.corner_radius_bottom_right = 12
+	var h := n.duplicate() as StyleBoxFlat
+	h.bg_color = Color("3A2060")
+	h.border_color = Color("C9A0FF")
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", h)
+	b.add_theme_stylebox_override("pressed", h)
+	b.add_theme_stylebox_override("focus", h)
+
+
 func _tier_pips(offer: Dictionary, accent: Color) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 5)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var next_r := int(offer.get("next", 1))
-	var max_r := int(offer.get("max_rank", 6))
+	var max_r := int(offer.get("max_rank", 5))
 	for i in max_r:
 		var dot := Panel.new()
 		dot.custom_minimum_size = Vector2(13, 13)

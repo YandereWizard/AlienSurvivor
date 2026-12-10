@@ -56,6 +56,17 @@ if [[ $TL_RC -ne 0 ]] || ! grep -q "TEST_LEVELS PASS" "$TL_LOG"; then
   echo "TEST_LEVELS FAIL"
   exit 1
 fi
+echo "New weapons + extra cap..."
+NW_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/new_weapons_test.tscn >"$NW_LOG" 2>&1
+NW_RC=$?
+set -e
+cat "$NW_LOG"
+if [[ $NW_RC -ne 0 ]] || ! grep -q "NEW_WEAPONS PASS" "$NW_LOG"; then
+  echo "NEW_WEAPONS FAIL"
+  exit 1
+fi
 echo "Booting main scene for 90 frames..."
 "$GODOT" --headless --path "$ROOT" --quit-after 90
 echo "All smoke steps finished."

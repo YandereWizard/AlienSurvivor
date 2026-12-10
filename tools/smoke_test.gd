@@ -220,11 +220,13 @@ func _run() -> void:
 	})
 	_check(errors, Game.owns_weapon(&"probe") and Game.weapon_level(&"probe") == 0, "new-weapon card owns at path 0")
 	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
-	for i in 6:
+	for i in 5:
 		Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"targets", "next": i + 1})
-	_check(errors, Game.weapon_level(&"zapper") == 6, "weapon caps at 6 combined")
+	Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"damage", "next": 1})
+	_check(errors, Game.weapon_level(&"zapper") == 6, "weapon caps at 6 combined picks")
+	_check(errors, Game.path_rank(&"zapper", &"targets") == 5, "path tiers cap at 5")
 	var maxed := WeaponCatalog.resolve(&"zapper")
-	_check(errors, maxed.fork_arcs and maxed.chain_hops >= 6, "Chain 6 forks arcs")
+	_check(errors, maxed.fork_arcs and maxed.chain_hops >= 5, "Chain tier 5 forks arcs")
 	var capped := Game.build_offers()
 	var still_zap := false
 	for o2 in capped:
@@ -232,11 +234,11 @@ func _run() -> void:
 			still_zap = true
 	_check(errors, not still_zap, "6/6 zapper stops offering its trees")
 	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
-	Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"damage", "next": 6})
+	Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"damage", "next": 5})
 	var volt6 := WeaponCatalog.resolve(&"zapper")
 	_check(errors, volt6.hit_shake > 0.0 and volt6.arc_width >= 2.0 and volt6.crackling, "Voltage 6 crackle + shake")
 	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
-	Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"stun", "next": 6})
+	Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"stun", "next": 5})
 	var over6 := WeaponCatalog.resolve(&"zapper")
 	_check(errors, over6.overload_pop and over6.chain_explode, "Overload 6 chain explosions")
 	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
@@ -790,6 +792,7 @@ func _run() -> void:
 	_check(errors, pause.get_node_or_null("Root/SettingsPanel") != null, "pause instances shared settings panel")
 	pause.queue_free()
 
+	Game.is_run_active = false
 	var gren := WeaponCatalog.get_data(&"grenade")
 	_check(errors, gren != null and gren.max_path_sum == 6 and gren.paths.size() == 3, "grenade 3-tree 6-cap")
 	_check(errors, gren.path_by_id(&"blast").display_name == "Blast" and gren.path_by_id(&"trigger").display_name == "Trigger" and gren.path_by_id(&"barrage").display_name == "Barrage", "grenade Blast/Trigger/Barrage")
@@ -797,18 +800,16 @@ func _run() -> void:
 	var gr0 := WeaponCatalog.resolve(&"grenade")
 	_check(errors, is_equal_approx(gr0.splash_radius, 70.0) and is_equal_approx(gr0.damage, 22.0) and gr0.grenade_count == 1, "grenade base 70 splash / 22 dmg / 1 ball")
 	_check(errors, is_equal_approx(gr0.blink_time, 1.2) and is_equal_approx(gr0.pool_time, 0.0), "grenade base blink 1.2s, no pool")
-	Game.apply_offer({"id": &"grenade", "is_new": false, "path_id": &"blast", "next": 3})
-	Game.apply_offer({"id": &"grenade", "is_new": false, "path_id": &"trigger", "next": 3})
-	Game.apply_offer({"id": &"grenade", "is_new": false, "path_id": &"barrage", "next": 3})
-	var gr3 := WeaponCatalog.resolve(&"grenade")
-	_check(errors, is_equal_approx(gr3.splash_radius, 116.0) and is_equal_approx(gr3.damage, 36.0), "grenade blast r3 116/36")
-	_check(errors, is_equal_approx(gr3.blink_time, 0.8) and is_equal_approx(gr3.pool_time, 2.0) and is_equal_approx(gr3.pool_dps, 6.0), "trigger r3 blink 0.8s pool 2.0s/6")
-	_check(errors, gr3.grenade_count == 2, "barrage r3 two balls")
-	Game.apply_offer({"id": &"grenade", "is_new": false, "path_id": &"blast", "next": 6})
-	Game.apply_offer({"id": &"grenade", "is_new": false, "path_id": &"trigger", "next": 6})
-	Game.apply_offer({"id": &"grenade", "is_new": false, "path_id": &"barrage", "next": 6})
-	# 6-cap: only 6 total ranks. The previous 3+3 already spent 6, so extra applies shouldn't exceed if Game.weapon_level gates.
-	# Force ranks for table check:
+	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"blast": 3, "trigger": 0, "barrage": 0}}
+	var gr3b := WeaponCatalog.resolve(&"grenade")
+	_check(errors, is_equal_approx(gr3b.splash_radius, 116.0) and is_equal_approx(gr3b.damage, 36.0), "grenade blast r3 116/36")
+	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"blast": 0, "trigger": 3, "barrage": 0}}
+	var gr3t := WeaponCatalog.resolve(&"grenade")
+	_check(errors, is_equal_approx(gr3t.blink_time, 0.8) and is_equal_approx(gr3t.pool_time, 2.0) and is_equal_approx(gr3t.pool_dps, 6.0), "trigger r3 blink 0.8s pool 2.0s/6")
+	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"blast": 0, "trigger": 0, "barrage": 3}}
+	var gr3a := WeaponCatalog.resolve(&"grenade")
+	_check(errors, gr3a.grenade_count == 2, "barrage r3 two balls")
+	# Force ranks for table check (resolve still reads a single path at cap):
 	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"blast": 6, "trigger": 0, "barrage": 0}}
 	var gb6 := WeaponCatalog.resolve(&"grenade")
 	_check(errors, is_equal_approx(gb6.splash_radius, 170.0) and is_equal_approx(gb6.damage, 53.0), "blast r6 170 splash / 53 dmg")
@@ -823,11 +824,12 @@ func _run() -> void:
 	_check(errors, WeaponCatalog.offer_ids().has(&"grenade") and WeaponCatalog.offer_ids().has(&"disc") and not WeaponCatalog.offer_ids().has(&"disintegrator"), "pool is grenade default + disc, no plasma")
 	Meta.plasma_unlocked = true
 	Meta.heavy_weapon = "disintegrator"
-	_check(errors, WeaponCatalog.offer_ids().has(&"disintegrator") and not WeaponCatalog.offer_ids().has(&"grenade"), "plasma swap replaces grenade")
+	_check(errors, WeaponCatalog.offer_ids().has(&"grenade") and not WeaponCatalog.offer_ids().has(&"disintegrator"), "Disintegrator on hold; Grenade is always the heavy")
+	_check(errors, not WeaponCatalog.picker_ids().has(&"disintegrator"), "picker excludes Disintegrator")
 	Meta.heavy_weapon = "grenade"
 	Meta.plasma_unlocked = false
 	_check(errors, Meta.catalog.plasma_cost == 3 and Meta.catalog.plasma_min_level == 6, "plasma costs 3 at account lv 6")
-	_check(errors, is_equal_approx(WeaponPath.charge_seconds(0), 0.18) and is_equal_approx(WeaponPath.charge_seconds(6), 0.0), "overload charge 180ms → instant")
+	_check(errors, is_equal_approx(WeaponPath.charge_seconds(0), 0.18) and is_equal_approx(WeaponPath.charge_seconds(5), 0.0), "overload charge 180ms → instant at tier 5")
 	_check(errors, Vfx.has_method("grenade_boom") and Vfx.has_method("disc_spark"), "grenade boom + disc spark VFX")
 	_check(errors, FileAccess.file_exists("res://scripts/combat/ember_pool.gd") and FileAccess.file_exists("res://scripts/world/golden_egg.gd"), "ember pool + golden egg scripts")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/enemies/chicken_boss.gd").find("_fade_glyph") >= 0, "cluck hop glyph fades instead of vanishing")
@@ -940,6 +942,34 @@ func _run() -> void:
 	_check(errors, Meta.has_method("set_main_weapon") and Meta.has_method("main_weapon_id"), "meta persists main weapon")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/ui/title_screen.gd").find("MAIN WEAPON") >= 0, "title has Main Weapon picker")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/ui/hud.gd").find("%d/3") >= 0, "HUD shows extra x/3")
+	_check(errors, zapper.path_by_id(&"targets").max_rank == 5, "paths are 5 tiers")
+	_check(errors, FileAccess.file_exists("res://scripts/data/weapon_tier.gd") and FileAccess.file_exists("res://scripts/data/weapon_epic.gd"), "tier + epic data scripts")
+	_check(errors, is_equal_approx(Tuning.data.main_weapon_damage_mult, 1.3) and is_equal_approx(Tuning.data.extra_weapon_damage_mult, 0.82), "main/extra damage tuning")
+	Game.run_loadout = {&"zapper": {"owned": true, "paths": {"targets": 4, "damage": 2, "stun": 0}, "epic": false}}
+	var epic := WeaponCatalog.epic_of(&"zapper")
+	_check(errors, epic != null and epic.met(Game.run_loadout[&"zapper"]["paths"]) and not epic.counts_as_pick, "Epic prereqs met, bonus pick")
+	var saw_epic := false
+	for _i in 48:
+		for eo in Game.build_offers():
+			if bool(eo.get("is_epic", false)):
+				saw_epic = true
+				break
+		if saw_epic:
+			break
+	_check(errors, saw_epic, "Epic appears as a level-up card")
+	Game.apply_offer({"id": &"zapper", "is_epic": true})
+	_check(errors, Game.has_epic(&"zapper") and Game.weapon_level(&"zapper") == 6, "Epic does not spend a pick")
+	Game.is_run_active = true
+	Game.run_loadout = {
+		&"zapper": WeaponCatalog.blank_entry(&"zapper"),
+		&"grenade": WeaponCatalog.blank_entry(&"grenade"),
+	}
+	Game.run_main = &"zapper"
+	var main_dmg := WeaponCatalog.resolve(&"zapper").damage
+	Game.run_main = &"grenade"
+	var extra_dmg := WeaponCatalog.resolve(&"zapper").damage
+	_check(errors, main_dmg > extra_dmg, "main slot starts stronger than extra")
+	Game.is_run_active = false
 	Game.run_main = &"zapper"
 	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
 	AudioMgr.play(&"glass_crack", 0.0, -8.0)

@@ -42,8 +42,6 @@ func _rebuild() -> void:
 	for id in IDS:
 		list.add_child(_row(id))
 	list.add_child(_plasma_row())
-	if Meta.plasma_unlocked:
-		list.add_child(_heavy_toggle())
 	UiStyle.apply_tree(list)
 
 

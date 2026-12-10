@@ -1,7 +1,7 @@
 class_name WeaponData
 extends Resource
-## Slot-in weapon. Three ranked `paths` replace a linear level table.
-## Displayed weapon level = sum of path ranks (0–6 cap per run). `evolution_id` is a hook only.
+## Slot-in weapon. Three paths × five data-driven tiers. `max_path_sum` is the
+## 6-pick cap across all paths. `epic` is a bonus card with path prerequisites.
 
 @export var id: StringName = &"zapper"
 @export var display_name: String = "Zapper"
@@ -42,6 +42,7 @@ extends Resource
 @export var base_drones: int = 0
 @export var base_pierce: int = 0
 @export var paths: Array[WeaponPath] = []
+@export var epic: WeaponEpic
 
 
 func path_by_id(path_id: StringName) -> WeaponPath:

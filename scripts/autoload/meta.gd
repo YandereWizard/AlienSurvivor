@@ -178,8 +178,7 @@ func unlock_all() -> void:
 
 
 func heavy_slot() -> StringName:
-	if plasma_unlocked and heavy_weapon == "disintegrator":
-		return &"disintegrator"
+	# Disintegrator is on hold; Grenade is always the heavy weapon.
 	return &"grenade"
 
 
@@ -195,23 +194,17 @@ func set_heavy_slot(id: StringName) -> void:
 
 func main_weapon_id() -> StringName:
 	var id := StringName(main_weapon)
-	if id == &"disintegrator" and not plasma_unlocked:
-		return &"zapper"
-	if WeaponCatalog.get_data(id) == null:
+	if not WeaponCatalog.picker_ids().has(id) or WeaponCatalog.get_data(id) == null:
 		return &"zapper"
 	return id
 
 
 func set_main_weapon(id: StringName) -> void:
-	if id == &"disintegrator" and not plasma_unlocked:
-		return
-	if WeaponCatalog.get_data(id) == null:
+	if not WeaponCatalog.picker_ids().has(id) or WeaponCatalog.get_data(id) == null:
 		return
 	main_weapon = String(id)
 	if id == &"grenade":
 		heavy_weapon = "grenade"
-	elif id == &"disintegrator":
-		heavy_weapon = "disintegrator"
 	save_meta()
 	changed.emit()
 

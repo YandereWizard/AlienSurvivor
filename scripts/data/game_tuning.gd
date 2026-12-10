@@ -126,6 +126,14 @@ extends Resource
 @export var director_struggle_hp: float = 0.4
 @export var director_elite_bonus: float = 0.14
 
+@export_group("Weapon Progression")
+@export var main_weapon_damage_mult: float = 1.3
+@export var extra_weapon_damage_mult: float = 0.82
+@export var main_tier_scale: float = 0.7
+@export var extra_tier_scale: float = 1.28
+@export var weapon_pick_cap: int = 6
+@export var path_tier_count: int = 5
+
 @export_group("XP")
 @export var xp_base: float = 6.0
 @export var xp_exponent: float = 1.18

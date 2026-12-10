@@ -71,43 +71,8 @@ func _lock(btn: Button, idx: int, label: String) -> void:
 
 func _sync_heavy_toggle() -> void:
 	var row := get_node_or_null("HeavyToggle") as HBoxContainer
-	if not Meta.plasma_unlocked:
-		if row:
-			row.visible = false
-		return
-	if row == null:
-		row = HBoxContainer.new()
-		row.name = "HeavyToggle"
-		row.position = Vector2(780, 144)
-		row.add_theme_constant_override("separation", 8)
-		add_child(row)
-		var lab := Label.new()
-		lab.name = "Lab"
-		lab.add_theme_font_size_override("font_size", 13)
-		row.add_child(lab)
-		var g := Button.new()
-		g.name = "Grenade"
-		g.text = "GRENADE"
-		g.custom_minimum_size = Vector2(110, 28)
-		g.pressed.connect(func() -> void:
-			AudioMgr.play_ui()
-			Meta.set_heavy_slot(&"grenade")
-		)
-		row.add_child(g)
-		var p := Button.new()
-		p.name = "Plasma"
-		p.text = "PLASMA"
-		p.custom_minimum_size = Vector2(110, 28)
-		p.pressed.connect(func() -> void:
-			AudioMgr.play_ui()
-			Meta.set_heavy_slot(&"disintegrator")
-		)
-		row.add_child(p)
-	row.visible = true
-	var lab2 := row.get_node_or_null("Lab") as Label
-	if lab2:
-		lab2.text = "HEAVY"
-	UiStyle.apply_tree(row)
+	if row:
+		row.visible = false
 
 
 func _build_main_picker() -> void:

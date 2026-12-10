@@ -50,6 +50,10 @@ const SLIDERS := [
 	["Level timer s", "wave_ramp_seconds", 20.0, 800.0, 1.0],
 	["Boss HP / bar", "boss_hp_per_bar", 80.0, 1200.0, 10.0],
 	["Boss telegraph", "boss_telegraph", 0.3, 1.6, 0.05],
+	["Main dmg x", "main_weapon_damage_mult", 0.5, 2.5, 0.05],
+	["Extra dmg x", "extra_weapon_damage_mult", 0.3, 2.0, 0.02],
+	["Main tier scale", "main_tier_scale", 0.2, 1.5, 0.05],
+	["Extra tier scale", "extra_tier_scale", 0.5, 2.5, 0.02],
 ]
 
 @onready var list: VBoxContainer = $Root/Scroll/List
