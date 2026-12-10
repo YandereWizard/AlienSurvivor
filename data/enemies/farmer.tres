@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/damage/farmer_damage.tres" id="2_dmg"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = &"farmer"
+display_name = "Pickaxe Farmer"
+scene_path = "res://scenes/entities/farmer.tscn"
+frames_folder = "res://art/characters/farmer"
+max_hp = 72.0
+move_speed = 76.0
+limp_speed = 46.0
+attack_damage = 14.0
+attack_range = 44.0
+windup_time = 0.4
+swing_time = 0.22
+attack_cooldown = 0.9
+radius = 14.0
+separation_radius = 30.0
+xp_value = 1
+damage_profile = ExtResource("2_dmg")

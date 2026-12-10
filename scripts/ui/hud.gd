@@ -1,0 +1,99 @@
+class_name HUD
+extends CanvasLayer
+
+const PIP := "res://art/ui/pip_helmet.png"
+const PIP_EMPTY := "res://art/ui/pip_helmet_empty.png"
+
+@onready var pips: HBoxContainer = $Root/Pips
+@onready var kills: Label = $Root/Kills
+@onready var timer: Label = $Root/Timer
+@onready var combo: Label = $Root/Combo
+@onready var vignette: ColorRect = $Root/Vignette
+
+var _pip_icons: Array[TextureRect] = []
+var _vignette_mat: ShaderMaterial
+
+
+func _ready() -> void:
+	Game.player_hp_changed.connect(_on_hp)
+	Game.run_stats_changed.connect(_on_stats)
+	Game.kill_registered.connect(_on_kill)
+	Game.player_hurt.connect(_on_hurt)
+	combo.modulate.a = 0.0
+	combo.pivot_offset = Vector2(100, 18)
+	_build_pips()
+	_setup_vignette()
+	if Game.player:
+		_on_hp(Game.player.hp, Game.player.max_hp)
+	_on_stats()
+
+
+func _process(_delta: float) -> void:
+	if Game.is_run_active or Game.is_dead:
+		timer.text = Game.time_string()
+	kills.text = "ZAPPED %d" % Game.kills
+	if Game.combo > 0:
+		combo.text = "x%d" % Game.combo
+		combo.modulate.a = 1.0
+
+
+func _build_pips() -> void:
+	for c in pips.get_children():
+		c.queue_free()
+	_pip_icons.clear()
+	var filled: Texture2D = load(PIP)
+	for i in 5:
+		var tr := TextureRect.new()
+		tr.texture = filled
+		tr.custom_minimum_size = Vector2(28, 28)
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pips.add_child(tr)
+		_pip_icons.append(tr)
+
+
+func _setup_vignette() -> void:
+	_vignette_mat = ShaderMaterial.new()
+	_vignette_mat.shader = load("res://shaders/vignette.gdshader") as Shader
+	_vignette_mat.set_shader_parameter("intensity", 0.0)
+	vignette.material = _vignette_mat
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _on_hp(current: float, maximum: float) -> void:
+	var filled_n := clampi(int(round(current)), 0, 5)
+	var empty_tex: Texture2D = load(PIP_EMPTY)
+	var full_tex: Texture2D = load(PIP)
+	for i in _pip_icons.size():
+		_pip_icons[i].texture = full_tex if i < filled_n else empty_tex
+		_pip_icons[i].modulate = Color.WHITE if i < filled_n else Color(1, 1, 1, 0.45)
+	var _unused := maximum
+
+
+func _on_stats() -> void:
+	kills.text = "ZAPPED %d" % Game.kills
+	if Game.combo <= 0:
+		combo.modulate.a = 0.0
+	else:
+		combo.text = "x%d" % Game.combo
+		combo.modulate.a = 1.0
+
+
+func _on_kill(c: int) -> void:
+	combo.text = "x%d" % c
+	combo.modulate.a = 1.0
+	combo.scale = Vector2(1.45, 1.45)
+	var tw := combo.create_tween()
+	tw.tween_property(combo, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _on_hurt() -> void:
+	if _vignette_mat == null:
+		return
+	_vignette_mat.set_shader_parameter("intensity", 1.0)
+	var tw := create_tween()
+	tw.tween_method(_set_vignette, 1.0, 0.0, 0.28)
+
+
+func _set_vignette(v: float) -> void:
+	if _vignette_mat:
+		_vignette_mat.set_shader_parameter("intensity", v)

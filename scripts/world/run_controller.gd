@@ -1,0 +1,73 @@
+class_name RunController
+extends Node2D
+## Owns a run: wires player, camera, waves, HUD, pause, death, debug.
+
+@onready var arena: Arena = $Arena
+@onready var entities: Node2D = $Arena/Entities
+@onready var projectiles: Node2D = $Arena/Projectiles
+@onready var props: Node2D = $Arena/Props
+@onready var vfx_layer: Node2D = $Arena/Vfx
+@onready var player: Pebble9 = $Arena/Entities/Pebble9
+@onready var camera: GameCamera = $Camera
+@onready var hud: CanvasLayer = $HUD
+@onready var pause_menu: CanvasLayer = $PauseMenu
+@onready var death_screen: CanvasLayer = $DeathScreen
+@onready var debug_panel: CanvasLayer = $DebugPanel
+@onready var spawner: WaveSpawner = $WaveSpawner
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	projectiles.add_to_group("projectile_layer")
+	props.add_to_group("prop_layer")
+	entities.y_sort_enabled = true
+	Vfx.bind_world(vfx_layer)
+	camera.follow(player)
+	Game.player = player
+	spawner.begin(entities)
+	Game.notify_hp(player.hp, player.max_hp)
+	pause_menu.visible = false
+	death_screen.visible = false
+	debug_panel.visible = false
+	AudioMgr.start_music()
+	Game.player_died.connect(_on_died)
+
+
+func _exit_tree() -> void:
+	Vfx.unbind()
+	Bolt.clear_pool()
+	HitStop.cancel()
+	Game.player = null
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("debug_toggle"):
+		debug_panel.visible = not debug_panel.visible
+		get_viewport().set_input_as_handled()
+		return
+	if Game.is_dead:
+		return
+	if event.is_action_pressed("pause"):
+		_toggle_pause()
+		get_viewport().set_input_as_handled()
+
+
+func _toggle_pause() -> void:
+	if Game.is_dead:
+		return
+	var now := not get_tree().paused
+	get_tree().paused = now
+	pause_menu.visible = now
+	if now:
+		HitStop.cancel()
+		Engine.time_scale = 1.0
+
+
+func _on_died() -> void:
+	HitStop.cancel()
+	Engine.time_scale = 1.0
+	get_tree().paused = true
+	pause_menu.visible = false
+	death_screen.visible = true
+	if death_screen.has_method("show_summary"):
+		death_screen.show_summary()

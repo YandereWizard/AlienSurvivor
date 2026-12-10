@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="DamageProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/damage_profile.gd" id="1_profile"]
+
+[resource]
+script = ExtResource("1_profile")
+stage2_hp_ratio = 0.66
+s1_flash = 0.08
+s1_recoil = 20.0
+s1_squash = 0.2
+s1_stagger = 0.11
+s1_sparks = 7
+s1_sound = &"hit"
+s2_wobble = 0.38
+s2_smoke = 5
+s2_hat_pop_delay = 0.18
+s2_tint = Color(0.92, 0.72, 0.78, 1)
+s2_sound = &"hat_pop"
+s3_skeleton_time = 0.35
+s3_burst_particles = 26
+s3_sound = &"electric_burst"
+s3_kill_effect = &"electric"

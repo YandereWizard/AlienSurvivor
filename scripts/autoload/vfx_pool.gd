@@ -1,0 +1,268 @@
+extends Node
+## Autoload `Vfx` — pooled sparks, smoke, bursts, numbers, scorches, kill pops, arcs.
+
+const SPARK_TEX := "res://art/vfx/spark.png"
+const SMOKE_TEX := "res://art/vfx/smoke.png"
+const BURST_TEX := "res://art/vfx/burst.png"
+const SCORCH_TEX := "res://art/vfx/scorch.png"
+const GREEN_TEX := "res://art/vfx/green_burst.png"
+
+var _layer: Node2D
+var _spark_pool: Array[CPUParticles2D] = []
+var _smoke_pool: Array[CPUParticles2D] = []
+var _burst_pool: Array[CPUParticles2D] = []
+var _green_pool: Array[CPUParticles2D] = []
+var _scorch_pool: Array[Sprite2D] = []
+var _number_pool: Array[Node2D] = []
+var _pop_pool: Array[Node2D] = []
+var _arc_pool: Array[Line2D] = []
+var _shake: float = 0.0
+var camera: Camera2D
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func bind_world(layer: Node2D) -> void:
+	_layer = layer
+	_spark_pool.clear()
+	_smoke_pool.clear()
+	_burst_pool.clear()
+	_green_pool.clear()
+	_scorch_pool.clear()
+	_number_pool.clear()
+	_pop_pool.clear()
+	_arc_pool.clear()
+	for i in 18:
+		_spark_pool.append(_make_particles(SPARK_TEX, 18, 80.0, 0.28, Color("AFCEDB")))
+		_smoke_pool.append(_make_particles(SMOKE_TEX, 10, 36.0, 0.55, Color("8879C4")))
+		_burst_pool.append(_make_particles(BURST_TEX, 28, 110.0, 0.35, Color("51BFB4")))
+		_green_pool.append(_make_particles(GREEN_TEX, 32, 90.0, 0.5, Color("5CE0A8")))
+	for i in 20:
+		_scorch_pool.append(_make_scorch())
+	for i in 24:
+		_number_pool.append(_make_label(16))
+		_pop_pool.append(_make_label(20))
+	for i in 12:
+		_arc_pool.append(_make_arc())
+
+
+func unbind() -> void:
+	_layer = null
+	camera = null
+	_spark_pool.clear()
+	_smoke_pool.clear()
+	_burst_pool.clear()
+	_green_pool.clear()
+	_scorch_pool.clear()
+	_number_pool.clear()
+	_pop_pool.clear()
+	_arc_pool.clear()
+
+
+func _process(delta: float) -> void:
+	if camera == null:
+		return
+	if _shake > 0.0:
+		_shake = maxf(_shake - Tuning.data.shake_decay * delta, 0.0)
+		var mag := minf(_shake, Tuning.data.shake_max)
+		camera.offset = Vector2(randf_range(-mag, mag), randf_range(-mag, mag))
+	else:
+		camera.offset = camera.offset.lerp(Vector2.ZERO, 0.35)
+
+
+func impulse_shake(amount: float) -> void:
+	_shake = minf(_shake + amount, Tuning.data.shake_max)
+
+
+func sparks(at: Vector2, count: int = 6) -> void:
+	_burst(_spark_pool, at, count)
+
+
+func smoke(at: Vector2, count: int = 4) -> void:
+	_burst(_smoke_pool, at, count)
+
+
+func electric_burst(at: Vector2, count: int = 24) -> void:
+	_burst(_burst_pool, at, count)
+	scorch(at)
+
+
+func green_crumble(at: Vector2, count: int = 32) -> void:
+	_burst(_green_pool, at, count)
+
+
+func scorch(at: Vector2) -> void:
+	if _layer == null:
+		return
+	var s := _take(_scorch_pool) as Sprite2D
+	if s == null:
+		return
+	s.global_position = at + Vector2(0, 10)
+	s.modulate.a = 0.85
+	s.rotation = randf_range(-0.4, 0.4)
+	s.visible = true
+	s.z_index = -2
+	var tw := s.create_tween()
+	tw.tween_interval(4.0)
+	tw.tween_property(s, "modulate:a", 0.0, 6.0)
+	tw.tween_callback(func() -> void:
+		s.visible = false
+		_scorch_pool.append(s)
+	)
+
+
+func damage_number(at: Vector2, amount: float, big: bool = false) -> void:
+	if not Game.damage_numbers or not Tuning.data.damage_numbers:
+		return
+	if _layer == null:
+		return
+	var holder := _take(_number_pool) as Node2D
+	if holder == null:
+		return
+	var lab := holder.get_node("Label") as Label
+	lab.text = str(maxi(1, int(round(amount))))
+	holder.modulate = Color("F3C75E") if big else Color("F4E8D1")
+	holder.scale = Vector2.ONE * (1.15 if big else 0.9)
+	_float_label(holder, at + Vector2(randf_range(-8, 8), -12), _number_pool)
+
+
+func kill_pop(at: Vector2, combo: int) -> void:
+	if _layer == null:
+		return
+	var holder := _take(_pop_pool) as Node2D
+	if holder == null:
+		return
+	var lab := holder.get_node("Label") as Label
+	lab.text = "ZAP!" if combo <= 1 else "x%d" % combo
+	holder.modulate = Color("F3C75E")
+	holder.scale = Vector2.ONE * (1.0 + minf(combo * 0.08, 0.6))
+	_float_label(holder, at + Vector2(0, -20), _pop_pool, 0.55)
+	AudioMgr.play(&"kill_pop", 0.06, -6.0)
+
+
+func chain_arc(from: Vector2, to: Vector2) -> void:
+	if _layer == null:
+		return
+	var line := _take(_arc_pool) as Line2D
+	if line == null:
+		return
+	line.visible = true
+	var mid := (from + to) * 0.5 + Vector2(randf_range(-10, 10), randf_range(-10, 10))
+	line.points = PackedVector2Array([from, mid, to])
+	line.default_color = Color("51BFB4")
+	line.width = 2.5
+	var tw := line.create_tween()
+	tw.tween_property(line, "modulate:a", 0.0, 0.12)
+	tw.tween_callback(func() -> void:
+		line.visible = false
+		line.modulate.a = 1.0
+		_arc_pool.append(line)
+	)
+
+
+func _burst(pool: Array, at: Vector2, count: int) -> void:
+	if _layer == null:
+		return
+	var p := _take(pool) as CPUParticles2D
+	if p == null:
+		return
+	p.global_position = at
+	p.amount = maxi(1, count)
+	p.restart()
+	p.emitting = true
+	var done := func() -> void:
+		if is_instance_valid(p):
+			p.emitting = false
+			pool.append(p)
+	get_tree().create_timer(p.lifetime + 0.05).timeout.connect(done, CONNECT_ONE_SHOT)
+
+
+func _make_particles(tex_path: String, amount: int, impulse: float, lifetime: float, col: Color) -> CPUParticles2D:
+	var p := CPUParticles2D.new()
+	p.texture = load(tex_path) as Texture2D
+	p.emitting = false
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.amount = amount
+	p.lifetime = lifetime
+	p.direction = Vector2.UP
+	p.spread = 180.0
+	p.initial_velocity_min = impulse * 0.35
+	p.initial_velocity_max = impulse
+	p.gravity = Vector2(0, 40)
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.1
+	p.color = col
+	p.z_index = 8
+	p.local_coords = false
+	if _layer:
+		_layer.add_child(p)
+	return p
+
+
+func _make_scorch() -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = load(SCORCH_TEX) as Texture2D
+	s.visible = false
+	s.z_index = -2
+	if _layer:
+		_layer.add_child(s)
+	return s
+
+
+func _make_label(size: int) -> Node2D:
+	var holder := Node2D.new()
+	holder.visible = false
+	holder.z_index = 20
+	var lab := Label.new()
+	lab.name = "Label"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.position = Vector2(-16, -10)
+	var ls := LabelSettings.new()
+	ls.font_size = size
+	ls.font_color = Color("F4E8D1")
+	ls.outline_size = 4
+	ls.outline_color = Color("25354C")
+	lab.label_settings = ls
+	holder.add_child(lab)
+	if _layer:
+		_layer.add_child(holder)
+	return holder
+
+
+func _make_arc() -> Line2D:
+	var l := Line2D.new()
+	l.width = 2.5
+	l.default_color = Color("51BFB4")
+	l.antialiased = false
+	l.visible = false
+	l.z_index = 12
+	l.joint_mode = Line2D.LINE_JOINT_ROUND
+	if _layer:
+		_layer.add_child(l)
+	return l
+
+
+func _take(pool: Array) -> Node:
+	if pool.is_empty():
+		return null
+	return pool.pop_back()
+
+
+func _float_label(holder: Node2D, at: Vector2, pool: Array, dur: float = 0.45) -> void:
+	holder.visible = true
+	holder.modulate.a = 1.0
+	holder.global_position = at
+	var tw := holder.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(holder, "global_position", at + Vector2(0, -22), dur)
+	tw.tween_property(holder, "modulate:a", 0.0, dur)
+	tw.chain().tween_callback(func() -> void:
+		if not is_instance_valid(holder):
+			return
+		holder.visible = false
+		holder.modulate.a = 1.0
+		pool.append(holder)
+	)

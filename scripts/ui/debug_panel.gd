@@ -1,0 +1,144 @@
+class_name DebugPanel
+extends CanvasLayer
+## F1 live tuning. Sliders write straight into GameTuning.
+
+const SLIDERS := [
+	["Player Speed", "player_speed", 40.0, 360.0, 1.0],
+	["Player HP pips", "player_max_hp", 1.0, 8.0, 1.0],
+	["Zapper Damage", "zapper_damage", 1.0, 80.0, 0.5],
+	["Zapper Fire Rate", "zapper_fire_rate", 0.4, 12.0, 0.1],
+	["Zapper Range", "zapper_range", 80.0, 700.0, 5.0],
+	["Chain Targets", "zapper_chain_targets", 1.0, 5.0, 1.0],
+	["Chain Range", "zapper_chain_range", 40.0, 400.0, 5.0],
+	["Farmer HP", "farmer_max_hp", 8.0, 300.0, 1.0],
+	["Farmer Speed", "farmer_speed", 20.0, 220.0, 1.0],
+	["Farmer Limp Speed", "farmer_limp_speed", 10.0, 180.0, 1.0],
+	["Farmer Damage", "farmer_damage", 0.0, 5.0, 1.0],
+	["Stage 2 HP %", "stage2_hp_ratio", 0.2, 0.9, 0.01],
+	["Hit-stop Kill ms", "hitstop_kill_ms", 0.0, 160.0, 1.0],
+	["Hit-stop Big ms", "hitstop_big_hit_ms", 0.0, 160.0, 1.0],
+	["Knockback Hit", "knockback_hit", 0.0, 400.0, 1.0],
+	["Knockback Kill", "knockback_kill", 0.0, 500.0, 1.0],
+	["Shake Hit", "shake_hit", 0.0, 12.0, 0.1],
+	["Shake Kill", "shake_kill", 0.0, 12.0, 0.1],
+	["Shake Max", "shake_max", 0.0, 16.0, 0.1],
+	["Stage1 Sparks", "stage1_sparks", 0.0, 30.0, 1.0],
+	["Stage2 Smoke", "stage2_smoke", 0.0, 20.0, 1.0],
+	["Stage3 Burst", "stage3_burst_particles", 0.0, 60.0, 1.0],
+	["Skeleton Time", "stage3_skeleton_time", 0.1, 1.2, 0.01],
+	["Disintegrate flickers", "disintegrate_flickers", 2.0, 10.0, 1.0],
+	["Combo window s", "combo_window", 0.4, 5.0, 0.05],
+	["Combo decay s", "combo_decay_interval", 0.1, 1.5, 0.05],
+	["Mood Mischief at", "combo_mischief", 2.0, 40.0, 1.0],
+	["Mood Smug at", "combo_smug", 5.0, 80.0, 1.0],
+	["Mood Evil at", "combo_evil", 10.0, 120.0, 1.0],
+	["Max Alive", "max_alive", 1.0, 80.0, 1.0],
+]
+
+@onready var list: VBoxContainer = $Root/Scroll/List
+
+var _spawner: WaveSpawner
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_spawner = get_tree().get_first_node_in_group("wave_spawner") as WaveSpawner
+	_build()
+
+
+func _build() -> void:
+	for c in list.get_children():
+		c.queue_free()
+	var title := Label.new()
+	title.text = "F1 DEBUG  —  live tuning"
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", Color("F3C75E"))
+	list.add_child(title)
+
+	_add_check("God Mode", Game.god_mode, func(v: bool) -> void: Game.god_mode = v)
+	_add_check("Chain Lightning", Tuning.data.zapper_chain_enabled, func(v: bool) -> void: Tuning.data.zapper_chain_enabled = v)
+	_add_check("Damage Numbers", Tuning.data.damage_numbers, func(v: bool) -> void:
+		Tuning.data.damage_numbers = v
+		Game.damage_numbers = v
+	)
+	_add_finisher_row()
+
+	var row := HBoxContainer.new()
+	row.add_child(_btn("Spawn 1 Farmer", func() -> void: _spawn(1)))
+	row.add_child(_btn("Spawn Wave", func() -> void: _spawn(8)))
+	row.add_child(_btn("Reset Tuning", func() -> void:
+		Tuning.reset_to_defaults()
+		for child in list.get_children():
+			child.queue_free()
+		_build()
+	))
+	list.add_child(row)
+
+	for spec in SLIDERS:
+		_add_slider(String(spec[0]), String(spec[1]), float(spec[2]), float(spec[3]), float(spec[4]))
+
+
+func _add_finisher_row() -> void:
+	var box := VBoxContainer.new()
+	var lab := Label.new()
+	lab.text = "Kill finisher"
+	lab.add_theme_color_override("font_color", Color("AFCEDB"))
+	var opt := OptionButton.new()
+	opt.add_item("Zapper electric burst", 0)
+	opt.add_item("Disintegrator skeleton shock", 1)
+	opt.select(1 if Tuning.data.kill_finisher == "disintegrate" else 0)
+	opt.item_selected.connect(func(idx: int) -> void:
+		Tuning.data.kill_finisher = "disintegrate" if idx == 1 else "electric"
+	)
+	box.add_child(lab)
+	box.add_child(opt)
+	list.add_child(box)
+
+
+func _add_check(text: String, start: bool, cb: Callable) -> void:
+	var b := CheckButton.new()
+	b.text = text
+	b.button_pressed = start
+	b.toggled.connect(cb)
+	list.add_child(b)
+
+
+func _add_slider(label: String, prop: String, mn: float, mx: float, step: float) -> void:
+	var box := VBoxContainer.new()
+	var head := Label.new()
+	var val: float = Tuning.data.get(prop)
+	head.text = "%s  %.2f" % [label, val]
+	head.add_theme_font_size_override("font_size", 13)
+	var sl := HSlider.new()
+	sl.min_value = mn
+	sl.max_value = mx
+	sl.step = step
+	sl.value = val
+	sl.custom_minimum_size = Vector2(280, 16)
+	sl.value_changed.connect(func(v: float) -> void:
+		Tuning.data.set(prop, v)
+		head.text = "%s  %.2f" % [label, v]
+	)
+	box.add_child(head)
+	box.add_child(sl)
+	list.add_child(box)
+
+
+func _btn(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.pressed.connect(func() -> void:
+		AudioMgr.play_ui()
+		cb.call()
+	)
+	return b
+
+
+func _spawn(n: int) -> void:
+	if _spawner == null:
+		_spawner = get_tree().get_first_node_in_group("wave_spawner") as WaveSpawner
+	if _spawner:
+		if n == 1:
+			_spawner.spawn_one()
+		else:
+			_spawner.spawn_wave(n)

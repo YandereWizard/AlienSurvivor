@@ -1,0 +1,74 @@
+class_name GameTuning
+extends Resource
+## Single live-tweakable knobs file. Bound to the F1 debug panel.
+
+@export_group("Player")
+@export var player_speed: float = 168.0
+@export var player_max_hp: float = 5.0
+@export var player_iframes: float = 0.65
+
+@export_group("Zapper")
+@export var zapper_damage: float = 9.0
+@export var zapper_fire_rate: float = 3.4
+@export var zapper_range: float = 290.0
+@export var zapper_bolt_speed: float = 560.0
+@export var zapper_chain_enabled: bool = false
+@export var zapper_chain_targets: int = 2
+@export var zapper_chain_range: float = 150.0
+@export var zapper_chain_falloff: float = 0.72
+
+@export_group("Farmer")
+@export var farmer_max_hp: float = 72.0
+@export var farmer_speed: float = 76.0
+@export var farmer_limp_speed: float = 46.0
+@export var farmer_damage: float = 1.0
+@export var farmer_attack_range: float = 44.0
+@export var farmer_windup: float = 0.40
+@export var farmer_swing: float = 0.22
+@export var farmer_attack_cooldown: float = 0.90
+@export var farmer_separation: float = 30.0
+@export var farmer_separation_force: float = 150.0
+@export var farmer_wobble: float = 0.18
+
+@export_group("Damage Stages")
+@export_range(0.2, 0.9, 0.01) var stage2_hp_ratio: float = 0.66
+@export var stage1_flash_duration: float = 0.08
+@export var stage1_recoil: float = 20.0
+@export var stage1_squash: float = 0.20
+@export var stage1_stagger: float = 0.11
+@export var stage1_sparks: int = 7
+@export var stage2_wobble: float = 0.38
+@export var stage2_smoke: int = 5
+@export var stage2_hat_pop_delay: float = 0.18
+@export var stage3_skeleton_time: float = 0.35
+@export var stage3_burst_particles: int = 26
+@export var kill_finisher: String = "electric"
+@export var disintegrate_flickers: int = 5
+@export var disintegrate_flicker_s: float = 0.07
+
+@export_group("Juice")
+@export var hitstop_kill_ms: float = 58.0
+@export var hitstop_big_hit_ms: float = 42.0
+@export var hitstop_timescale: float = 0.07
+@export var knockback_hit: float = 95.0
+@export var knockback_kill: float = 170.0
+@export var knockback_decay: float = 11.0
+@export var shake_hit: float = 2.0
+@export var shake_kill: float = 4.2
+@export var shake_max: float = 5.5
+@export var shake_decay: float = 9.0
+@export var damage_numbers: bool = true
+@export var combo_window: float = 2.0
+@export var combo_decay_interval: float = 0.35
+@export var combo_mischief: int = 10
+@export var combo_smug: int = 25
+@export var combo_evil: int = 50
+
+@export_group("Waves")
+@export var wave_start_count: int = 4
+@export var wave_interval_start: float = 6.0
+@export var wave_interval_min: float = 1.55
+@export var wave_ramp_seconds: float = 180.0
+@export var max_alive: int = 56
+@export var spawn_margin: float = 56.0
+@export var arena_size: float = 2200.0

@@ -1,0 +1,56 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/farmer.gd" id="1_farmer"]
+[ext_resource type="Texture2D" path="res://art/vfx/shadow.png" id="2_shadow"]
+[ext_resource type="Texture2D" path="res://art/characters/farmer/hat.png" id="3_hat"]
+[ext_resource type="Texture2D" path="res://art/characters/farmer/pickaxe.png" id="4_pick"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_farmer"]
+radius = 14.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hurt"]
+radius = 16.0
+
+[node name="Farmer" type="CharacterBody2D"]
+collision_layer = 2
+collision_mask = 4
+motion_mode = 1
+script = ExtResource("1_farmer")
+
+[node name="Shadow" type="Sprite2D" parent="."]
+z_index = -1
+position = Vector2(0, 14)
+texture = ExtResource("2_shadow")
+
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="Body" type="AnimatedSprite2D" parent="Visual"]
+
+[node name="Hat" type="Sprite2D" parent="Visual"]
+position = Vector2(0, -22)
+texture = ExtResource("3_hat")
+
+[node name="Pickaxe" type="Sprite2D" parent="Visual"]
+position = Vector2(14, -4)
+rotation = -0.6
+texture = ExtResource("4_pick")
+
+[node name="Lightning" type="AnimatedSprite2D" parent="Visual"]
+visible = false
+z_index = 3
+
+[node name="Skeleton" type="AnimatedSprite2D" parent="Visual"]
+visible = false
+z_index = 4
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_farmer")
+
+[node name="Hurtbox" type="Area2D" parent="."]
+collision_layer = 2
+collision_mask = 0
+monitoring = false
+monitorable = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+shape = SubResource("CircleShape2D_hurt")

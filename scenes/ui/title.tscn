@@ -1,0 +1,125 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/title_screen.gd" id="1_title"]
+[ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="2_settings"]
+[ext_resource type="Texture2D" path="res://art/characters/pebble9/portrait.png" id="3_port"]
+
+[node name="Title" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_title")
+
+[node name="Bg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.145098, 0.207843, 0.298039, 1)
+
+[node name="Stripe" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 430.0
+offset_bottom = -80.0
+color = Color(0.317647, 0.74902, 0.705882, 0.18)
+
+[node name="Portrait" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 160.0
+offset_top = 210.0
+offset_right = 416.0
+offset_bottom = 466.0
+texture = ExtResource("3_port")
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 140.0
+offset_top = 64.0
+offset_right = 900.0
+offset_bottom = 140.0
+theme_override_colors/font_color = Color(0.952941, 0.780392, 0.368627, 1)
+theme_override_colors/font_outline_color = Color(0.145098, 0.207843, 0.298039, 1)
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 56
+text = "PEBBLE-9"
+
+[node name="Subtitle" type="Label" parent="."]
+layout_mode = 0
+offset_left = 146.0
+offset_top = 130.0
+offset_right = 760.0
+offset_bottom = 176.0
+theme_override_colors/font_color = Color(0.956863, 0.909804, 0.819608, 1)
+theme_override_colors/font_outline_color = Color(0.145098, 0.207843, 0.298039, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 26
+text = "THE ADORABLE INVADER"
+
+[node name="Blurb" type="Label" parent="."]
+layout_mode = 0
+offset_left = 148.0
+offset_top = 178.0
+offset_right = 720.0
+offset_bottom = 220.0
+theme_override_colors/font_color = Color(0.686275, 0.807843, 0.858824, 1)
+theme_override_font_sizes/font_size = 16
+text = "Prototype — zap one very angry farmer."
+
+[node name="Menu" type="VBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 780.0
+offset_top = 250.0
+offset_right = 1100.0
+offset_bottom = 460.0
+theme_override_constants/separation = 14
+
+[node name="Start" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(260, 44)
+layout_mode = 2
+text = "START"
+
+[node name="Settings" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(260, 44)
+layout_mode = 2
+text = "SETTINGS"
+
+[node name="Quit" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(260, 44)
+layout_mode = 2
+text = "QUIT"
+
+[node name="Hint" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -48.0
+offset_right = 900.0
+offset_bottom = -16.0
+theme_override_colors/font_color = Color(0.686275, 0.807843, 0.858824, 1)
+theme_override_font_sizes/font_size = 14
+text = "WASD / arrows / stick to move  ·  Esc pause  ·  F1 debug"
+
+[node name="SettingsLayer" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="SettingsPanel" parent="SettingsLayer" instance=ExtResource("2_settings")]
+layout_mode = 0
+offset_left = 780.0
+offset_top = 430.0
+offset_right = 1200.0
+offset_bottom = 700.0

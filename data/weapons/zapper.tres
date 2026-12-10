@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = &"zapper"
+display_name = "Zapper"
+damage = 9.0
+fire_rate = 3.4
+attack_range = 290.0
+projectile_speed = 560.0
+projectile_scene = "res://scenes/entities/bolt.tscn"
+hold_sprite = "res://art/weapons/zapper/zapper.png"
+chain_enabled = false
+chain_targets = 2
+chain_range = 150.0
+chain_falloff = 0.72
+kill_effect_id = &"electric"
