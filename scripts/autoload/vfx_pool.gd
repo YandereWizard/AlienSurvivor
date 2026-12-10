@@ -105,6 +105,31 @@ func smoke(at: Vector2, count: int = 4) -> void:
 	_burst(_smoke_pool, at, count)
 
 
+func dust(at: Vector2, count: int = 2) -> void:
+	if _layer == null:
+		return
+	var tex: Texture2D = load("res://art/vfx/air_puff.png") as Texture2D
+	if tex == null:
+		smoke(at, count)
+		return
+	for i in count:
+		var s := Sprite2D.new()
+		s.texture = tex
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		s.z_index = 4
+		s.centered = true
+		s.scale = Vector2(0.42, 0.42)
+		s.modulate = Color(0.86, 0.78, 0.58, 0.9)
+		_layer.add_child(s)
+		s.global_position = at + Vector2(randf_range(-7.0, 7.0), randf_range(-2.0, 4.0))
+		var dest := s.global_position + Vector2(randf_range(-12.0, 12.0), randf_range(-10.0, -2.0))
+		var tw := s.create_tween()
+		tw.tween_property(s, "global_position", dest, 0.22).set_trans(Tween.TRANS_QUAD)
+		tw.parallel().tween_property(s, "modulate:a", 0.0, 0.24)
+		tw.parallel().tween_property(s, "scale", Vector2(0.72, 0.5), 0.24)
+		tw.tween_callback(s.queue_free)
+
+
 func electric_burst(at: Vector2, count: int = 24) -> void:
 	_burst(_burst_pool, at, count)
 	explosion(at, 0.85)

@@ -4,6 +4,8 @@ extends CanvasLayer
 
 const SLIDERS := [
 	["Player Speed", "player_speed", 40.0, 360.0, 1.0],
+	["Player Accel", "player_accel", 400.0, 6000.0, 50.0],
+	["Player Friction", "player_friction", 400.0, 6000.0, 50.0],
 	["Player HP pips", "player_max_hp", 1.0, 8.0, 1.0],
 	["Zapper Damage", "zapper_damage", 1.0, 80.0, 0.5],
 	["Zapper Fire Rate", "zapper_fire_rate", 0.4, 12.0, 0.1],

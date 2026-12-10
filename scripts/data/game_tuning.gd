@@ -4,6 +4,9 @@ extends Resource
 
 @export_group("Player")
 @export var player_speed: float = 168.0
+@export var player_accel: float = 2600.0
+@export var player_friction: float = 3000.0
+@export var player_turn_accel: float = 4200.0
 @export var player_max_hp: float = 5.0
 @export var player_iframes: float = 0.65
 
@@ -27,7 +30,7 @@ extends Resource
 @export var farmer_jab: float = 0.20
 @export var farmer_jab_reach: float = 20.0
 @export var farmer_attack_cooldown: float = 0.90
-@export var farmer_xp: float = 3.0
+@export var farmer_xp: float = 5.0
 @export var stun_time: float = 0.55
 @export var farmer_separation: float = 30.0
 @export var farmer_separation_force: float = 150.0
@@ -73,7 +76,7 @@ extends Resource
 @export var wave_start_count: int = 4
 @export var wave_interval_start: float = 6.0
 @export var wave_interval_min: float = 1.55
-@export var wave_ramp_seconds: float = 480.0
+@export var wave_ramp_seconds: float = 221.0
 @export var max_alive: int = 56
 @export var spawn_margin: float = 56.0
 @export var arena_size: float = 12000.0
@@ -82,7 +85,7 @@ extends Resource
 @export var cow_max_hp: float = 64.0
 
 @export_group("XP")
-@export var xp_base: float = 12.0
-@export var xp_exponent: float = 1.25
+@export var xp_base: float = 8.0
+@export var xp_exponent: float = 1.22
 @export var pickup_radius: float = 78.0
 @export var gem_magnet: float = 260.0

@@ -7,7 +7,7 @@ extends Resource
 @export var display_name: String = "Level 1"
 @export var subtitle: String = "The Farm"
 @export var blurb: String = "Pitchfork farmers. Survive until Ol' Betsy rolls in."
-@export var duration: float = 540.0
+@export var duration: float = 270.0
 @export var boss_bars: int = 1
 @export var boss_name: String = "OL' BETSY"
 @export var hp_mult: float = 1.0

@@ -236,12 +236,14 @@ func _run() -> void:
 	var l3 := LevelCatalog.get_data(&"level_3")
 	_check(errors, l1 != null and l1.boss_bars == 1 and l1.mix_ids.has(&"farmer"), "level 1 pitchfork + 1 bar")
 	_check(errors, l1.arena_size >= 11000.0 and l1.music_id == &"level_1", "level 1 huge map + DFS music")
-	_check(errors, l1.duration >= 480.0 and l1.wave_times().size() == 1, "L1 ~8–10 min + 1 big wave")
-	_check(errors, is_equal_approx(l1.wave_times()[0], 270.0), "L1 wave at 4:30")
+	_check(errors, is_equal_approx(l1.duration, 270.0) and l1.wave_times().size() == 1, "L1 4:30 + 1 big wave")
+	_check(errors, is_equal_approx(l1.wave_times()[0], 135.0), "L1 wave at 2:15")
 	_check(errors, l2 != null and l2.boss_bars == 2 and l2.mix_ids.has(&"rifle"), "level 2 armed + 2 bars")
-	_check(errors, l2.duration >= 540.0 and l2.wave_times().size() == 2, "L2 scaled duration + 2 big waves")
+	_check(errors, is_equal_approx(l2.duration, 300.0) and l2.wave_times().size() == 2, "L2 5:00 + 2 big waves")
+	_check(errors, is_equal_approx(l2.wave_times()[0], 105.0) and is_equal_approx(l2.wave_times()[1], 210.0), "L2 waves at 1:45 / 3:30")
 	_check(errors, l3 != null and l3.boss_bars == 3 and l3.show_police_cars, "level 3 police + 3 bars")
-	_check(errors, l3.duration >= 600.0 and l3.wave_times().size() == 3, "L3 scaled duration + 3 big waves")
+	_check(errors, is_equal_approx(l3.duration, 330.0) and l3.wave_times().size() == 3, "L3 5:30 + 3 big waves")
+	_check(errors, is_equal_approx(l3.wave_times()[0], 82.0) and is_equal_approx(l3.wave_times()[1], 165.0) and is_equal_approx(l3.wave_times()[2], 247.0), "L3 waves at 1:22 / 2:45 / 4:07")
 	_check(errors, l1.max_alive >= 50 and l3.max_alive >= l2.max_alive, "alive caps scale with level")
 	Meta.reset_all()
 	_check(errors, Meta.is_level_unlocked(1) and not Meta.is_level_unlocked(2), "level 2 locked at start")
@@ -319,6 +321,26 @@ func _run() -> void:
 	var title_credit := FileAccess.get_file_as_string("res://scenes/ui/title.tscn")
 	_check(errors, title_credit.find("Dark Fantasy Studio") >= 0, "title credits Dark Fantasy Studio")
 	_check(errors, AudioMgr.MUSIC.has(&"boss") and String(AudioMgr.MUSIC[&"title"]).ends_with(".ogg"), "DFS music map")
+
+	_check(errors, Tuning.data.player_accel >= 2000.0 and Tuning.data.player_friction >= 2400.0, "grounded accel + friction")
+	var top := Tuning.data.player_speed
+	var v := 0.0
+	var accel_t := 0.0
+	var step := 1.0 / 60.0
+	while v < top * 0.95 and accel_t < 0.25:
+		v = move_toward(v, top, Tuning.data.player_accel * step)
+		accel_t += step
+	_check(errors, accel_t >= 0.05 and accel_t <= 0.09, "reaches 95% top speed in ~0.06–0.08s")
+	var stop_t := 0.0
+	v = top
+	while v > 1.0 and stop_t < 0.25:
+		v = move_toward(v, 0.0, Tuning.data.player_friction * step)
+		stop_t += step
+	_check(errors, stop_t >= 0.04 and stop_t <= 0.09, "stops in ~0.05–0.08s")
+	_check(errors, is_equal_approx(Tuning.data.xp_base, 8.0), "XP curve retuned for shorter levels")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/ui/level_up.gd").find("grant_player_iframes(0.5)") >= 0, "0.5s i-frames on level-up resume")
+	var cam_src := FileAccess.get_file_as_string("res://scripts/world/game_camera.gd")
+	_check(errors, cam_src.find("position_smoothing_enabled = false") >= 0 and cam_src.find("exp(-28.0") >= 0, "camera follow is tight, no lag overshoot")
 
 	pebble._iframes = 0.0
 	pebble.grant_iframes(0.5)

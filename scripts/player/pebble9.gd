@@ -43,6 +43,10 @@ var _aura_t: float = 0.0
 var _in_corn: bool = false
 var _outline: Sprite2D
 var _flip: bool = false
+var _was_moving: bool = false
+var _bob_t: float = 0.0
+var _squash: Vector2 = Vector2.ONE
+var _step_frame: int = -1
 
 
 func _ready() -> void:
@@ -57,7 +61,7 @@ func _ready() -> void:
 	visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	body.sprite_frames = FrameSheets.from_folder(FRAMES_DIR, {
 		"idle": [4, 6.0, "body_idle"],
-		"walk": [6, 10.0, "body_walk"],
+		"walk": [6, 12.0, "body_walk"],
 	})
 	body.play("idle")
 	FrameSheets.apply_feet(body, CANVAS, ANCHOR)
@@ -106,23 +110,53 @@ func _physics_process(delta: float) -> void:
 		return
 	var t := Tuning.data
 	var input_vec := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = input_vec * t.player_speed * Game.buff_speed_mult()
+	var max_speed := t.player_speed * Game.buff_speed_mult()
+	var want := input_vec.length_squared() > 0.04
+	if want:
+		var wish := input_vec.normalized() * max_speed
+		var accel := t.player_turn_accel if velocity.dot(wish) < 0.0 else t.player_accel
+		velocity = velocity.move_toward(wish, accel * delta)
+	else:
+		velocity = velocity.move_toward(Vector2.ZERO, t.player_friction * delta)
+		if velocity.length() < 8.0:
+			velocity = Vector2.ZERO
 	move_and_slide()
 	_clamp_to_arena()
 	var farm := Game.arena as FarmMap
 	set_in_corn(farm != null and farm.player_in_corn(global_position))
 
 	_aura_t += delta
-	var walking := input_vec.length_squared() > 0.04
-	visual.position = Vector2.ZERO
+	var walking := want
+	if walking and not _was_moving:
+		_squash = Vector2(1.18, 0.82)
+		Vfx.dust(global_position + Vector2(0, 10), 3)
+	elif not walking and _was_moving:
+		_squash = Vector2(0.86, 1.16)
+		Vfx.dust(global_position + Vector2(0, 10), 2)
+	_was_moving = walking
+	_squash = _squash.lerp(Vector2.ONE, 1.0 - exp(-18.0 * delta))
+	visual.scale = Vector2(ART_SCALE * _squash.x, ART_SCALE * _squash.y)
+
+	if walking:
+		_bob_t += delta * 14.0
+	else:
+		_bob_t = 0.0
+	var bob_y := sin(_bob_t) * 2.2 if walking else 0.0
+	visual.position = Vector2(0, bob_y)
 	var head_off := Vector2.ZERO
 	if walking and body.animation == "walk":
 		var fi := clampi(body.frame, 0, WALK_HEAD.size() - 1)
 		head_off = WALK_HEAD[fi]
 		if _flip:
 			head_off.x = -head_off.x
+		if fi != _step_frame and (fi == 1 or fi == 4):
+			var behind := Vector2(6 if _flip else -6, 10)
+			Vfx.dust(global_position + behind, 1)
+		_step_frame = fi
+	else:
+		_step_frame = -1
 	head_root.position = head_off
-	zapper.position.y = (ZAPPER_HOLD.y + head_off.y) * ART_SCALE
+	zapper.position.y = (ZAPPER_HOLD.y + head_off.y) * ART_SCALE + bob_y
 	zapper.position.x = (-ZAPPER_HOLD.x if _flip else ZAPPER_HOLD.x) * ART_SCALE
 
 	if walking:

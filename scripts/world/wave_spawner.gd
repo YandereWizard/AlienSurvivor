@@ -131,7 +131,7 @@ func _ramp_u() -> float:
 	var lv := Game.current_level
 	var ramp := t.wave_ramp_seconds
 	if lv:
-		ramp = maxf(lv.duration * 0.82, 90.0)
+		ramp = maxf(lv.duration * 0.82, 1.0)
 	return clampf(_elapsed / maxf(ramp, 1.0), 0.0, 1.0)
 
 

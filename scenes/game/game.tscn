@@ -33,7 +33,7 @@ z_index = 4
 z_index = 8
 
 [node name="Camera" type="Camera2D" parent="."]
-position_smoothing_enabled = true
+position_smoothing_enabled = false
 script = ExtResource("4_cam")
 
 [node name="HUD" parent="." instance=ExtResource("5_hud")]
