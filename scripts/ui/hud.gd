@@ -11,6 +11,9 @@ const PIP_EMPTY := "res://art/ui/pip_helmet_empty.png"
 @onready var vignette: ColorRect = $Root/Vignette
 @onready var xp_bar: ProgressBar = $Root/XpBar
 @onready var xp_label: Label = $Root/XpLabel
+@onready var boss_root: Control = $Root/BossRoot
+@onready var boss_name: Label = $Root/BossRoot/BossName
+@onready var boss_bar: ProgressBar = $Root/BossRoot/BossBar
 
 var _pip_icons: Array[TextureRect] = []
 var _vignette_mat: ShaderMaterial
@@ -23,6 +26,12 @@ func _ready() -> void:
 	Game.kill_registered.connect(_on_kill)
 	Game.player_hurt.connect(_on_hurt)
 	Game.xp_changed.connect(_on_xp)
+	Game.boss_hp_changed.connect(_on_boss)
+	Game.boss_spawned.connect(func(_b) -> void: boss_root.visible = true)
+	Game.run_won.connect(func() -> void:
+		boss_root.visible = false
+		timer.visible = true
+	)
 	combo.modulate.a = 0.0
 	combo.pivot_offset = Vector2(100, 18)
 	_build_pips(int(round(Meta.helmet_pips())))
@@ -34,8 +43,14 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if Game.is_run_active or Game.is_dead:
-		timer.text = Game.time_string()
+	if Game.is_run_active or Game.is_dead or Game.run_cleared:
+		var lv := Game.current_level
+		if lv and Game.is_run_active and not boss_root.visible:
+			var left := maxf(lv.duration - Game.run_time, 0.0)
+			var t := int(left)
+			timer.text = "%02d:%02d" % [t / 60, t % 60]
+		else:
+			timer.text = Game.time_string()
 	kills.text = "ZAPPED %d" % Game.kills
 	if Game.combo > 0:
 		combo.text = "x%d" % Game.combo
@@ -111,3 +126,18 @@ func _on_hurt() -> void:
 func _set_vignette(v: float) -> void:
 	if _vignette_mat:
 		_vignette_mat.set_shader_parameter("intensity", v)
+
+
+func _on_boss(current: float, per_bar: float, bar_index: int, bars: int) -> void:
+	boss_root.visible = true
+	timer.visible = false
+	boss_bar.max_value = maxf(per_bar, 1.0)
+	boss_bar.value = current
+	var tag := "" if bars <= 1 else "   x%d" % bars
+	var name := "OL' BETSY"
+	if Game.current_level:
+		name = Game.current_level.boss_name
+	boss_name.text = "%s%s" % [name, tag]
+	# Shift bar color as phases stack.
+	var u := float(bar_index) / maxf(float(bars), 1.0)
+	boss_bar.modulate = Color(1.0, 0.82 - u * 0.25, 0.45 - u * 0.2, 1)

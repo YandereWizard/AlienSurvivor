@@ -4,13 +4,14 @@ extends Node
 signal changed
 
 const PATH := "user://meta.json"
-const VERSION := 1
+const VERSION := 2
 
 var catalog: MetaCatalog
 var level: int = 1
 var xp: float = 0.0
 var points: int = 0
 var ranks: Dictionary = {"max_health": 0, "pickup_radius": 0, "xp_value": 0}
+var unlocked_levels: Array = [1]
 
 
 func _ready() -> void:
@@ -123,6 +124,30 @@ func reset_all() -> void:
 	xp = 0.0
 	points = 0
 	ranks = {"max_health": 0, "pickup_radius": 0, "xp_value": 0}
+	unlocked_levels = [1]
+	save_meta()
+	changed.emit()
+
+
+func is_level_unlocked(idx: int) -> bool:
+	return unlocked_levels.has(idx) or unlocked_levels.has(float(idx))
+
+
+func unlock_next(cleared_id: StringName) -> void:
+	var d := LevelCatalog.get_data(cleared_id)
+	if d == null:
+		return
+	var nxt := d.index + 1
+	if nxt > 3:
+		return
+	if not is_level_unlocked(nxt):
+		unlocked_levels.append(nxt)
+		save_meta()
+		changed.emit()
+
+
+func unlock_all() -> void:
+	unlocked_levels = [1, 2, 3]
 	save_meta()
 	changed.emit()
 
@@ -154,6 +179,13 @@ func load_meta() -> void:
 		ranks["max_health"] = int(r.get("max_health", 0))
 		ranks["pickup_radius"] = int(r.get("pickup_radius", 0))
 		ranks["xp_value"] = int(r.get("xp_value", 0))
+	var ul: Variant = d.get("unlocked_levels", [1])
+	unlocked_levels = []
+	if typeof(ul) == TYPE_ARRAY:
+		for v in ul:
+			unlocked_levels.append(int(v))
+	if unlocked_levels.is_empty():
+		unlocked_levels = [1]
 
 
 func save_meta() -> void:
@@ -163,6 +195,7 @@ func save_meta() -> void:
 		"xp": xp,
 		"points": points,
 		"ranks": ranks.duplicate(),
+		"unlocked_levels": unlocked_levels.duplicate(),
 	}
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f == null:

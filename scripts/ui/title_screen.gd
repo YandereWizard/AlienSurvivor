@@ -3,7 +3,9 @@ extends Control
 
 @onready var settings: Control = $SettingsLayer/SettingsPanel
 @onready var portrait: TextureRect = $Portrait
-@onready var start_btn: Button = $Menu/Start
+@onready var l1_btn: Button = $Menu/Level1
+@onready var l2_btn: Button = $Menu/Level2
+@onready var l3_btn: Button = $Menu/Level3
 @onready var upgrades_btn: Button = $Menu/Upgrades
 @onready var settings_btn: Button = $Menu/Settings
 @onready var quit_btn: Button = $Menu/Quit
@@ -17,11 +19,13 @@ func _ready() -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	settings.visible = false
-	start_btn.pressed.connect(_on_start)
+	l1_btn.pressed.connect(func() -> void: _start(&"level_1"))
+	l2_btn.pressed.connect(func() -> void: _start(&"level_2"))
+	l3_btn.pressed.connect(func() -> void: _start(&"level_3"))
 	upgrades_btn.pressed.connect(_on_upgrades)
 	settings_btn.pressed.connect(_on_settings)
 	quit_btn.pressed.connect(_on_quit)
-	start_btn.grab_focus()
+	l1_btn.grab_focus()
 	debug_meta.get_node("Grant").pressed.connect(func() -> void:
 		AudioMgr.play_ui()
 		Meta.grant_xp(80.0)
@@ -30,8 +34,8 @@ func _ready() -> void:
 		AudioMgr.play_ui()
 		Meta.reset_all()
 	)
-	AudioMgr.play(&"title_sting", 0.0, -6.0)
-	AudioMgr.start_music()
+	AudioMgr.play(&"menu_open", 0.0, -8.0)
+	AudioMgr.start_music(&"title")
 	_refresh_meta()
 	if not Meta.changed.is_connected(_refresh_meta):
 		Meta.changed.connect(_refresh_meta)
@@ -46,11 +50,19 @@ func _refresh_meta() -> void:
 		Meta.points,
 		"" if Meta.points == 1 else "S",
 	]
+	_lock(l2_btn, 2, "LEVEL 2  ·  ARMED FARM")
+	_lock(l3_btn, 3, "LEVEL 3  ·  POLICE")
 
 
-func _on_start() -> void:
+func _lock(btn: Button, idx: int, label: String) -> void:
+	var open := Meta.is_level_unlocked(idx)
+	btn.disabled = not open
+	btn.text = label if open else "%s  (LOCKED)" % label
+
+
+func _start(id: StringName) -> void:
 	AudioMgr.play_ui()
-	Game.start_run()
+	Game.start_run(id)
 
 
 func _on_upgrades() -> void:

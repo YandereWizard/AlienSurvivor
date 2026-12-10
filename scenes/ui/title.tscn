@@ -82,10 +82,20 @@ offset_right = 1100.0
 offset_bottom = 520.0
 theme_override_constants/separation = 14
 
-[node name="Start" type="Button" parent="Menu"]
+[node name="Level1" type="Button" parent="Menu"]
 custom_minimum_size = Vector2(260, 44)
 layout_mode = 2
-text = "START"
+text = "LEVEL 1  ·  THE FARM"
+
+[node name="Level2" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(260, 44)
+layout_mode = 2
+text = "LEVEL 2  ·  ARMED FARM"
+
+[node name="Level3" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(260, 44)
+layout_mode = 2
+text = "LEVEL 3  ·  POLICE"
 
 [node name="Upgrades" type="Button" parent="Menu"]
 custom_minimum_size = Vector2(260, 44)

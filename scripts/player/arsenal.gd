@@ -29,10 +29,13 @@ func _sync_probes() -> void:
 		want = maxi(1, WeaponCatalog.resolve(&"probe").drones)
 	while _probe_drones.size() < want:
 		var s := Sprite2D.new()
-		var path := "res://art/weapons/probe/drone.png"
+		var path := "res://art/fx/drone.png"
+		if not ResourceLoader.exists(path):
+			path = "res://art/weapons/probe/drone.png"
 		if ResourceLoader.exists(path):
 			s.texture = load(path) as Texture2D
 		s.z_index = 5
+		s.scale = Vector2(0.5, 0.5)
 		add_child(s)
 		_probe_drones.append(s)
 	while _probe_drones.size() > want:
@@ -55,6 +58,7 @@ func _sync_emitter(id: StringName, pos: Vector2, tint: Color) -> void:
 		if path != "" and ResourceLoader.exists(path):
 			node.texture = load(path) as Texture2D
 		node.z_index = 5
+		node.scale = Vector2(0.5, 0.5)
 		add_child(node)
 		_emitters[id] = node
 	node.position = pos
@@ -143,6 +147,7 @@ func _fire_bolt(id: StringName, st: WeaponRuntime, origin: Vector2, target: Node
 	}
 	var sfx := &"zap_shot"
 	if id == &"disintegrator":
+		AudioMgr.play(&"disintegrate_charge", 0.06, -8.0)
 		sfx = &"disintegrate"
 	elif id == &"cryo":
 		sfx = &"cryo_shot"

@@ -6,13 +6,13 @@ This is not a content checklist. If the zap is wrong, nothing else counts.
 
 ## Setup (30 seconds)
 
-- [ ] Title shows **PEBBLE-9 / THE ADORABLE INVADER**, Start / **Upgrades** / Settings / Quit.
+- [ ] Title shows **PEBBLE-9 / THE ADORABLE INVADER**, **Level 1 / 2 / 3**, **Upgrades** / Settings / Quit. Level 2–3 start locked.
 - [ ] **Upgrades** is its own screen (level, points, three upgrades) with a **Back** button — not an overlay on the title.
 - [ ] Title shows **player level** and **upgrade points**.
 - [ ] Settings sliders move Master / SFX / Music.
-- [ ] Start drops you on a farm with open space, dirt paths, hay / fences you can walk through.
+- [ ] Level 1 drops you on a **designed farm** (~4×4 screens): farmhouse, red barn, silo, tractor, hay, fences, **several tall cornfields**, trees, trough, scarecrow. Buildings block at **feet**; corn is walk-through.
 - [ ] WASD, arrows, and a gamepad left stick all move Pebble-9. The **Zapper is the only gun in his hand**. Tiny floating emitters appear when you pick Probe / Disintegrator / Cryo.
-- [ ] HUD shows **helmet pips** (five unless you bought Max Health) and a **teal XP bar**. Pebble has an **alien head inside a glass ball**. Cute face. Cracks sit on the **glass**, not the face.
+- [ ] HUD shows **helmet pips** (five unless you bought Max Health) and a **teal XP bar**. Pebble is the **production 192 stack** (body, combo face, glass, HP crack). Cute face. Cracks sit on the **glass**, not the face. Full HP = **no crack**. Left/right is a **flip**. Walk has a **slight bob**.
 
 ## Helmet & HP (let one farmer bonk you)
 
@@ -47,7 +47,7 @@ Stand still and let the Zapper work. Watch **one** farmer die. Then spawn anothe
 ### Stage 2 (hat pop)
 
 - [ ] You can **see the moment** he crosses ~66%.
-- [ ] Hat goes **crooked**, then **pops off**, tumbles, lands.
+- [ ] Hat **pops off as a prop** (run frames bake the hat; Stage 2 uses hatless limp). Tumbles, lands.
 - [ ] He **limps**, wobbles, smokes, yelps. Short freeze + tiny shake.
 
 ### Melee tell
@@ -60,7 +60,7 @@ F1 **Kill finisher override** = Weapon default (or Zapper cooked).
 
 - [ ] Electricity crawls him.
 - [ ] He **flickers** body ↔ **electric-blue cartoon skeleton**.
-- [ ] Then he's **comically charred**: soot-dark, smoke wisps, frazzled hat, dazed wobble.
+- [ ] Then the **cooked frames** play: singed, spiky smoking hair, dazed wobble, then he tips over. Hat and pitchfork **knock off as props**.
 - [ ] He topples / poofs into **blue sparks and ash**. Pitchfork clatters. No gore.
 
 ### Stage 3B — Disintegrator
@@ -94,6 +94,18 @@ Grab Cryo (level-up card) or F1 override = Cryo ice shatter. **Freeze Chance** p
 - [ ] Title **Upgrades** opens a **dedicated scene**: only **Max Health**, **Pickup Radius**, **XP Value**. **Back** returns to the title. Costs and ranks feel data-driven. **Refund** and **Reset** work.
 - [ ] Max Health adds **one helmet pip per rank**, never more than **8**.
 - [ ] F1 **Grant meta XP** / **Reset meta** (title F1 strip or in-run panel).
+
+## Corn, cows, armed / police, Ol' Betsy
+
+- [ ] **Cornfields** are tall rows you can walk through. Stalks fade near Pebble (outline stays readable). Passing rustles. Enemies can burst out of corn. Zaps may pop kernels.
+- [ ] Cows wander, stop, look, moo. They do not chase you. Enemies shove them. Kill = cartoon poof + sad moo. Rare **health pip**. Hold **E** near a cow for a tractor beam (same rare drop).
+- [ ] Level 2: armed farmers **keep distance**, aim-line telegraph, slow warm-orange shots, recoil. Blunderbuss spread / rifle bolt / 3-pellet shotgun.
+- [ ] Level 3: police flank and strafe, **warm-yellow** bursts, tougher. Stage 2 knocks **hat or sunglasses**. Police cars sit at the map edges.
+- [ ] Timer counts down. At 0, **Ol' Betsy** rolls in. Top bar named, **x2 / x3** on later levels. Telegraph: rev + smoke + warm arrows, then a straight charge that plows hay. Double charge / hay spit / summons. Empty bar = stagger + angrier. Kill: bolts + hay, driver yeeted, **victory** + next level unlock.
+
+## Audio
+
+- [ ] Hits have a click + body + tail. Pitch jitters. Combo / XP chime **climbs**. Kill hit-stop has a low thump. Music ducks under big moments. 50 zaps do not turn into a wall of clip.
 
 ## Density (only after the solo kill sings)
 

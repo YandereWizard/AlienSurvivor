@@ -129,6 +129,10 @@ func _try_hit(node: Node) -> void:
 		node.take_hit(_damage, global_position, _chained, _effect, st)
 	_splash_near(node)
 	Vfx.sparks(global_position, 4)
+	if _kind == &"zapper" or _kind == &"disintegrator":
+		var farm := Game.arena as FarmMap
+		if farm and farm.player_in_corn(global_position):
+			Vfx.kernels(global_position, 4)
 	if _pierce_left > 0:
 		_pierce_left -= 1
 		return

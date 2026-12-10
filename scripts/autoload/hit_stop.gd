@@ -39,6 +39,8 @@ func freeze_ms(ms: float) -> void:
 
 func freeze_kill() -> void:
 	freeze_ms(Tuning.data.hitstop_kill_ms)
+	AudioMgr.play(&"hit_thump", 0.04, -4.0)
+	AudioMgr.duck(0.42, 0.45)
 
 
 func freeze_big_hit() -> void:

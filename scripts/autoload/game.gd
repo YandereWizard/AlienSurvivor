@@ -8,6 +8,10 @@ signal player_hurt
 signal kill_registered(combo: int)
 signal xp_changed(current: float, needed: float, run_level: int)
 signal level_up_queued
+signal boss_hp_changed(current: float, per_bar: float, bar_index: int, bars: int)
+signal boss_spawned(boss: Node)
+signal boss_phase(bar_index: int, bars: int)
+signal run_won
 
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
 const GAME_SCENE := "res://scenes/game/game.tscn"
@@ -30,7 +34,10 @@ var player: Node2D
 var arena: Node2D
 var is_run_active: bool = false
 var is_dead: bool = false
+var run_cleared: bool = false
 var _run_clock_paused: bool = false
+var selected_level_id: StringName = &"level_1"
+var current_level: LevelData
 
 var run_loadout: Dictionary = {}
 var run_xp: float = 0.0
@@ -47,7 +54,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not is_run_active or is_dead or _run_clock_paused:
+	if not is_run_active or is_dead or run_cleared or _run_clock_paused:
 		return
 	if get_tree().paused:
 		return
@@ -64,13 +71,23 @@ func _process(delta: float) -> void:
 			run_stats_changed.emit()
 
 
-func start_run() -> void:
+func start_run(level_id: StringName = &"") -> void:
+	if level_id != &"":
+		selected_level_id = level_id
+	current_level = LevelCatalog.get_data(selected_level_id)
+	if current_level == null:
+		current_level = LevelCatalog.get_data(&"level_1")
+		selected_level_id = &"level_1"
+	if current_level:
+		Tuning.data.arena_size = current_level.arena_size
+		Tuning.data.max_alive = current_level.max_alive
 	run_time = 0.0
 	kills = 0
 	best_combo = 0
 	combo = 0
 	combo_timer = 0.0
 	is_dead = false
+	run_cleared = false
 	is_run_active = true
 	god_mode = false
 	player = null
@@ -88,6 +105,7 @@ func start_run() -> void:
 func go_title() -> void:
 	is_run_active = false
 	is_dead = false
+	run_cleared = false
 	player = null
 	get_tree().paused = false
 	Engine.time_scale = 1.0
@@ -270,12 +288,23 @@ func combo_mood() -> StringName:
 
 
 func notify_death() -> void:
-	if is_dead:
+	if is_dead or run_cleared:
 		return
 	is_dead = true
 	is_run_active = false
 	award_meta_from_run()
 	player_died.emit()
+
+
+func notify_victory() -> void:
+	if is_dead or run_cleared:
+		return
+	run_cleared = true
+	is_run_active = false
+	award_meta_from_run()
+	if current_level:
+		Meta.unlock_next(current_level.id)
+	run_won.emit()
 
 
 func time_string() -> String:

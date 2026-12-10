@@ -1,0 +1,107 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/victory_screen.gd" id="1_win"]
+
+[node name="VictoryScreen" type="CanvasLayer"]
+process_mode = 3
+layer = 25
+script = ExtResource("1_win")
+
+[node name="Dim" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.145098, 0.207843, 0.298039, 0.82)
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -260.0
+offset_right = 300.0
+offset_bottom = 260.0
+
+[node name="Headline" type="Label" parent="Root"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 64.0
+theme_override_colors/font_color = Color(0.952941, 0.780392, 0.368627, 1)
+theme_override_colors/font_outline_color = Color(0.145098, 0.207843, 0.298039, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 36
+text = "LEVEL CLEAR"
+horizontal_alignment = 1
+
+[node name="Summary" type="VBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -80.0
+offset_right = 200.0
+offset_bottom = 80.0
+theme_override_constants/separation = 8
+
+[node name="Time" type="Label" parent="Root/Summary"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "TIME  00:00"
+horizontal_alignment = 1
+
+[node name="Kills" type="Label" parent="Root/Summary"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.317647, 0.74902, 0.705882, 1)
+theme_override_font_sizes/font_size = 22
+text = "FARMERS ZAPPED  0"
+horizontal_alignment = 1
+
+[node name="Combo" type="Label" parent="Root/Summary"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.952941, 0.780392, 0.368627, 1)
+theme_override_font_sizes/font_size = 22
+text = "BEST COMBO  x0"
+horizontal_alignment = 1
+
+[node name="Meta" type="Label" parent="Root/Summary"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "META XP  +0"
+horizontal_alignment = 1
+
+[node name="Unlock" type="Label" parent="Root/Summary"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.952941, 0.780392, 0.368627, 1)
+theme_override_font_sizes/font_size = 18
+text = "UNLOCKED  Level 2"
+horizontal_alignment = 1
+
+[node name="Menu" type="VBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -130.0
+offset_top = -120.0
+offset_right = 130.0
+offset_bottom = -10.0
+theme_override_constants/separation = 12
+
+[node name="Retry" type="Button" parent="Root/Menu"]
+custom_minimum_size = Vector2(260, 44)
+layout_mode = 2
+text = "RETRY"
+
+[node name="Title" type="Button" parent="Root/Menu"]
+custom_minimum_size = Vector2(260, 44)
+layout_mode = 2
+text = "TITLE SCREEN"

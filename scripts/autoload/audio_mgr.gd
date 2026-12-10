@@ -1,9 +1,12 @@
 extends Node
-## Autoload `AudioMgr` — pooled one-shot SFX on the SFX bus.
+## Pooled SFX with per-id voice caps, streak pitch, and music ducking.
 
 const SFX := {
 	&"zap_shot": "res://audio/sfx/zap_shot.wav",
+	&"zap_chain": "res://audio/sfx/zap_chain.wav",
+	&"zap_shock": "res://audio/sfx/zap_shock.wav",
 	&"hit": "res://audio/sfx/hit.wav",
+	&"hit_thump": "res://audio/sfx/hit_thump.wav",
 	&"hat_pop": "res://audio/sfx/hat_pop.wav",
 	&"electric_burst": "res://audio/sfx/electric_burst.wav",
 	&"farmer_yelp": "res://audio/sfx/farmer_yelp.wav",
@@ -12,10 +15,13 @@ const SFX := {
 	&"pitchfork_jab": "res://audio/sfx/pitchfork_jab.wav",
 	&"player_hurt": "res://audio/sfx/player_hurt.wav",
 	&"ui_click": "res://audio/sfx/ui_click.wav",
+	&"menu_open": "res://audio/sfx/menu_open.wav",
 	&"kill_pop": "res://audio/sfx/kill_pop.wav",
 	&"title_sting": "res://audio/sfx/title_sting.wav",
 	&"glass_crack": "res://audio/sfx/glass_crack.wav",
 	&"disintegrate": "res://audio/sfx/disintegrate.wav",
+	&"disintegrate_charge": "res://audio/sfx/disintegrate_charge.wav",
+	&"disintegrate_crumble": "res://audio/sfx/disintegrate_crumble.wav",
 	&"cooked": "res://audio/sfx/cooked.wav",
 	&"ice_shatter": "res://audio/sfx/ice_shatter.wav",
 	&"freeze": "res://audio/sfx/freeze.wav",
@@ -24,12 +30,46 @@ const SFX := {
 	&"meta_fill": "res://audio/sfx/meta_fill.wav",
 	&"cryo_shot": "res://audio/sfx/cryo_shot.wav",
 	&"probe_shot": "res://audio/sfx/probe_shot.wav",
+	&"probe_impact": "res://audio/sfx/probe_impact.wav",
+	&"gun_pop": "res://audio/sfx/gun_pop.wav",
+	&"gun_boing": "res://audio/sfx/gun_boing.wav",
+	&"police_whistle": "res://audio/sfx/police_whistle.wav",
+	&"police_radio": "res://audio/sfx/police_radio.wav",
+	&"stun": "res://audio/sfx/stun.wav",
+	&"cow_moo": "res://audio/sfx/cow_moo.wav",
+	&"cow_moo_sad": "res://audio/sfx/cow_moo_sad.wav",
+	&"corn_rustle": "res://audio/sfx/corn_rustle.wav",
+	&"tractor_rev": "res://audio/sfx/tractor_rev.wav",
+	&"tractor_charge": "res://audio/sfx/tractor_charge.wav",
+	&"boss_defeat": "res://audio/sfx/boss_defeat.wav",
+	&"victory": "res://audio/sfx/victory.wav",
+	&"beam": "res://audio/sfx/beam.wav",
+}
+
+const CAP := {
+	&"hit": 6,
+	&"gun_pop": 4,
+	&"zap_shot": 5,
+	&"xp_pickup": 4,
+	&"corn_rustle": 2,
+	&"kill_pop": 4,
+	&"cow_moo": 2,
+}
+
+const MUSIC := {
+	&"title": "res://audio/music/title_theme.wav",
+	&"farm": "res://audio/music/farm_chase.wav",
+	&"police": "res://audio/music/police_chase.wav",
 }
 
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _cursor: int = 0
+var _voices: Dictionary = {}
 var _music: AudioStreamPlayer
+var _duck_left: float = 0.0
+var _duck_to: float = 1.0
+var _music_id: StringName = &""
 
 
 func _ready() -> void:
@@ -39,7 +79,7 @@ func _ready() -> void:
 		var s: AudioStream = load(SFX[key])
 		if s:
 			_streams[key] = s
-	for i in 16:
+	for i in 20:
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
 		p.max_polyphony = 1
@@ -47,45 +87,111 @@ func _ready() -> void:
 		_players.append(p)
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
-	_music.stream = load("res://audio/music/farm_hum.wav")
 	_music.autoplay = false
 	add_child(_music)
 
 
+func _process(delta: float) -> void:
+	if _duck_left <= 0.0:
+		return
+	_duck_left -= delta
+	var u := clampf(_duck_left / 0.55, 0.0, 1.0)
+	var lin := lerpf(Game.music_volume, Game.music_volume * _duck_to, u)
+	_set_music_lin(lin)
+	if _duck_left <= 0.0:
+		_set_music_lin(Game.music_volume)
+
+
 func play(id: StringName, pitch_var: float = 0.08, volume_db: float = 0.0) -> void:
+	_play(id, pitch_var, volume_db, 1.0)
+
+
+func play_streak(id: StringName, streak: int, pitch_var: float = 0.04, volume_db: float = 0.0) -> void:
+	var climb := 1.0 + minf(float(streak), 12.0) * 0.035
+	_play(id, pitch_var, volume_db, climb)
+
+
+func play_at(id: StringName, at: Vector2, pitch_var: float = 0.08, volume_db: float = 0.0) -> void:
+	var extra := 0.0
+	if Game.player:
+		var d: float = at.distance_to(Game.player.global_position)
+		extra = clampf((d - 80.0) / 900.0, 0.0, 1.0) * -12.0
+	_play(id, pitch_var, volume_db + extra, 1.0)
+
+
+func _play(id: StringName, pitch_var: float, volume_db: float, pitch_mul: float) -> void:
 	var stream: AudioStream = _streams.get(id)
 	if stream == null:
+		return
+	var cap := int(CAP.get(id, 8))
+	var live := int(_voices.get(id, 0))
+	if live >= cap:
 		return
 	var p := _players[_cursor]
 	_cursor = (_cursor + 1) % _players.size()
 	p.stop()
 	p.stream = stream
-	p.pitch_scale = randf_range(1.0 - pitch_var, 1.0 + pitch_var)
-	p.volume_db = volume_db
+	p.pitch_scale = clampf((randf_range(1.0 - pitch_var, 1.0 + pitch_var)) * pitch_mul, 0.7, 1.55)
+	p.volume_db = volume_db + randf_range(-1.2, 0.6)
 	p.play()
+	_voices[id] = live + 1
+	var dur := 0.2
+	if stream is AudioStreamWAV:
+		var wav := stream as AudioStreamWAV
+		if wav.mix_rate > 0:
+			var ch := 2 if wav.stereo else 1
+			dur = maxf(0.08, float(wav.data.size()) / float(wav.mix_rate * ch * 2))
+	get_tree().create_timer(0.22).timeout.connect(func() -> void:
+		_voices[id] = maxi(int(_voices.get(id, 1)) - 1, 0)
+	, CONNECT_ONE_SHOT)
 
 
 func play_ui() -> void:
 	play(&"ui_click", 0.02, -4.0)
 
 
-func start_music() -> void:
-	if _music.stream and not _music.playing:
-		_music.play()
+func start_music(kind: StringName = &"") -> void:
+	if kind == &"":
+		if get_tree().current_scene and String(get_tree().current_scene.scene_file_path).find("title") >= 0:
+			kind = &"title"
+		elif Game.current_level:
+			kind = Game.current_level.music_id
+		else:
+			kind = &"farm"
+	if kind == _music_id and _music.playing:
+		return
+	_music_id = kind
+	var path: String = MUSIC.get(kind, MUSIC[&"farm"])
+	if not ResourceLoader.exists(path):
+		path = "res://audio/music/farm_hum.wav"
+	_music.stream = load(path)
+	_music.play()
+	_set_music_lin(Game.music_volume)
 
 
 func stop_music() -> void:
 	_music.stop()
+	_music_id = &""
+
+
+func duck(to_linear: float = 0.45, seconds: float = 0.55) -> void:
+	_duck_to = clampf(to_linear, 0.15, 1.0)
+	_duck_left = maxf(_duck_left, seconds)
+
+
+func _set_music_lin(lin: float) -> void:
+	var idx := AudioServer.get_bus_index("Music")
+	if idx < 0:
+		return
+	var v := clampf(lin, 0.0, 1.0)
+	AudioServer.set_bus_volume_db(idx, linear_to_db(v) if v > 0.001 else -80.0)
 
 
 func _ensure_buses() -> void:
-	if AudioServer.get_bus_index("SFX") == -1:
+	for bus in ["SFX", "Music"]:
+		if AudioServer.get_bus_index(bus) >= 0:
+			continue
 		AudioServer.add_bus()
 		var i := AudioServer.bus_count - 1
-		AudioServer.set_bus_name(i, "SFX")
-		AudioServer.set_bus_send(i, "Master")
-	if AudioServer.get_bus_index("Music") == -1:
-		AudioServer.add_bus()
-		var i := AudioServer.bus_count - 1
-		AudioServer.set_bus_name(i, "Music")
+		AudioServer.set_bus_name(i, bus)
 		AudioServer.set_bus_send(i, "Master")

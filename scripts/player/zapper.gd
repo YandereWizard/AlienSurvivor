@@ -12,7 +12,13 @@ var _target: Node2D
 
 func _ready() -> void:
 	flash.visible = false
-	sprite.texture = load("res://art/weapons/zapper/zapper.png")
+	var gun := "res://art/characters/pebble9/zapper.png"
+	if not ResourceLoader.exists(gun):
+		gun = "res://art/weapons/zapper/zapper.png"
+	sprite.texture = load(gun)
+	sprite.centered = true
+	# 128x128, pivot (64,64) = center. Muzzle tip (100, 49) → (36, -15).
+	muzzle.position = Vector2(36, -15)
 
 
 func _physics_process(delta: float) -> void:
@@ -28,7 +34,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		rotation = lerp_angle(rotation, 0.0 if get_parent().scale.x >= 0.0 else PI, 0.15)
 
-	scale.y = 1.0 if absf(wrapf(rotation, -PI, PI)) < PI * 0.5 else -1.0
+	# 2x art is scaled on the node; flip_v for left aim so we don't undo that scale.
+	sprite.flip_v = absf(wrapf(rotation, -PI, PI)) >= PI * 0.5
 
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	if _target and _cooldown <= 0.0:
@@ -70,7 +77,7 @@ func _chain_from(first: Node2D, st: WeaponRuntime) -> void:
 		var hop := func() -> void:
 			if is_instance_valid(to):
 				Vfx.chain_arc(from_pos, to.global_position)
-				AudioMgr.play(&"zap_shot", 0.08, -8.0)
+				AudioMgr.play(&"zap_chain", 0.08, -8.0)
 				if to.has_method("take_hit"):
 					to.take_hit(dmg, from_pos, true, &"cooked", _status(st))
 		get_tree().create_timer(0.04 * float(i + 1), true, false, true).timeout.connect(hop, CONNECT_ONE_SHOT)

@@ -75,7 +75,9 @@ extends Resource
 @export var wave_ramp_seconds: float = 180.0
 @export var max_alive: int = 56
 @export var spawn_margin: float = 56.0
-@export var arena_size: float = 2200.0
+@export var arena_size: float = 3840.0
+@export var boss_hp_per_bar: float = 420.0
+@export var boss_telegraph: float = 0.8
 
 @export_group("XP")
 @export var xp_base: float = 12.0

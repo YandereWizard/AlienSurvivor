@@ -39,6 +39,9 @@ const SLIDERS := [
 	["Mood Smug at", "combo_smug", 5.0, 80.0, 1.0],
 	["Mood Evil at", "combo_evil", 10.0, 120.0, 1.0],
 	["Max Alive", "max_alive", 1.0, 80.0, 1.0],
+	["Level timer s", "wave_ramp_seconds", 20.0, 400.0, 1.0],
+	["Boss HP / bar", "boss_hp_per_bar", 80.0, 1200.0, 10.0],
+	["Boss telegraph", "boss_telegraph", 0.3, 1.6, 0.05],
 ]
 
 @onready var list: VBoxContainer = $Root/Scroll/List
@@ -87,7 +90,20 @@ func _build() -> void:
 	meta_row.add_child(_btn("Reset meta", func() -> void:
 		Meta.reset_all()
 	))
+	meta_row.add_child(_btn("Unlock levels", func() -> void:
+		Meta.unlock_all()
+	))
 	list.add_child(meta_row)
+	var boss_row := HBoxContainer.new()
+	boss_row.add_child(_btn("Summon Betsy", func() -> void:
+		if _spawner:
+			_spawner.spawn_boss()
+	))
+	boss_row.add_child(_btn("Skip to boss", func() -> void:
+		if Game.current_level:
+			Game.run_time = Game.current_level.duration
+	))
+	list.add_child(boss_row)
 
 	for spec in SLIDERS:
 		_add_slider(String(spec[0]), String(spec[1]), float(spec[2]), float(spec[3]), float(spec[4]))

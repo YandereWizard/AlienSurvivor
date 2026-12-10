@@ -42,23 +42,41 @@ func _run() -> void:
 	_check(errors, Tuning.data.stun_time > 0.0, "stun duration tunable")
 
 	for path in [
+		"res://art/characters/pebble9/body_idle_0.png",
+		"res://art/characters/pebble9/body_walk_0.png",
 		"res://art/characters/pebble9/head.png",
 		"res://art/characters/pebble9/helmet_glass.png",
 		"res://art/characters/pebble9/helmet_crack_1.png",
+		"res://art/characters/pebble9/helmet_crack_5.png",
 		"res://art/characters/pebble9/face_cute.png",
+		"res://art/characters/pebble9/zapper.png",
 		"res://art/characters/farmer/pitchfork.png",
-		"res://art/characters/farmer/skeleton_blue_0.png",
-		"res://art/characters/farmer/skeleton_green_0.png",
-		"res://art/vfx/gem_small.png",
-		"res://art/vfx/gem_large.png",
+		"res://art/characters/farmer/hat.png",
+		"res://art/characters/farmer/cooked_0.png",
+		"res://art/characters/farmer/skeleton_blue.png",
+		"res://art/characters/farmer/skeleton_green.png",
+		"res://art/characters/farmer/stage2_run_0.png",
+		"res://art/fx/xp_gem_s.png",
+		"res://art/fx/xp_gem_l.png",
+		"res://art/fx/health_pickup.png",
+		"res://art/fx/drone.png",
+		"res://art/fx/disintegrator_emitter.png",
+		"res://art/fx/cryo_emitter.png",
 		"res://art/vfx/stun_star.png",
 		"res://art/vfx/mark.png",
-		"res://art/weapons/probe/drone.png",
-		"res://art/weapons/disintegrator/emitter.png",
-		"res://art/weapons/cryo/emitter.png",
 		"res://audio/sfx/level_up.wav",
 		"res://audio/sfx/pitchfork_jab.wav",
 		"res://audio/sfx/ice_shatter.wav",
+		"res://art/world/corn_stalk_0.png",
+		"res://art/world/barn.png",
+		"res://art/characters/tractor/body.png",
+		"res://art/characters/cow/idle_0.png",
+		"res://art/characters/farmer/rifle.png",
+		"res://art/characters/police/sunglasses.png",
+		"res://audio/music/farm_chase.wav",
+		"res://audio/music/title_theme.wav",
+		"res://audio/sfx/tractor_charge.wav",
+		"res://audio/sfx/boss_defeat.wav",
 	]:
 		_check(errors, ResourceLoader.exists(path), "exists %s" % path)
 
@@ -90,6 +108,9 @@ func _run() -> void:
 	world.add_child(pebble)
 	_check(errors, pebble != null and pebble.hp == 5.0, "Pebble-9 starts at 5 HP")
 	_check(errors, pebble.head != null and pebble.helmet_glass != null and pebble.helmet_crack != null, "head / glass / crack layers")
+	_check(errors, is_equal_approx(pebble.visual.scale.x, 0.5), "Pebble 2x art scaled to 0.5")
+	_check(errors, is_equal_approx(pebble.face.offset.y, -94.0), "Pebble feet anchor (96,190) on 192 canvas")
+	_check(errors, pebble.head.visible == false, "Face is the full head; old Head layer hidden")
 	_check(errors, pebble.helmet_crack.visible == false, "cracks hidden at full HP")
 	var face_before := pebble.face.texture
 	var mood_before := pebble._mood
@@ -142,6 +163,11 @@ func _run() -> void:
 	world.add_child(farmer)
 	farmer.reset_farmer()
 	_check(errors, farmer.pitchfork != null, "pitchfork node")
+	_check(errors, is_equal_approx(farmer.visual.scale.x, 0.5), "farmer 2x art scaled to 0.5")
+	_check(errors, is_equal_approx(farmer.body.offset.y, -115.0), "farmer feet anchor (117,273)")
+	_check(errors, farmer.hat.visible == false and farmer.pitchfork.visible == false, "melee hat/fork baked; overlays used as props")
+	_check(errors, farmer.body.sprite_frames.has_animation("cooked") and farmer.body.sprite_frames.get_frame_count("cooked") >= 3, "cooked frames loaded")
+	_check(errors, farmer._skel_blue != null and farmer._skel_green != null, "blue + green skeleton sheets")
 	var max_hp := farmer.hp
 	farmer.take_hit(max_hp * 0.15, Vector2.LEFT)
 	_check(errors, farmer.damage_stage() == 1, "stage 1 nick")
@@ -180,6 +206,55 @@ func _run() -> void:
 	var title_src := FileAccess.get_file_as_string("res://scenes/ui/title.tscn")
 	_check(errors, title_src.find("UpgradesScreen") < 0, "title does not instance Upgrades overlay")
 	_check(errors, Game.UPGRADES_SCENE == "res://scenes/ui/upgrades.tscn", "Game.go_upgrades scene path")
+
+	var l1 := LevelCatalog.get_data(&"level_1")
+	var l2 := LevelCatalog.get_data(&"level_2")
+	var l3 := LevelCatalog.get_data(&"level_3")
+	_check(errors, l1 != null and l1.boss_bars == 1 and l1.mix_ids.has(&"farmer"), "level 1 pitchfork + 1 bar")
+	_check(errors, l2 != null and l2.boss_bars == 2 and l2.mix_ids.has(&"rifle"), "level 2 armed + 2 bars")
+	_check(errors, l3 != null and l3.boss_bars == 3 and l3.show_police_cars, "level 3 police + 3 bars")
+	Meta.reset_all()
+	_check(errors, Meta.is_level_unlocked(1) and not Meta.is_level_unlocked(2), "level 2 locked at start")
+	Meta.unlock_next(&"level_1")
+	_check(errors, Meta.is_level_unlocked(2), "clearing L1 unlocks L2")
+	Meta.reset_all()
+
+	var rifle := load("res://data/enemies/rifle.tres") as EnemyData
+	_check(errors, rifle != null and rifle.role == &"gun" and rifle.gun_kind == &"rifle", "rifle farmer data")
+	var cop := load("res://data/enemies/police.tres") as EnemyData
+	_check(errors, cop != null and cop.role == &"police" and cop.burst >= 2, "police burst data")
+
+	var gunner := (load("res://scenes/entities/farmer.tscn") as PackedScene).instantiate() as Farmer
+	world.add_child(gunner)
+	gunner.configure(rifle, Callable())
+	gunner.reset_farmer()
+	_check(errors, gunner._role == &"gun", "gunner kit applied")
+
+	var boss := (load("res://scenes/entities/tractor_boss.tscn") as PackedScene).instantiate() as TractorBoss
+	world.add_child(boss)
+	boss.bars = 3
+	boss.hp_per_bar = 50.0
+	boss.hp = 50.0
+	boss.bar_index = 0
+	boss.take_hit(50.0, Vector2.LEFT)
+	_check(errors, boss.bar_index == 1 and boss.hp > 0.0 and not boss._dying, "boss bar 1→2 phase shift")
+	boss.queue_free()
+
+	var cow := (load("res://scenes/entities/cow.tscn") as PackedScene).instantiate() as Cow
+	world.add_child(cow)
+	cow.take_hit(99.0, Vector2.LEFT)
+	_check(errors, cow._dead, "cow poofs without gore")
+
+	var farm := FarmMap.new()
+	world.add_child(farm)
+	farm.build(800.0, false)
+	_check(errors, farm.corn_fields.size() >= 3, "farm has several corn patches")
+	_check(errors, not farm.barn_doors.is_empty(), "barn door spawn points")
+
+	var title_lv := FileAccess.get_file_as_string("res://scenes/ui/title.tscn")
+	_check(errors, title_lv.find("Level1") >= 0 and title_lv.find("Level3") >= 0, "title has 3 level buttons")
+	_check(errors, ResourceLoader.exists("res://scenes/ui/victory_screen.tscn"), "victory screen exists")
+	_check(errors, FileAccess.file_exists("res://art/SPRITES.md"), "production SPRITES.md present")
 
 	AudioMgr.play(&"glass_crack", 0.0, -8.0)
 	AudioMgr.play(&"level_up", 0.0, -8.0)

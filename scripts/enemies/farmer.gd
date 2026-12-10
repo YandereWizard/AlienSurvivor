@@ -2,7 +2,7 @@ class_name Farmer
 extends CharacterBody2D
 ## Pitchfork farmer — wind-up then a forward jab. Cartoon deaths only.
 
-enum Phase { CHASE, WINDUP, JAB, STAGGER, DYING }
+enum Phase { CHASE, WINDUP, JAB, AIM, FIRE, STRAFE, STAGGER, DYING }
 
 const FRAMES_DIR := "res://art/characters/farmer"
 const HAT_TEX := "res://art/characters/farmer/hat.png"
@@ -10,6 +10,15 @@ const HAT_CROOKED := "res://art/characters/farmer/hat_crooked.png"
 const HAT_FRAZZLED := "res://art/characters/farmer/hat_frazzled.png"
 const FORK_TEX := "res://art/characters/farmer/pitchfork.png"
 const ICE_TEX := "res://art/characters/farmer/ice_overlay.png"
+const ART_SCALE := 0.5
+const CANVAS := Vector2(234, 316)
+const ANCHOR := Vector2(117, 273)
+const GUN_TEX := {
+	&"blunderbuss": "res://art/characters/farmer/blunderbuss.png",
+	&"rifle": "res://art/characters/farmer/rifle.png",
+	&"shotgun": "res://art/characters/farmer/shotgun.png",
+	&"pistol": "res://art/characters/police/pistol.png",
+}
 
 @onready var visual: Node2D = $Visual
 @onready var body: AnimatedSprite2D = $Visual/Body
@@ -20,6 +29,8 @@ const ICE_TEX := "res://art/characters/farmer/ice_overlay.png"
 @onready var ice: Sprite2D = $Visual/Ice
 @onready var stun_fx: Sprite2D = $Visual/Stun
 @onready var mark_fx: Sprite2D = $Visual/Mark
+@onready var shades: Sprite2D = get_node_or_null("Visual/Sunglasses")
+@onready var aim_line: Line2D = get_node_or_null("AimLine")
 @onready var shadow: Sprite2D = $Shadow
 @onready var hurtbox: Area2D = $Hurtbox
 
@@ -55,6 +66,13 @@ var _cooked: bool = false
 var _xp_dropped: bool = false
 var _stun_left: float = 0.0
 var _marked: bool = false
+var _role: StringName = &"melee"
+var _gun_kind: StringName = &""
+var _aim_left: float = 0.0
+var _burst_left: int = 0
+var _flank: Vector2 = Vector2.ZERO
+var _shades_on: bool = false
+var _flip: bool = false
 
 
 func _ready() -> void:
@@ -66,27 +84,33 @@ func _ready() -> void:
 	_setup_shader()
 	if data == null:
 		data = load("res://data/enemies/farmer.tres") as EnemyData
+	if aim_line:
+		aim_line.visible = false
+		aim_line.width = 2.0
+		aim_line.default_color = Color(0.95, 0.48, 0.22, 0.9)
 	reset_farmer()
 
 
 func _setup_frames() -> void:
 	body.sprite_frames = FrameSheets.from_folder(FRAMES_DIR, {
-		"idle": [4, 5.0],
-		"run": [6, 12.0],
-		"limp": [6, 9.0],
-		"windup": [4, 10.0],
-		"jab": [4, 16.0],
-		"swing": [4, 14.0],
-		"stagger": [3, 10.0],
-		"twitch": [4, 16.0],
-	}, {"windup": false, "jab": false, "swing": false, "stagger": false})
+		"idle": [6, 6.0, "run"],
+		"run": [6, 10.0],
+		"limp": [6, 8.0, "stage2_run"],
+		"windup": [3, 10.0],
+		"jab": [3, 14.0],
+		"swing": [3, 14.0, "jab"],
+		"stagger": [2, 12.0, "hit"],
+		"twitch": [2, 12.0, "hit"],
+		"cooked": [3, 6.0],
+	}, {"windup": false, "jab": false, "swing": false, "stagger": false, "cooked": false})
+	visual.scale = Vector2(ART_SCALE, ART_SCALE)
+	FrameSheets.apply_feet(body, CANVAS, ANCHOR)
+	FrameSheets.apply_feet(skeleton, CANVAS, ANCHOR)
+	FrameSheets.apply_feet(lightning, CANVAS, ANCHOR)
 	lightning.sprite_frames = FrameSheets.from_folder(FRAMES_DIR, {"lightning": [4, 18.0]})
-	_skel_zap = FrameSheets.from_folder(FRAMES_DIR, {"skeleton": [4, 14.0]})
-	_skel_green = FrameSheets.from_folder(FRAMES_DIR, {"skeleton_green": [4, 16.0]})
-	if ResourceLoader.exists("res://art/characters/farmer/skeleton_blue_0.png"):
-		_skel_blue = FrameSheets.from_folder(FRAMES_DIR, {"skeleton_blue": [4, 16.0]})
-	else:
-		_skel_blue = _skel_zap
+	_skel_blue = FrameSheets.from_folder(FRAMES_DIR, {"skeleton_blue": [1, 12.0]})
+	_skel_green = FrameSheets.from_folder(FRAMES_DIR, {"skeleton_green": [1, 12.0]})
+	_skel_zap = _skel_blue
 	skeleton.sprite_frames = _skel_blue
 	hat.texture = load(HAT_TEX)
 	pitchfork.texture = load(FORK_TEX)
@@ -124,8 +148,18 @@ func configure(p_data: EnemyData, on_rest: Callable) -> void:
 func reset_farmer() -> void:
 	var t := Tuning.data
 	max_hp = t.farmer_max_hp
+	if data:
+		_role = data.role
+		_gun_kind = data.gun_kind
+		if _role != &"melee":
+			max_hp = data.max_hp
+		max_hp *= data.hp_scale
+	var lv := Game.current_level
+	if lv:
+		max_hp *= lv.hp_mult
 	hp = max_hp
 	phase = Phase.CHASE
+	_apply_kit()
 	_stage = 1
 	_stagger_left = 0.0
 	_windup_left = 0.0
@@ -148,19 +182,25 @@ func reset_farmer() -> void:
 	_xp_dropped = false
 	_stun_left = 0.0
 	_marked = false
+	_aim_left = 0.0
+	_burst_left = 0
+	_shades_on = false
+	_flank = Vector2.RIGHT.rotated(float(get_instance_id() % 7) * 0.9) * randf_range(70.0, 120.0)
 	visible = true
 	modulate = Color.WHITE
 	scale = Vector2.ONE
 	visual.modulate = Color.WHITE
 	visual.rotation = 0.0
-	visual.scale = Vector2.ONE
-	hat.visible = true
+	visual.scale = Vector2(ART_SCALE, ART_SCALE)
+	_flip = false
+	_apply_flip()
 	hat.texture = load(HAT_TEX)
 	hat.rotation = 0.0
-	hat.position = Vector2(0, -22)
-	pitchfork.visible = true
-	pitchfork.position = Vector2(14, -4)
+	hat.position = Vector2(0, -88)
+	hat.visible = false
+	pitchfork.position = Vector2(28, -8)
 	pitchfork.rotation = -0.35
+	_sync_prop_overlays()
 	lightning.visible = false
 	skeleton.visible = false
 	ice.visible = false
@@ -197,7 +237,7 @@ func is_stunned() -> bool:
 
 
 func is_elite() -> bool:
-	return false
+	return data != null and data.elite
 
 
 func apply_stun(seconds: float = -1.0) -> void:
@@ -205,7 +245,7 @@ func apply_stun(seconds: float = -1.0) -> void:
 	_stun_left = maxf(_stun_left, dur)
 	if stun_fx:
 		stun_fx.visible = true
-	AudioMgr.play(&"hit", 0.04, -4.0)
+	AudioMgr.play(&"stun", 0.04, -4.0)
 
 
 func take_hit(amount: float, from: Vector2, chained: bool = false, effect: StringName = &"cooked", status: Dictionary = {}) -> void:
@@ -291,10 +331,13 @@ func _enter_stage2(_dir: Vector2) -> void:
 	Vfx.smoke(global_position + Vector2(0, -6), Tuning.data.stage2_smoke)
 	AudioMgr.play(&"farmer_yelp", 0.1)
 	_hat_popping = true
-	hat.texture = load(HAT_CROOKED)
-	hat.rotation = -0.45
-	var delay := Tuning.data.stage2_hat_pop_delay
-	get_tree().create_timer(delay, true, false, true).timeout.connect(_pop_hat, CONNECT_ONE_SHOT)
+	if _shades_on and shades:
+		var delay_s := Tuning.data.stage2_hat_pop_delay
+		get_tree().create_timer(delay_s, true, false, true).timeout.connect(_pop_shades, CONNECT_ONE_SHOT)
+	else:
+		var delay := Tuning.data.stage2_hat_pop_delay
+		get_tree().create_timer(delay, true, false, true).timeout.connect(_pop_hat, CONNECT_ONE_SHOT)
+		body.play("limp")
 	if _fx_mat:
 		_fx_mat.set_shader_parameter("tint_amount", 0.55)
 		_fx_mat.set_shader_parameter("tint_color", Color(0.95, 0.72, 0.78, 1))
@@ -307,8 +350,9 @@ func _pop_hat() -> void:
 	hat.visible = false
 	_hat_popping = false
 	AudioMgr.play(&"hat_pop", 0.06)
-	_spawn_prop(load(HAT_TEX) as Texture2D, hat.global_position, Vector2.UP.rotated(randf_range(-0.6, 0.6)), 210.0)
-	Vfx.smoke(hat.global_position, 3)
+	var hat_pos := global_position + Vector2(0, -48)
+	_spawn_prop(load(HAT_TEX) as Texture2D, hat_pos, Vector2.UP.rotated(randf_range(-0.6, 0.6)), 210.0)
+	Vfx.smoke(hat_pos, 3)
 
 
 func _resolve_effect() -> StringName:
@@ -357,14 +401,12 @@ func _drop_xp() -> void:
 
 
 func _begin_cooked() -> void:
-	lightning.visible = true
-	lightning.play("lightning")
+	lightning.visible = false
+	_pose_hit()
 	skeleton.sprite_frames = _skel_blue
 	skeleton.visible = true
 	if skeleton.sprite_frames and skeleton.sprite_frames.has_animation("skeleton_blue"):
 		skeleton.play("skeleton_blue")
-	elif skeleton.sprite_frames and skeleton.sprite_frames.has_animation("skeleton"):
-		skeleton.play("skeleton")
 	if _fx_mat:
 		_fx_mat.set_shader_parameter("lightning", 1.0)
 		_fx_mat.set_shader_parameter("flash", 0.4)
@@ -382,20 +424,17 @@ func _begin_cooked_char() -> void:
 	skeleton.visible = false
 	body.visible = true
 	visual.position = Vector2.ZERO
-	# Soot-dark, frazzled hat, dazed wobble.
-	visual.modulate = Color(0.28, 0.26, 0.24, 1)
+	visual.modulate = Color.WHITE
+	hat.visible = false
 	if _fx_mat:
 		_fx_mat.set_shader_parameter("lightning", 0.0)
 		_fx_mat.set_shader_parameter("flash", 0.0)
-		_fx_mat.set_shader_parameter("tint_amount", 0.7)
-		_fx_mat.set_shader_parameter("tint_color", Color(0.18, 0.16, 0.16, 1))
-	if _hat_on:
-		hat.visible = true
-		if ResourceLoader.exists(HAT_FRAZZLED):
-			hat.texture = load(HAT_FRAZZLED) as Texture2D
-		hat.rotation = 0.5
+		_fx_mat.set_shader_parameter("tint_amount", 0.0)
+	if body.sprite_frames and body.sprite_frames.has_animation("cooked"):
+		body.play("cooked")
 	Vfx.smoke(global_position + Vector2(0, -10), 6)
 	AudioMgr.play(&"cooked", 0.05, -2.0)
+	AudioMgr.play(&"zap_shock", 0.04, -6.0)
 	var cooked_t := Tuning.data.cooked_time
 	_cooked_wobble(cooked_t)
 	get_tree().create_timer(cooked_t, true, false, true).timeout.connect(_finish_kill.bind(&"cooked"), CONNECT_ONE_SHOT)
@@ -414,14 +453,12 @@ func _cooked_wobble(remaining: float) -> void:
 
 
 func _begin_electric() -> void:
-	lightning.visible = true
-	lightning.play("lightning")
+	lightning.visible = false
+	_pose_hit()
 	skeleton.sprite_frames = _skel_blue
 	skeleton.visible = true
 	if skeleton.sprite_frames and skeleton.sprite_frames.has_animation("skeleton_blue"):
 		skeleton.play("skeleton_blue")
-	else:
-		skeleton.play("skeleton")
 	if _fx_mat:
 		_fx_mat.set_shader_parameter("lightning", 1.0)
 		_fx_mat.set_shader_parameter("flash", 0.35)
@@ -433,9 +470,11 @@ func _begin_electric() -> void:
 
 func _begin_disintegrate() -> void:
 	lightning.visible = false
+	_pose_hit()
 	skeleton.sprite_frames = _skel_green
 	skeleton.visible = true
-	skeleton.play("skeleton_green")
+	if skeleton.sprite_frames and skeleton.sprite_frames.has_animation("skeleton_green"):
+		skeleton.play("skeleton_green")
 	if _fx_mat:
 		_fx_mat.set_shader_parameter("lightning", 0.0)
 		_fx_mat.set_shader_parameter("flash", 0.55)
@@ -493,7 +532,8 @@ func _finish_kill(kind: StringName = &"cooked") -> void:
 	if _fork_on:
 		_fork_on = false
 		pitchfork.visible = false
-		_spawn_prop(load(FORK_TEX) as Texture2D, pitchfork.global_position, _knockback.normalized() if _knockback.length() > 0.1 else Vector2.RIGHT, 240.0)
+		var fork_pos := global_position + Vector2(18 if not _flip else -18, -16)
+		_spawn_prop(load(FORK_TEX) as Texture2D, fork_pos, _knockback.normalized() if _knockback.length() > 0.1 else Vector2.RIGHT, 240.0)
 	if kind == &"disintegrate":
 		Vfx.green_crumble(global_position, Tuning.data.stage3_burst_particles + 8)
 		AudioMgr.play(&"disintegrate", 0.04)
@@ -505,7 +545,7 @@ func _finish_kill(kind: StringName = &"cooked") -> void:
 		if _hat_on:
 			_hat_on = false
 			hat.visible = false
-			_spawn_prop(load(HAT_TEX) as Texture2D, hat.global_position, Vector2.UP, 160.0)
+			_spawn_prop(load(HAT_TEX) as Texture2D, global_position + Vector2(0, -48), Vector2.UP, 160.0)
 	elif kind == &"cooked":
 		Vfx.ash_burst(global_position, Tuning.data.stage3_burst_particles)
 		Vfx.electric_burst(global_position, int(Tuning.data.stage3_burst_particles * 0.45))
@@ -513,8 +553,7 @@ func _finish_kill(kind: StringName = &"cooked") -> void:
 		if _hat_on:
 			_hat_on = false
 			hat.visible = false
-			var hat_tex := load(HAT_FRAZZLED) as Texture2D if ResourceLoader.exists(HAT_FRAZZLED) else load(HAT_TEX) as Texture2D
-			_spawn_prop(hat_tex, hat.global_position, Vector2.UP.rotated(0.3), 180.0)
+			_spawn_prop(load(HAT_TEX) as Texture2D, global_position + Vector2(0, -48), Vector2.UP.rotated(0.3), 180.0)
 	else:
 		Vfx.electric_burst(global_position, Tuning.data.stage3_burst_particles)
 		AudioMgr.play(&"electric_burst", 0.05)
@@ -566,7 +605,7 @@ func _physics_process(delta: float) -> void:
 	if _frozen:
 		velocity = Vector2.ZERO
 		ice.visible = true
-		visual.scale = Vector2(sx, sy)
+		_set_visual_scale(sx, sy)
 		move_and_slide()
 		return
 
@@ -596,10 +635,13 @@ func _physics_process(delta: float) -> void:
 		wob = sin(_wobble_t) * t.farmer_wobble
 		visual.rotation = move_toward(visual.rotation, 0.0, delta * 4.0)
 
-	visual.scale = Vector2(sx, sy)
+	_set_visual_scale(sx, sy)
 	visual.rotation = lerp(visual.rotation, wob, 0.4)
+	if not _dying:
+		var moving := velocity.length_squared() > 80.0
+		visual.position.y = sin(_wobble_t * 2.4) * (2.0 if moving else 0.8)
 
-	if _hat_on and _stage >= 2 and not _hat_popping:
+	if _hat_on and _stage >= 2 and not _hat_popping and hat.visible:
 		hat.rotation = sin(_wobble_t * 2.0) * 0.5
 
 	_apply_knockback(delta)
@@ -644,7 +686,16 @@ func _physics_process(delta: float) -> void:
 				pitchfork.rotation = -0.35
 				pitchfork.position = Vector2(14, -4)
 		Phase.CHASE:
-			_chase(delta, t)
+			if _role == &"melee":
+				_chase(delta, t)
+			else:
+				_ranged_chase(delta, t)
+		Phase.STRAFE:
+			_ranged_chase(delta, t)
+		Phase.AIM:
+			_aim_tick(delta, t)
+		Phase.FIRE:
+			velocity = Vector2.ZERO
 
 	_separate(delta, t)
 	move_and_slide()
@@ -662,6 +713,9 @@ func _chase(_delta: float, t: GameTuning) -> void:
 	var to_p: Vector2 = player.global_position - global_position
 	var dist := to_p.length()
 	var speed := t.farmer_limp_speed if _stage >= 2 else t.farmer_speed
+	var lv := Game.current_level
+	if lv:
+		speed *= lv.speed_mult
 	if _slow_left > 0.0:
 		speed *= 0.42
 	if dist < t.farmer_attack_range and _cooldown <= 0.0:
@@ -693,6 +747,163 @@ func _separate(_delta: float, t: GameTuning) -> void:
 	velocity += push * t.farmer_separation_force
 
 
+func _apply_kit() -> void:
+	if data == null:
+		return
+	match data.body_variant:
+		1:
+			body.scale = Vector2(1.18, 0.92)
+		2:
+			body.scale = Vector2(0.88, 1.18)
+		_:
+			body.scale = Vector2.ONE
+	if _role == &"police":
+		modulate = Color(0.78, 0.84, 1.0, 1)
+		if ResourceLoader.exists("res://art/characters/police/hat.png"):
+			hat.texture = load("res://art/characters/police/hat.png") as Texture2D
+		_shades_on = data.body_variant == 2
+		if _shades_on and shades:
+			shades.visible = true
+			if ResourceLoader.exists("res://art/characters/police/sunglasses.png"):
+				shades.texture = load("res://art/characters/police/sunglasses.png") as Texture2D
+			hat.visible = false
+			_hat_on = false
+		else:
+			hat.visible = true
+			_hat_on = true
+	else:
+		modulate = Color.WHITE
+		hat.texture = load(HAT_TEX)
+		if shades:
+			shades.visible = false
+	_sync_prop_overlays()
+
+
+func _ranged_chase(_delta: float, t: GameTuning) -> void:
+	var player := Game.player
+	if player == null or not is_instance_valid(player) or not player.is_alive():
+		velocity = Vector2.ZERO
+		return
+	var keep := data.keep_range if data else 160.0
+	var lv := Game.current_level
+	var speed := (data.move_speed if data else t.farmer_speed)
+	if _stage >= 2:
+		speed = data.limp_speed if data else t.farmer_limp_speed
+	if lv:
+		speed *= lv.speed_mult
+	if _slow_left > 0.0:
+		speed *= 0.42
+	var to_p: Vector2 = player.global_position - global_position
+	if _role == &"police":
+		to_p = (player.global_position + _flank) - global_position
+	var dist := to_p.length()
+	if _cooldown <= 0.0 and global_position.distance_to(player.global_position) <= (data.attack_range if data else 240.0):
+		_begin_aim()
+		return
+	if dist < keep * 0.62:
+		velocity = -to_p.normalized() * speed * 0.85 + _knockback
+	elif dist > keep * 1.25:
+		velocity = to_p.normalized() * speed + _knockback
+	else:
+		var side := Vector2(-to_p.y, to_p.x).normalized()
+		if _role != &"police":
+			side *= 0.35
+		velocity = side * speed * 0.9 + _knockback
+		phase = Phase.STRAFE
+	if _stage >= 2 and fmod(_wobble_t, 0.7) < 0.12:
+		velocity *= 0.4
+
+
+func _begin_aim() -> void:
+	phase = Phase.AIM
+	_aim_left = data.aim_time if data else 0.5
+	velocity = Vector2.ZERO
+	body.play("windup")
+	if _role == &"police" and randf() < 0.25:
+		AudioMgr.play(&"police_whistle" if randf() < 0.5 else &"police_radio", 0.08, -8.0)
+	_draw_aim(true)
+
+
+func _aim_tick(delta: float, _t: GameTuning) -> void:
+	_aim_left -= delta
+	velocity = Vector2.ZERO
+	_draw_aim(true)
+	# Flash the line near the end of the telegraph.
+	if aim_line:
+		aim_line.default_color.a = 0.45 + 0.5 * sin(Time.get_ticks_msec() * 0.02)
+	if _aim_left <= 0.0:
+		_fire_gun()
+
+
+func _draw_aim(on: bool) -> void:
+	if aim_line == null:
+		return
+	var player := Game.player
+	if not on or player == null:
+		aim_line.visible = false
+		return
+	aim_line.visible = true
+	aim_line.points = PackedVector2Array([Vector2.ZERO, to_local(player.global_position)])
+	aim_line.default_color = Color(0.95, 0.55, 0.22, 0.85) if _role != &"police" else Color(0.95, 0.85, 0.3, 0.85)
+
+
+func _fire_gun() -> void:
+	_draw_aim(false)
+	phase = Phase.FIRE
+	var player := Game.player
+	if player == null:
+		phase = Phase.CHASE
+		return
+	var toward := (player.global_position - global_position).normalized()
+	var n := data.pellet_count if data else 1
+	var spread := data.projectile_spread if data else 0.1
+	var spd := data.projectile_speed if data else 200.0
+	var kind: StringName = &"pellet"
+	if _role == &"police":
+		kind = &"tracer"
+	for i in n:
+		var u := 0.0 if n <= 1 else (float(i) / float(n - 1) - 0.5)
+		var d := toward.rotated(u * spread * 2.0)
+		EnemyShot.spawn(get_tree(), global_position + d * 18.0, d, spd, {"kind": kind, "life": 1.25 if kind == &"pellet" else 0.9})
+	# Exaggerated recoil.
+	_knockback = -toward * (data.gun_recoil if data else 16.0) * 8.0
+	pitchfork.position = Vector2(8, -2)
+	pitchfork.rotation = -0.5
+	AudioMgr.play(&"gun_pop", 0.1, -6.0)
+	if n > 1:
+		AudioMgr.play(&"gun_boing", 0.08, -8.0)
+	if _burst_left <= 0:
+		_burst_left = data.burst if data else 1
+	_burst_left -= 1
+	_cooldown = data.attack_cooldown if data else 1.2
+	if _burst_left > 0:
+		_cooldown = 0.12
+		get_tree().create_timer(0.11, true, false, true).timeout.connect(func() -> void:
+			if is_inside_tree() and not _dying:
+				_fire_gun()
+		, CONNECT_ONE_SHOT)
+	else:
+		phase = Phase.CHASE
+		body.play("limp" if _stage >= 2 else "run")
+		get_tree().create_timer(0.08, true, false, true).timeout.connect(func() -> void:
+			if is_inside_tree():
+				pitchfork.position = Vector2(16, -2)
+				pitchfork.rotation = 0.1
+		, CONNECT_ONE_SHOT)
+
+
+func _pop_shades() -> void:
+	if not _shades_on or _dying:
+		return
+	_shades_on = false
+	if shades:
+		shades.visible = false
+	_hat_popping = false
+	AudioMgr.play(&"hat_pop", 0.06)
+	if ResourceLoader.exists("res://art/characters/police/sunglasses.png"):
+		_spawn_prop(load("res://art/characters/police/sunglasses.png") as Texture2D, global_position + Vector2(0, -18), Vector2.UP.rotated(randf_range(-0.6, 0.6)), 200.0)
+
+
 func _apply_knockback(delta: float) -> void:
 	velocity += _knockback
 	_knockback = _knockback.move_toward(Vector2.ZERO, Tuning.data.knockback_decay * 60.0 * delta)
@@ -704,10 +915,57 @@ func _face_player() -> void:
 		return
 	var dx: float = player.global_position.x - global_position.x
 	if absf(dx) > 4.0:
-		visual.scale.x = absf(visual.scale.x) * (1.0 if dx >= 0.0 else -1.0)
+		_flip = dx < 0.0
+		_apply_flip()
+
+
+func _apply_flip() -> void:
+	body.flip_h = _flip
+	skeleton.flip_h = _flip
+	lightning.flip_h = _flip
+	ice.flip_h = _flip
+	hat.flip_h = _flip
+	pitchfork.flip_h = _flip
+	if shades:
+		shades.flip_h = _flip
+
+
+func _set_visual_scale(sx: float, sy: float) -> void:
+	visual.scale = Vector2(ART_SCALE * sx, ART_SCALE * sy)
+
+
+func _pose_hit() -> void:
+	if body.sprite_frames and body.sprite_frames.has_animation("stagger"):
+		body.play("stagger")
+		body.frame = mini(1, body.sprite_frames.get_frame_count("stagger") - 1)
+		body.pause()
+
+
+func _sync_prop_overlays() -> void:
+	## Production melee frames bake hat + fork. Overlays are knock-off props
+	## (and placeholder guns/hats until the second art pack).
+	if _role == &"melee":
+		hat.visible = false
+		pitchfork.visible = false
+		pitchfork.texture = load(FORK_TEX)
+		return
+	if _role != &"police":
+		hat.visible = false
+	if _role != &"melee" and GUN_TEX.has(_gun_kind) and ResourceLoader.exists(GUN_TEX[_gun_kind]):
+		pitchfork.visible = true
+		pitchfork.texture = load(GUN_TEX[_gun_kind]) as Texture2D
+		pitchfork.rotation = 0.1
+		pitchfork.position = Vector2(32, -4)
+	else:
+		pitchfork.visible = false
+		pitchfork.texture = load(FORK_TEX)
+		pitchfork.position = Vector2(28, -8)
+		pitchfork.rotation = -0.35
 
 
 func _pose_fork(wind: float, thrust: float) -> void:
+	if not pitchfork.visible:
+		return
 	# Wind-up pulls the fork back; jab thrusts it forward past the farmer.
 	var reach := Tuning.data.farmer_jab_reach
 	pitchfork.rotation = lerp(-0.35, -2.2, wind) + thrust * 2.0

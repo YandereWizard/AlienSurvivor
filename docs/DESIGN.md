@@ -108,7 +108,7 @@ Live knobs: `res://data/tuning/game_tuning.tres` and **F1**.
 | Slot | Who | Notes |
 |------|-----|-------|
 | Player | Pebble-9 | WASD / arrows / left stick. Helmet HP pips (5 base, meta can push toward **8**). **Alien head** + **glass ball helmet** as separate layers; **gentle hairline cracks sit on the glass**, not the face. **Face is combo-mood only** — damage never swaps expression. Holds **only the Zapper**. |
-| Weapons | Zapper, Probe Drone, Disintegrator, Cryo | Each has **three ranked paths (0–5)** in `data/weapons/*.tres`. Displayed weapon level = **sum of path ranks** (cap 15). Zapper is the handheld and **hits 2 by default** (primary + 1 chain hop). The other three fire from **small floating tech emitters** (placeholders). `evolution_id` is a hook only — evolutions are out of scope. |
+| Weapons | Zapper, Probe Drone, Disintegrator, Cryo | Each has **three ranked paths (0–5)** in `data/weapons/*.tres`. Displayed weapon level = **sum of path ranks** (cap 15). Zapper is the handheld and **hits 2 by default** (primary + 1 chain hop). Probe / Disintegrator / Cryo fire from `art/fx/` emitters. `evolution_id` is a hook only — evolutions are out of scope. |
 | Enemy | Pitchfork farmer | Wind-up, then a **forward jab/thrust** with slightly longer reach. Off-screen waves, separation, run wobble. |
 | XP | In-run gems | Teal small / medium / large. Magnet inside pickup radius. HUD bar. On level-up: **pause + 3 random cards** (new weapon or upgrade), flash + sting. Curve: `xp_base * level^xp_exponent` on `GameTuning`. |
 | Meta | Player 1–20 | Survives in `user://meta.json` (`version` field). Runs award meta XP (kills + time) with an animated fill on the death summary. Each meta level grants **1 upgrade point**. Title **Upgrades** opens a **dedicated scene** (Back to title): Max Health (+1 pip/rank, cap 8), Pickup Radius (+%), XP Value (+%). Costs/ranks in `data/meta/catalog.tres`. Refund + reset. F1 grants meta XP or resets. |
@@ -143,25 +143,30 @@ Do not hardcode stats in the script. Read `EnemyData` and let `GameTuning` overr
 ## Meta (`user://meta.json`)
 
 ```
-{ "version": 1, "level": 1, "xp": 0, "points": 0,
-  "ranks": { "max_health": 0, "pickup_radius": 0, "xp_value": 0 } }
+{ "version": 2, "level": 1, "xp": 0, "points": 0,
+  "ranks": { "max_health": 0, "pickup_radius": 0, "xp_value": 0 },
+  "unlocked_levels": [1] }
 ```
 
 Curve and shop numbers: `data/meta/catalog.tres` (`MetaCatalog`). Autoload `Meta` load/saves. Title shows level + points. Death screen animates the XP bar.
 
-## Roadmap
+## Test levels (same farm map)
 
-### Level 2 — armed farmers
+Data in `data/levels/level_*.tres`. Title picks Level 1/2/3. Survive the **tunable timer** (default ~90–110s, F1 skip) then **Ol' Betsy** the tractor boss. Clearing a level unlocks the next in `meta.json`.
 
-Same body language, **ranged tell**. Stage 2 should make them **miss more**. Final kill can knock the gun away as a second tumble prop.
+| Level | Mix | Difficulty | Boss bars |
+|-------|-----|------------|-----------|
+| 1 Farm | Pitchfork farmers | Baseline | 1 |
+| 2 Armed Farm | Pitchfork + blunderbuss / rifle / shotgun | HP ↑, spawn faster | 2 |
+| 3 Police Response | Police (3 body types) + a few farmers | Tougher, police cars at edges | 3 |
 
-### Level 3 — police
+**Armed farmers** keep distance, telegraph (~0.5s warm aim line), then slow warm-orange pellets with exaggerated recoil. Same 3-stage damage + finishers.
 
-Tougher, badge flies off at Stage 2 instead of a hat.
+**Police** flank, strafe, warm-yellow tracer bursts, tougher. Stage 2 knocks the hat or sunglasses.
 
-### Cows
+**Ol' Betsy** — revs with smoke, warm ground arrows ~0.8s, charges a straight line, plows hay/fences, knocks enemies, skids/turns. Low health: double charge, hay spit, summons farmers. Each emptied bar is a stagger / angrier / more smoke. Defeat: bolts + hay burst, driver ejected, victory screen.
 
-Mostly scenery. Rare health drop. Soft Stage 3. Never crowd Pebble-9.
+**Farm** — ~4×4 screens, feet-collision buildings, **several tall corn patches** (walk-through, fade + outline on Pebble, rustle, burst spawns, zap pops kernels). Cows wander; rare health pip; hold **E** to abduct.
 
 ### Evolutions (hooks only)
 
@@ -177,11 +182,14 @@ Mostly scenery. Rare health drop. Soft Stage 3. Never crowd Pebble-9.
 | Damage feel | `scripts/enemies/farmer.gd` |
 | Arsenal | `scripts/player/arsenal.gd` + `zapper.gd` |
 | In-run XP | `Game.add_run_xp`, `XpGem`, HUD bar, `LevelUp` |
+| Levels | `LevelData` / `LevelCatalog`, title buttons, `Meta.unlocked_levels` |
+| Farm / corn | `FarmMap`, `CornField`, `art/world/` |
+| Boss | `tractor_boss.gd`, HUD `BossRoot` |
 | Meta | autoload `Meta`, `data/meta/catalog.tres`, `user://meta.json` |
 | VFX pool | autoload `Vfx` |
 | Hit-stop | autoload `HitStop` |
-| Sprite drop-in | `art/characters/<name>/README.md` + `FrameSheets.from_folder` |
-| Helmet layers | `head.png`, `helmet_glass.png`, `helmet_crack_{7..1}.png` |
+| Sprite drop-in | `art/SPRITES.md` + `FrameSheets.from_folder` (optional 3rd stem, `apply_feet`) |
+| Helmet layers | Shared 192 canvas: `body_*` → `face_*` → `helmet_glass` → `helmet_crack_{HP}` (HP 5 = none). Scale 0.5. |
 | Debug | F1 — sliders, spawn, god mode, finisher override, **grant / reset meta** |
 
 Engine: **Godot 4.7.x**, GDScript, `config/features` = `4.7` + GL Compatibility. No APIs removed in 4.4+.

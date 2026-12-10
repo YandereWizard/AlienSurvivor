@@ -53,7 +53,7 @@ func _physics_process(delta: float) -> void:
 			height_vel = 0.0
 			velocity = velocity.move_toward(Vector2.ZERO, 400.0 * delta)
 	_sprite.position.y = -height * 0.35
-	var s := 1.0 + height * 0.008
+	var s := 0.5 * (1.0 + height * 0.008)
 	_sprite.scale = Vector2(s, s)
 	rest_time -= delta
 	if rest_time <= 0.0:

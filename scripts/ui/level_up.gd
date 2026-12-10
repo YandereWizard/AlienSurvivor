@@ -19,6 +19,7 @@ func offer(choices: Array[Dictionary]) -> void:
 	visible = true
 	get_tree().paused = true
 	AudioMgr.play(&"level_up", 0.02, -4.0)
+	AudioMgr.duck(0.4, 0.7)
 	_flash()
 	headline.text = "LEVEL %d" % Game.run_level
 	for c in cards.get_children():

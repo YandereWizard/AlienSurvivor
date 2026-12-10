@@ -147,6 +147,24 @@ func damage_number(at: Vector2, amount: float, big: bool = false) -> void:
 	_float_label(holder, at + Vector2(randf_range(-8, 8), -12), _number_pool)
 
 
+func kernels(at: Vector2, count: int = 5) -> void:
+	for i in count:
+		var s := Sprite2D.new()
+		var husk := i % 2 == 0
+		var path := "res://art/vfx/husk.png" if husk else "res://art/vfx/kernel.png"
+		if ResourceLoader.exists(path):
+			s.texture = load(path) as Texture2D
+		if _layer:
+			_layer.add_child(s)
+		s.global_position = at
+		s.z_index = 9
+		var dest := at + Vector2(randf_range(-22, 22), randf_range(-28, 8))
+		var tw := s.create_tween()
+		tw.tween_property(s, "global_position", dest, 0.28).set_trans(Tween.TRANS_QUAD)
+		tw.parallel().tween_property(s, "modulate:a", 0.0, 0.3)
+		tw.tween_callback(s.queue_free)
+
+
 func kill_pop(at: Vector2, combo: int) -> void:
 	if _layer == null:
 		return

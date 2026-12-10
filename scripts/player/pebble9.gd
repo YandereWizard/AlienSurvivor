@@ -10,6 +10,10 @@ const FACE := {
 	&"smug": "res://art/characters/pebble9/face_smug.png",
 	&"evil": "res://art/characters/pebble9/face_evil.png",
 }
+const CANVAS := Vector2(192, 192)
+const ANCHOR := Vector2(96, 190)
+const ART_SCALE := 0.5
+const ZAPPER_HOLD := Vector2(18, -40) ## (114,150) - (96,190) on the 192 canvas
 
 @onready var visual: Node2D = $Visual
 @onready var body: AnimatedSprite2D = $Visual/Body
@@ -31,6 +35,9 @@ var _hurt_flash: float = 0.0
 var _alive: bool = true
 var _mood: StringName = &"cute"
 var _aura_t: float = 0.0
+var _in_corn: bool = false
+var _outline: Sprite2D
+var _flip: bool = false
 
 
 func _ready() -> void:
@@ -41,20 +48,40 @@ func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	collision_layer = 1
 	collision_mask = 4
+	visual.scale = Vector2(ART_SCALE, ART_SCALE)
 	body.sprite_frames = FrameSheets.from_folder(FRAMES_DIR, {
-		"idle": [4, 6.0],
-		"walk": [6, 12.0],
-		"hurt": [2, 10.0],
+		"idle": [4, 6.0, "body_idle"],
+		"walk": [6, 10.0, "body_walk"],
 	})
 	body.play("idle")
-	if ResourceLoader.exists("res://art/characters/pebble9/head.png"):
-		head.texture = load("res://art/characters/pebble9/head.png") as Texture2D
+	FrameSheets.apply_feet(body, CANVAS, ANCHOR)
+	# Faces are full heads on the same 192 canvas. Hide the old separate-head layer.
+	head.visible = false
+	FrameSheets.apply_feet(face, CANVAS, ANCHOR)
+	FrameSheets.apply_feet(helmet_glass, CANVAS, ANCHOR)
+	FrameSheets.apply_feet(helmet_crack, CANVAS, ANCHOR)
 	if ResourceLoader.exists("res://art/characters/pebble9/helmet_glass.png"):
 		helmet_glass.texture = load("res://art/characters/pebble9/helmet_glass.png") as Texture2D
 	face.texture = load(FACE[&"cute"]) as Texture2D
+	face.z_index = 1
+	helmet_glass.z_index = 2
+	helmet_crack.z_index = 3
+	zapper.position = ZAPPER_HOLD * ART_SCALE
+	zapper.scale = Vector2(ART_SCALE, ART_SCALE)
+	if leak:
+		leak.position = Vector2(8, -62)
 	_update_helmet()
 	_sync_mood()
 	rebuild_arsenal()
+	_outline = Sprite2D.new()
+	_outline.z_index = -1
+	_outline.modulate = Color(0.9, 1.0, 0.85, 0.9)
+	if ResourceLoader.exists("res://art/vfx/pop_bubble.png"):
+		_outline.texture = load("res://art/vfx/pop_bubble.png") as Texture2D
+	_outline.scale = Vector2(2.2, 2.6)
+	_outline.visible = false
+	visual.add_child(_outline)
+	visual.move_child(_outline, 0)
 	Game.notify_hp(hp, max_hp)
 	if not Game.kill_registered.is_connected(_on_combo):
 		Game.kill_registered.connect(_on_combo)
@@ -76,22 +103,24 @@ func _physics_process(delta: float) -> void:
 	velocity = input_vec * t.player_speed
 	move_and_slide()
 	_clamp_to_arena()
+	var farm := Game.arena as FarmMap
+	set_in_corn(farm != null and farm.player_in_corn(global_position))
 
 	_aura_t += delta
-	var bob := sin(_aura_t * 6.0) * (2.2 if input_vec.length_squared() > 0.04 else 1.4)
-	head_root.position.y = bob
+	var walking := input_vec.length_squared() > 0.04
+	# Production walk cycle is subtle — extra bob on the whole stack so layers stay locked.
+	var bob := sin(_aura_t * (10.0 if walking else 5.0)) * (2.0 if walking else 1.2)
+	visual.position.y = bob
+	head_root.position = Vector2.ZERO
+	zapper.position.y = ZAPPER_HOLD.y * ART_SCALE + bob
+	zapper.position.x = -ZAPPER_HOLD.x * ART_SCALE if _flip else ZAPPER_HOLD.x * ART_SCALE
 
-	if input_vec.length_squared() > 0.04:
+	if walking:
 		if body.animation != "walk":
 			body.play("walk")
 		if absf(input_vec.x) > 0.1:
-			var flip := input_vec.x < 0.0
-			body.flip_h = flip
-			head.flip_h = flip
-			face.flip_h = flip
-			helmet_glass.flip_h = flip
-			helmet_crack.flip_h = flip
-			zapper.position.x = -10.0 if flip else 10.0
+			_flip = input_vec.x < 0.0
+			_apply_flip()
 	else:
 		if body.animation != "idle":
 			body.play("idle")
@@ -112,6 +141,15 @@ func _physics_process(delta: float) -> void:
 		var pulse := 1.0 + sin(_aura_t * 6.0) * 0.08
 		aura.scale = Vector2(pulse, pulse)
 		aura.modulate.a = 0.45 + sin(_aura_t * 4.0) * 0.12
+
+
+func _apply_flip() -> void:
+	body.flip_h = _flip
+	face.flip_h = _flip
+	helmet_glass.flip_h = _flip
+	helmet_crack.flip_h = _flip
+	zapper.position.x = -ZAPPER_HOLD.x * ART_SCALE if _flip else ZAPPER_HOLD.x * ART_SCALE
+	zapper.position.y = ZAPPER_HOLD.y * ART_SCALE + visual.position.y
 
 
 func _clamp_to_arena() -> void:
@@ -142,6 +180,12 @@ func take_damage(amount: float, from: Vector2) -> void:
 		_die()
 
 
+func set_in_corn(v: bool) -> void:
+	_in_corn = v
+	if _outline:
+		_outline.visible = v
+
+
 func heal(amount: float) -> void:
 	if not _alive:
 		return
@@ -153,11 +197,11 @@ func heal(amount: float) -> void:
 func _update_helmet() -> void:
 	var pips := clampi(int(round(hp)), 0, int(round(max_hp)))
 	helmet_glass.visible = true
-	# Cracks sit on the glass, never on the face. Hide when undamaged.
-	if pips >= int(round(max_hp)):
+	# Pack: helmet_crack_5 is empty (full HP). Remaining 5+ shows no crack.
+	if pips >= 5 or pips >= int(round(max_hp)):
 		helmet_crack.visible = false
 	else:
-		var key := clampi(pips, 1, 7)
+		var key := clampi(pips, 1, 4)
 		var path := "res://art/characters/pebble9/helmet_crack_%d.png" % key
 		if ResourceLoader.exists(path):
 			helmet_crack.texture = load(path) as Texture2D

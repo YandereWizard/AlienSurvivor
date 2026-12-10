@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="LevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_lv"]
+
+[resource]
+script = ExtResource("1_lv")
+id = &"level_3"
+index = 3
+display_name = "Level 3"
+subtitle = "Police Response"
+blurb = "Police, a few farmers, and a three-bar Betsy."
+duration = 110.0
+boss_bars = 3
+boss_name = "OL' BETSY"
+hp_mult = 1.45
+dmg_mult = 1.0
+speed_mult = 1.12
+spawn_interval_mult = 0.7
+wave_size_mult = 1.35
+max_alive = 58
+arena_size = 3840.0
+music_id = &"police"
+show_police_cars = true
+mix_ids = Array[StringName]([&"farmer", &"rifle", &"police", &"police_sg", &"police_tall"])
+mix_weights = Array[float]([0.18, 0.14, 0.28, 0.22, 0.18])
+cow_count = 4
+cow_health_drop_chance = 0.1

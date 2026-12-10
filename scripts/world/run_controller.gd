@@ -12,6 +12,7 @@ extends Node2D
 @onready var hud: CanvasLayer = $HUD
 @onready var pause_menu: CanvasLayer = $PauseMenu
 @onready var death_screen: CanvasLayer = $DeathScreen
+@onready var victory_screen: CanvasLayer = $VictoryScreen
 @onready var debug_panel: CanvasLayer = $DebugPanel
 @onready var level_up: CanvasLayer = $LevelUp
 @onready var spawner: WaveSpawner = $WaveSpawner
@@ -29,10 +30,17 @@ func _ready() -> void:
 	Game.notify_hp(player.hp, player.max_hp)
 	pause_menu.visible = false
 	death_screen.visible = false
+	if victory_screen:
+		victory_screen.visible = false
 	debug_panel.visible = false
 	level_up.visible = false
-	AudioMgr.start_music()
+	var mid: StringName = &"farm"
+	if Game.current_level:
+		mid = Game.current_level.music_id
+	AudioMgr.start_music(mid)
 	Game.player_died.connect(_on_died)
+	if not Game.run_won.is_connected(_on_won):
+		Game.run_won.connect(_on_won)
 	if not Game.level_up_queued.is_connected(_on_level_up):
 		Game.level_up_queued.connect(_on_level_up)
 
@@ -85,3 +93,14 @@ func _on_died() -> void:
 	death_screen.visible = true
 	if death_screen.has_method("show_summary"):
 		death_screen.show_summary()
+
+
+func _on_won() -> void:
+	HitStop.cancel()
+	Engine.time_scale = 1.0
+	get_tree().paused = true
+	pause_menu.visible = false
+	if victory_screen:
+		victory_screen.visible = true
+		if victory_screen.has_method("show_summary"):
+			victory_screen.show_summary()

@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/run_controller.gd" id="1_run"]
 [ext_resource type="Script" path="res://scripts/world/arena.gd" id="2_arena"]
@@ -10,15 +10,13 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/debug_panel.tscn" id="8_debug"]
 [ext_resource type="Script" path="res://scripts/world/wave_spawner.gd" id="9_wave"]
 [ext_resource type="PackedScene" path="res://scenes/ui/level_up.tscn" id="10_lv"]
+[ext_resource type="PackedScene" path="res://scenes/ui/victory_screen.tscn" id="11_win"]
 
 [node name="Game" type="Node2D"]
 script = ExtResource("1_run")
 
 [node name="Arena" type="Node2D" parent="."]
 script = ExtResource("2_arena")
-
-[node name="Ground" type="Sprite2D" parent="Arena"]
-z_index = -20
 
 [node name="Entities" type="Node2D" parent="Arena"]
 y_sort_enabled = true
@@ -44,6 +42,9 @@ script = ExtResource("4_cam")
 visible = false
 
 [node name="DeathScreen" parent="." instance=ExtResource("7_death")]
+visible = false
+
+[node name="VictoryScreen" parent="." instance=ExtResource("11_win")]
 visible = false
 
 [node name="DebugPanel" parent="." instance=ExtResource("8_debug")]

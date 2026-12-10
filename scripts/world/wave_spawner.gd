@@ -1,58 +1,85 @@
 class_name WaveSpawner
 extends Node
-## Spawns pitchfork farmers from just off-screen, ramping over a few minutes.
+## Mix-aware spawner. Edges, barn doors, and corn bursts. Boss at timer end.
 
-var farmer_scene: PackedScene
-var farmer_data: EnemyData
+const ENEMY_PATHS := {
+	&"farmer": "res://data/enemies/farmer.tres",
+	&"blunderbuss": "res://data/enemies/blunderbuss.tres",
+	&"rifle": "res://data/enemies/rifle.tres",
+	&"shotgun": "res://data/enemies/shotgun.tres",
+	&"police": "res://data/enemies/police.tres",
+	&"police_sg": "res://data/enemies/police_sg.tres",
+	&"police_tall": "res://data/enemies/police_tall.tres",
+}
+const FARMER_SCENE := "res://scenes/entities/farmer.tscn"
+const BOSS_SCENE := "res://scenes/entities/tractor_boss.tscn"
+
 var entity_layer: Node2D
 var _pool: Array[Farmer] = []
 var _alive: int = 0
 var _timer: float = 0.2
 var _elapsed: float = 0.0
 var _started: bool = false
+var _boss_out: bool = false
+var _rng := RandomNumberGenerator.new()
+var _data_cache: Dictionary = {}
 
 
 func _ready() -> void:
 	add_to_group("wave_spawner")
+	_rng.randomize()
 
 
 func begin(p_layer: Node2D) -> void:
-	add_to_group("wave_spawner")
 	entity_layer = p_layer
-	farmer_scene = load("res://scenes/entities/farmer.tscn") as PackedScene
-	farmer_data = load("res://data/enemies/farmer.tres") as EnemyData
 	_started = true
 	_elapsed = 0.0
 	_timer = 0.15
-	# Opening wave so the first kill isn't a wait.
+	_boss_out = false
+	_alive = 0
 	call_deferred("spawn_wave", Tuning.data.wave_start_count)
 
 
 func _process(delta: float) -> void:
-	if not _started or Game.is_dead:
+	if not _started or Game.is_dead or Game.run_cleared:
 		return
 	if get_tree().paused:
 		return
 	_elapsed += delta
+	var lv := Game.current_level
+	var dur := lv.duration if lv else Tuning.data.wave_ramp_seconds
+	if not _boss_out and Game.run_time >= dur:
+		spawn_boss()
+		return
+	if _boss_out:
+		return
 	_timer -= delta
 	if _timer <= 0.0:
 		_timer = _interval()
-		var room := Tuning.data.max_alive - _alive
+		var cap := lv.max_alive if lv else Tuning.data.max_alive
+		var room := cap - _alive
 		if room > 0:
-			var n := mini(room, _wave_size())
-			spawn_wave(n)
+			spawn_wave(mini(room, _wave_size()))
 
 
 func _interval() -> float:
 	var t := Tuning.data
+	var lv := Game.current_level
 	var u := clampf(_elapsed / maxf(t.wave_ramp_seconds, 1.0), 0.0, 1.0)
 	u = u * u
-	return lerpf(t.wave_interval_start, t.wave_interval_min, u)
+	var base := lerpf(t.wave_interval_start, t.wave_interval_min, u)
+	if lv:
+		base *= lv.spawn_interval_mult
+	return base
 
 
 func _wave_size() -> int:
 	var u := clampf(_elapsed / maxf(Tuning.data.wave_ramp_seconds, 1.0), 0.0, 1.0)
-	return int(round(lerp(2.0, 10.0, u * u)))
+	var n := int(round(lerp(2.0, 10.0, u * u)))
+	var lv := Game.current_level
+	if lv:
+		n = int(round(float(n) * lv.wave_size_mult))
+	return maxi(n, 1)
 
 
 func spawn_wave(count: int) -> void:
@@ -61,23 +88,67 @@ func spawn_wave(count: int) -> void:
 
 
 func spawn_one() -> Farmer:
-	if _alive >= Tuning.data.max_alive:
+	var lv := Game.current_level
+	var cap := lv.max_alive if lv else Tuning.data.max_alive
+	if _alive >= cap:
 		return null
+	var id: StringName = &"farmer"
+	if lv:
+		id = lv.pick_enemy_id(_rng)
+	var data := _enemy_data(id)
 	var f: Farmer
 	if _pool.is_empty():
-		f = farmer_scene.instantiate() as Farmer
-		f.configure(farmer_data, _on_farmer_rest)
+		f = (load(FARMER_SCENE) as PackedScene).instantiate() as Farmer
+		f.configure(data, _on_farmer_rest)
 		entity_layer.add_child(f)
 	else:
 		f = _pool.pop_back()
 		if f.get_parent() != entity_layer:
 			entity_layer.add_child(f)
+		f.configure(data, _on_farmer_rest)
 		f.reset_farmer()
-	f.global_position = _offscreen_point()
+	f.global_position = _spawn_point()
 	f.visible = true
 	f.set_physics_process(true)
 	_alive += 1
 	return f
+
+
+func spawn_boss() -> TractorBoss:
+	if _boss_out:
+		return null
+	_boss_out = true
+	var packed := load(BOSS_SCENE) as PackedScene
+	var boss := packed.instantiate() as TractorBoss
+	entity_layer.add_child(boss)
+	var farm := Game.arena as FarmMap
+	if farm and not farm.spawn_points.is_empty():
+		boss.global_position = farm.spawn_points[0]
+	else:
+		boss.global_position = Vector2(Tuning.data.arena_size * 0.4, 0)
+	AudioMgr.start_music(&"police" if Game.current_level and Game.current_level.music_id == &"police" else &"farm")
+	return boss
+
+
+func _enemy_data(id: StringName) -> EnemyData:
+	if _data_cache.has(id):
+		return _data_cache[id]
+	var path: String = ENEMY_PATHS.get(id, ENEMY_PATHS[&"farmer"])
+	var d: EnemyData = load(path) as EnemyData
+	_data_cache[id] = d
+	return d
+
+
+func _spawn_point() -> Vector2:
+	var farm := Game.arena as FarmMap
+	var roll := _rng.randf()
+	if farm and roll < 0.22 and not farm.barn_doors.is_empty():
+		return farm.barn_doors[_rng.randi_range(0, farm.barn_doors.size() - 1)]
+	if farm and roll < 0.42 and not farm.corn_fields.is_empty():
+		var p := farm.corn_spawn(_rng)
+		AudioMgr.play_at(&"corn_rustle", p, 0.1, -10.0)
+		return p
+	return _offscreen_point()
 
 
 func _offscreen_point() -> Vector2:

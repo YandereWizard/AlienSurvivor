@@ -19,3 +19,15 @@ extends Resource
 @export var separation_radius: float = 30.0
 @export var xp_value: int = 1
 @export var damage_profile: DamageProfile
+@export var role: StringName = &"melee" ## melee, gun, police
+@export var gun_kind: StringName = &"" ## blunderbuss, rifle, shotgun, pistol
+@export var body_variant: int = 0
+@export var keep_range: float = 0.0
+@export var aim_time: float = 0.5
+@export var burst: int = 1
+@export var pellet_count: int = 1
+@export var projectile_speed: float = 220.0
+@export var projectile_spread: float = 0.18
+@export var gun_recoil: float = 18.0
+@export var hp_scale: float = 1.0
+@export var elite: bool = false

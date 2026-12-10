@@ -3,9 +3,9 @@ extends Node2D
 ## Teal XP gem. Magnets toward Pebble inside the pickup radius.
 
 const TEX := {
-	&"small": "res://art/vfx/gem_small.png",
-	&"medium": "res://art/vfx/gem_medium.png",
-	&"large": "res://art/vfx/gem_large.png",
+	&"small": "res://art/fx/xp_gem_s.png",
+	&"medium": "res://art/fx/xp_gem_m.png",
+	&"large": "res://art/fx/xp_gem_l.png",
 }
 
 static var _pool: Array[XpGem] = []
@@ -46,7 +46,7 @@ func _activate(origin: Vector2, value: float) -> void:
 	_life = 18.0
 	_armed = true
 	visible = true
-	modulate = Color(0.45, 0.92, 0.88, 1)
+	modulate = Color.WHITE
 	z_index = 7
 	_vel = Vector2.UP.rotated(randf_range(-0.7, 0.7)) * randf_range(40.0, 90.0)
 	var kind := &"small"
@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 		var dist := to_p.length()
 		if dist <= 14.0:
 			Game.add_run_xp(_value)
-			AudioMgr.play(&"xp_pickup", 0.08, -8.0)
+			AudioMgr.play_streak(&"xp_pickup", Game.combo, 0.04, -8.0)
 			_release()
 			return
 		if dist <= magnet:

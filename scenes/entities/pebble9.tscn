@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/player/pebble9.gd" id="1_pebble"]
 [ext_resource type="Script" path="res://scripts/player/zapper.gd" id="2_zapper"]
 [ext_resource type="Texture2D" path="res://art/vfx/shadow.png" id="3_shadow"]
-[ext_resource type="Texture2D" path="res://art/weapons/zapper/zapper.png" id="4_gun"]
+[ext_resource type="Texture2D" path="res://art/characters/pebble9/zapper.png" id="4_gun"]
 [ext_resource type="Texture2D" path="res://art/weapons/zapper/muzzle.png" id="5_muzzle"]
 [ext_resource type="Texture2D" path="res://art/characters/pebble9/face_cute.png" id="6_face"]
 [ext_resource type="Texture2D" path="res://art/characters/pebble9/helmet_glass.png" id="7_glass"]
@@ -55,7 +55,7 @@ visible = false
 z_index = 4
 
 [node name="Leak" type="CPUParticles2D" parent="Visual"]
-position = Vector2(10, -14)
+position = Vector2(8, -62)
 emitting = false
 amount = 6
 texture = ExtResource("9_puff")
@@ -71,14 +71,14 @@ scale_amount_max = 1.0
 color = Color(0.686275, 0.807843, 0.858824, 0.7)
 
 [node name="Zapper" type="Node2D" parent="."]
-position = Vector2(10, 6)
+position = Vector2(9, -20)
 script = ExtResource("2_zapper")
 
 [node name="Sprite" type="Sprite2D" parent="Zapper"]
 texture = ExtResource("4_gun")
 
 [node name="Muzzle" type="Marker2D" parent="Zapper"]
-position = Vector2(14, 0)
+position = Vector2(36, -15)
 
 [node name="Flash" type="Sprite2D" parent="Zapper/Muzzle"]
 visible = false

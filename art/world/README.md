@@ -1,12 +1,16 @@
 # Farm world drop-in
 
+Placeholder tiles and props. Production packs should follow `art/SPRITES.md`.
+
 | File | Use |
 |------|-----|
-| `farm_ground.png` | 2048×2048 painted farm (grass + dirt paths) |
-| `grass.png` | 128×128 tile if you switch to a repeating layer |
-| `dirt.png` | 64×64 path tile |
-| `hay_bale.png` | Non-blocking decor |
-| `fence.png` | Non-blocking decor |
-| `post.png` | Fence post |
+| `farm_ground.png` | Painted grass + dirt paths |
+| `grass.png` / `dirt.png` | Repeat tiles |
+| `farmhouse.png` `barn.png` `silo.png` | Buildings (feet collision) |
+| `tractor_prop.png` | Parked tractor |
+| `hay_bale.png` `fence.png` `post.png` | Plowable / feet collision |
+| `corn_stalk_0..2.png` | Tall corn rows (walk-through, y-sorted) |
+| `tree.png` `bush.png` `trough.png` `scarecrow.png` | Decor |
+| `police_car.png` | Level 3 edge placeholder |
 
-Decor is placed by `arena.gd` and has **no collision**. Keep lots of open space.
+Open combat lanes stay clear of solid props. Enemies spawn at map edges and barn doors.

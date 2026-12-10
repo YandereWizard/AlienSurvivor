@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="LevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_lv"]
+
+[resource]
+script = ExtResource("1_lv")
+id = &"level_2"
+index = 2
+display_name = "Level 2"
+subtitle = "Armed Farm"
+blurb = "Pitchforks plus armed farmers. Betsy has two health bars."
+duration = 100.0
+boss_bars = 2
+boss_name = "OL' BETSY"
+hp_mult = 1.25
+dmg_mult = 1.0
+speed_mult = 1.08
+spawn_interval_mult = 0.82
+wave_size_mult = 1.2
+max_alive = 52
+arena_size = 3840.0
+music_id = &"farm"
+show_police_cars = false
+mix_ids = Array[StringName]([&"farmer", &"blunderbuss", &"rifle", &"shotgun"])
+mix_weights = Array[float]([0.5, 0.18, 0.16, 0.16])
+cow_count = 5
+cow_health_drop_chance = 0.1
