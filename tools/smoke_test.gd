@@ -452,6 +452,33 @@ func _run() -> void:
 	_check(errors, bub._visual != null and bub._visual.scale.x <= 0.78, "bubble visual scale ~72%")
 	bub.take_hit(999.0, Vector2.LEFT)
 	_check(errors, bub.layers_left == 2 and bub._iframes > 0.0 and not bub._dead, "outer pop shrinks with i-frames")
+	var saved_player := Game.player
+	Game.player = null
+	var kb := (load("res://scenes/entities/bubble.tscn") as PackedScene).instantiate() as Bubble
+	world.add_child(kb)
+	kb.configure(b3d, Callable())
+	kb.global_position = Vector2(400, 300)
+	var origin := kb.global_position
+	kb.take_hit(1.0, origin + Vector2(-40, 0))
+	for i in 90:
+		kb._physics_process(1.0 / 60.0)
+	var one := kb.global_position.distance_to(origin)
+	_check(errors, one <= 40.0, "one bubble hit displaces ≤40px (got %.1f)" % one)
+	kb.global_position = origin
+	kb._drift = Vector2.ZERO
+	kb._knock = Vector2.ZERO
+	kb.velocity = Vector2.ZERO
+	for h in 12:
+		kb._iframes = 0.0
+		kb.take_hit(0.4, origin + Vector2(-40, 0))
+		kb._physics_process(1.0 / 60.0)
+	for i in 60:
+		kb._physics_process(1.0 / 60.0)
+	var burst := kb.global_position.distance_to(origin)
+	_check(errors, burst <= 80.0, "12 rapid bubble hits stay ≤80px (got %.1f)" % burst)
+	_check(errors, kb._knock.length() <= kb.KNOCK_MAX + 0.1, "bubble knock clamped to KNOCK_MAX")
+	kb.queue_free()
+	Game.player = saved_player
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	_check(errors, l1.farmer_alive_cap(10.0) == 1 and l1.farmer_alive_cap(20.0) == 1, "L1 farmer cap 1 in first 30s")

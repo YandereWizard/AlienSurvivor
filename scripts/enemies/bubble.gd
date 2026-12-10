@@ -32,6 +32,15 @@ var _shadow: Sprite2D
 var _radius: float = 22.0
 var _jiggle: Vector2 = Vector2.ZERO
 var _squash: float = 0.0
+var _drift: Vector2 = Vector2.ZERO
+
+## Per-hit soap nudge. Old code added `_knock` to `velocity` every physics
+## frame (`velocity = move_toward(walk) + _knock`), so 140/220 px/s stacked
+## ~16 times while decaying at only 520/s and launched the bubble off-map.
+const KNOCK_HIT := 200.0
+const KNOCK_POP := 240.0
+const KNOCK_MAX := 260.0
+const KNOCK_DECAY := 900.0
 
 
 func _ready() -> void:
@@ -190,7 +199,7 @@ func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: Str
 		return
 	hp = maxf(hp - amount, 0.0)
 	_flash = 0.04
-	_knock = (global_position - from).normalized() * 140.0
+	_nudge(from, KNOCK_HIT)
 	var jdir := _knock.normalized()
 	if jdir == Vector2.ZERO:
 		jdir = Vector2.RIGHT.rotated(randf() * TAU)
@@ -215,7 +224,7 @@ func _pop(from: Vector2) -> void:
 	if layers_left > 1:
 		layers_left -= 1
 		_iframes = 0.38
-		_knock = (global_position - from).normalized() * 220.0
+		_nudge(from, KNOCK_POP)
 		_apply_layer(false)
 		return
 	_die()
@@ -240,6 +249,15 @@ func _burst() -> void:
 	tw.tween_callback(s.queue_free)
 	Vfx.sparks(global_position, 8)
 	Vfx.smoke(global_position, 2)
+
+
+func _nudge(from: Vector2, impulse: float) -> void:
+	var dir := global_position - from
+	if dir.length_squared() < 0.0001:
+		dir = Vector2.RIGHT.rotated(randf() * TAU)
+	else:
+		dir = dir.normalized()
+	_knock = dir * minf(impulse, KNOCK_MAX)
 
 
 func _die() -> void:
@@ -283,8 +301,11 @@ func _physics_process(delta: float) -> void:
 		if wish.length_squared() > 4.0:
 			wish = wish.normalized()
 		wish = wish.rotated(sin(_wobble) * 0.35)
-	velocity = velocity.move_toward(wish * spd, 180.0 * delta) + _knock
-	_knock = _knock.move_toward(Vector2.ZERO, 520.0 * delta)
+	_drift = _drift.move_toward(wish * spd, 180.0 * delta)
+	_knock = _knock.move_toward(Vector2.ZERO, KNOCK_DECAY * delta)
+	if _knock.length() > KNOCK_MAX:
+		_knock = _knock.limit_length(KNOCK_MAX)
+	velocity = _drift + _knock
 	move_and_slide()
 	var amp := d.bubble_bob if d else 10.0
 	var sm := _size_m()
