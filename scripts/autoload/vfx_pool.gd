@@ -28,6 +28,9 @@ var _fork_frames: SpriteFrames
 var _add_mat: CanvasItemMaterial
 var _shake: float = 0.0
 var camera: Camera2D
+var _impact_pool: Dictionary = {}
+var _weapon_impact_frames: Dictionary = {}
+const PARTICLE_CAP := 12
 
 
 func _ready() -> void:
@@ -66,6 +69,7 @@ func bind_world(layer: Node2D) -> void:
 
 
 func unbind() -> void:
+	sweep_live()
 	_layer = null
 	camera = null
 	_spark_pool.clear()
@@ -79,6 +83,48 @@ func unbind() -> void:
 	_pop_pool.clear()
 	_arc_pool.clear()
 	_boom_pool.clear()
+	_impact_pool.clear()
+	_weapon_impact_frames.clear()
+
+
+func sweep_live() -> void:
+	for pool in [_spark_pool, _smoke_pool, _burst_pool, _green_pool, _ice_pool, _ash_pool]:
+		for p in pool:
+			if is_instance_valid(p) and p is CPUParticles2D:
+				(p as CPUParticles2D).emitting = false
+	for s in _boom_pool:
+		if is_instance_valid(s):
+			s.visible = false
+			s.stop()
+	for arc in _arc_pool:
+		if is_instance_valid(arc):
+			arc.visible = false
+			arc.set_process(false)
+	if Game.player and Game.player.get("arsenal") and Game.player.arsenal and Game.player.arsenal.has_method("hush"):
+		Game.player.arsenal.hush()
+	if _layer:
+		for n in _layer.get_children():
+			if n and is_instance_valid(n) and n.has_method("is_busy") and n.has_method("fire"):
+				n.visible = false
+				n.set_process(false)
+			if n and is_instance_valid(n) and n.is_in_group("vfx_ephemeral"):
+				n.visible = false
+				if n is AnimatedSprite2D:
+					(n as AnimatedSprite2D).stop()
+				if n.has_meta("pooled"):
+					var key := String(n.get_meta("pooled"))
+					if not _impact_pool.has(key):
+						_impact_pool[key] = []
+					(_impact_pool[key] as Array).append(n)
+				else:
+					n.queue_free()
+	for key in _impact_pool.keys():
+		for n in _impact_pool[key]:
+			if is_instance_valid(n):
+				n.visible = false
+				if n is AnimatedSprite2D:
+					(n as AnimatedSprite2D).stop()
+	Bolt.hide_live()
 
 
 func _process(delta: float) -> void:
@@ -330,6 +376,65 @@ func _ensure_zap_fx() -> void:
 		}, {"fork": false})
 
 
+func weapon_impact(kind: StringName, at: Vector2, tier: float = 1.0) -> void:
+	if _layer == null:
+		return
+	var folder := ""
+	match String(kind):
+		"disintegrator":
+			folder = "res://art/weapons/disintegrator"
+			_burst(_green_pool, at, mini(4, PARTICLE_CAP))
+		"probe":
+			folder = "res://art/weapons/probe"
+			AudioMgr.play(&"probe_impact", 0.08, -10.0)
+		"cryo":
+			folder = "res://art/weapons/cryo"
+			ice_burst(at, mini(5, PARTICLE_CAP))
+		_:
+			sparks(at, mini(4, PARTICLE_CAP))
+			return
+	if not ResourceLoader.exists("%s/impact_0.png" % folder):
+		sparks(at, 4)
+		return
+	if not _weapon_impact_frames.has(kind):
+		_weapon_impact_frames[kind] = FrameSheets.from_folder(folder, {
+			"hit": [3, 18.0, "impact"],
+		}, {"hit": false})
+	var key := String(kind)
+	if not _impact_pool.has(key):
+		_impact_pool[key] = []
+	var s: AnimatedSprite2D = _take(_impact_pool[key]) as AnimatedSprite2D
+	if s == null:
+		s = AnimatedSprite2D.new()
+		s.centered = true
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		s.z_index = 16
+		s.add_to_group("vfx_ephemeral")
+		s.set_meta("pooled", key)
+		if _add_mat == null:
+			_add_mat = CanvasItemMaterial.new()
+			_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		s.material = _add_mat
+		_layer.add_child(s)
+	s.sprite_frames = _weapon_impact_frames[kind]
+	s.global_position = at
+	s.rotation = randf() * TAU if kind == &"disintegrator" else 0.0
+	s.scale = Vector2.ONE * clampf(tier, 1.0, 1.85)
+	s.modulate = Color(1, 1, 1, 1)
+	s.visible = true
+	s.play("hit")
+	var spr := s
+	get_tree().create_timer(0.22, true, false, true).timeout.connect(func() -> void:
+		if is_instance_valid(spr):
+			spr.visible = false
+			spr.stop()
+			if not _impact_pool.has(key):
+				_impact_pool[key] = []
+			if spr not in _impact_pool[key]:
+				_impact_pool[key].append(spr)
+	, CONNECT_ONE_SHOT)
+
+
 func _burst(pool: Array, at: Vector2, count: int) -> void:
 	if _layer == null:
 		return
@@ -337,7 +442,7 @@ func _burst(pool: Array, at: Vector2, count: int) -> void:
 	if p == null:
 		return
 	p.global_position = at
-	p.amount = maxi(1, count)
+	p.amount = clampi(count, 1, PARTICLE_CAP)
 	p.restart()
 	p.emitting = true
 	var done := func() -> void:

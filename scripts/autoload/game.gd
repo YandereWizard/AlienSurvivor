@@ -80,6 +80,7 @@ func _process(delta: float) -> void:
 
 
 func start_run(level_id: StringName = &"") -> void:
+	Vfx.sweep_live()
 	clear_boss_visuals()
 	if level_id != &"":
 		selected_level_id = level_id

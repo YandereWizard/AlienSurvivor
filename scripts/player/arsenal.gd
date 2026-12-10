@@ -1,26 +1,62 @@
 class_name Arsenal
 extends Node2D
-## Non-handheld weapons: orbiting probes + floating emitters.
+## Non-handheld weapons: orbiting probes + floating emitters with idle/fire VFX.
 
 const ORBIT_R := 30.0
+const FOLDERS := {
+	&"disintegrator": "res://art/weapons/disintegrator",
+	&"probe": "res://art/weapons/probe",
+	&"cryo": "res://art/weapons/cryo",
+}
+const EMITTER_POS := {
+	&"disintegrator": Vector2(16, -18),
+	&"cryo": Vector2(-16, -14),
+}
+const TINT := {
+	&"disintegrator": Color("5CE0A8"),
+	&"cryo": Color("8CE8FF"),
+}
 
 var _probe_drones: Array[Sprite2D] = []
 var _emitters: Dictionary = {}
+var _flashes: Dictionary = {}
+var _glows: Dictionary = {}
 var _cd: Dictionary = {}
+var _kick: Dictionary = {}
 var _orbit_t: float = 0.0
+var _mist: Array[Sprite2D] = []
+var _add_mat: CanvasItemMaterial
 
 
 func _ready() -> void:
+	_add_mat = CanvasItemMaterial.new()
+	_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	rebuild()
+
+
+func hush() -> void:
+	for m in _mist:
+		if is_instance_valid(m):
+			m.queue_free()
+	_mist.clear()
+	for id in _flashes.keys():
+		for f in _flashes[id]:
+			if is_instance_valid(f):
+				f.visible = false
+				if f is AnimatedSprite2D:
+					(f as AnimatedSprite2D).stop()
 
 
 func rebuild() -> void:
 	_sync_probes()
-	_sync_emitter(&"disintegrator", Vector2(16, -18), Color("5CE0A8"))
-	_sync_emitter(&"cryo", Vector2(-16, -14), Color("8CE8FF"))
+	_sync_emitter(&"disintegrator")
+	_sync_emitter(&"cryo")
 	_cd[&"probe"] = 0.0
 	_cd[&"disintegrator"] = 0.0
 	_cd[&"cryo"] = 0.0
+	_kick[&"probe"] = 0.0
+	_kick[&"disintegrator"] = 0.0
+	_kick[&"cryo"] = 0.0
 
 
 func _sync_probes() -> void:
@@ -30,19 +66,30 @@ func _sync_probes() -> void:
 	while _probe_drones.size() < want:
 		var s := Sprite2D.new()
 		var path := "res://art/fx/drone.png"
-		if not ResourceLoader.exists(path):
+		if ResourceLoader.exists("res://art/weapons/probe/drone.png"):
 			path = "res://art/weapons/probe/drone.png"
 		if ResourceLoader.exists(path):
 			s.texture = load(path) as Texture2D
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		s.z_index = 5
 		s.scale = Vector2(0.5, 0.5)
+		var glow := Sprite2D.new()
+		glow.name = "Glow"
+		glow.texture = s.texture
+		glow.material = _add_mat
+		glow.modulate = Color(0.78, 0.62, 1.0, 0.35)
+		glow.scale = Vector2(1.12, 1.12)
+		glow.z_index = -1
+		s.add_child(glow)
 		var thrust := Sprite2D.new()
 		thrust.name = "Thrust"
 		if ResourceLoader.exists("res://art/vfx/thrusters/vertical_thrust_01.png"):
 			thrust.texture = load("res://art/vfx/thrusters/vertical_thrust_01.png") as Texture2D
+			thrust.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		thrust.position = Vector2(0, 10)
 		thrust.z_index = -1
 		s.add_child(thrust)
+		_attach_flash(s, &"probe")
 		add_child(s)
 		_probe_drones.append(s)
 	while _probe_drones.size() > want:
@@ -52,7 +99,7 @@ func _sync_probes() -> void:
 		s.visible = want > 0
 
 
-func _sync_emitter(id: StringName, pos: Vector2, tint: Color) -> void:
+func _sync_emitter(id: StringName) -> void:
 	var node: Sprite2D = _emitters.get(id)
 	if not Game.owns_weapon(id):
 		if node:
@@ -64,13 +111,52 @@ func _sync_emitter(id: StringName, pos: Vector2, tint: Color) -> void:
 		var path := data.emitter_sprite if data else ""
 		if path != "" and ResourceLoader.exists(path):
 			node.texture = load(path) as Texture2D
+		node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		node.z_index = 5
 		node.scale = Vector2(0.5, 0.5)
+		var glow := Sprite2D.new()
+		glow.name = "Glow"
+		glow.texture = node.texture
+		glow.material = _add_mat
+		glow.modulate = Color(TINT[id].r, TINT[id].g, TINT[id].b, 0.4)
+		glow.scale = Vector2(1.14, 1.14)
+		glow.z_index = -1
+		node.add_child(glow)
+		_glows[id] = glow
+		_attach_flash(node, id)
 		add_child(node)
 		_emitters[id] = node
-	node.position = pos
-	node.modulate = tint
+	node.position = EMITTER_POS[id]
+	node.modulate = Color.WHITE
 	node.visible = true
+
+
+func _attach_flash(host: Node2D, id: StringName) -> void:
+	var folder: String = FOLDERS.get(id, "")
+	if folder == "" or not ResourceLoader.exists("%s/muzzle_0.png" % folder):
+		return
+	var flash := AnimatedSprite2D.new()
+	flash.name = "Muzzle"
+	flash.centered = true
+	flash.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	flash.material = _add_mat
+	flash.z_index = 6
+	flash.sprite_frames = FrameSheets.from_folder(folder, {
+		"flash": [3, 22.0, "muzzle"],
+	}, {"flash": false})
+	flash.visible = false
+	flash.position = Vector2(10, 0) if id != &"probe" else Vector2(0, -8)
+	host.add_child(flash)
+	if not flash.animation_finished.is_connected(_on_flash_done.bind(flash)):
+		flash.animation_finished.connect(_on_flash_done.bind(flash))
+	if not _flashes.has(id):
+		_flashes[id] = []
+	(_flashes[id] as Array).append(flash)
+
+
+func _on_flash_done(flash: AnimatedSprite2D) -> void:
+	if is_instance_valid(flash):
+		flash.visible = false
 
 
 func _physics_process(delta: float) -> void:
@@ -79,33 +165,75 @@ func _physics_process(delta: float) -> void:
 	if get_tree().paused:
 		return
 	_orbit_t += delta
+	for id in _kick.keys():
+		_kick[id] = move_toward(float(_kick[id]), 0.0, delta * 14.0)
 	_place_probes()
 	_tick_weapon(&"probe", delta)
 	_tick_weapon(&"disintegrator", delta)
 	_tick_weapon(&"cryo", delta)
-	_bob_emitters()
+	_idle_fx(delta)
 
 
 func _place_probes() -> void:
 	var n := _probe_drones.size()
 	if n == 0:
 		return
+	var kick := float(_kick.get(&"probe", 0.0))
 	for i in n:
 		var ang := _orbit_t * 2.2 + TAU * float(i) / float(n)
-		_probe_drones[i].position = Vector2(cos(ang), sin(ang) * 0.72) * ORBIT_R
+		var bob := sin(_orbit_t * 3.4 + float(i) * 1.1) * 2.4
+		_probe_drones[i].position = Vector2(cos(ang), sin(ang) * 0.72) * (ORBIT_R - kick) + Vector2(0, bob)
 		_probe_drones[i].rotation = ang + PI * 0.5
+		var glow := _probe_drones[i].get_node_or_null("Glow") as Sprite2D
+		if glow:
+			glow.modulate.a = 0.28 + 0.22 * (0.5 + 0.5 * sin(_orbit_t * 5.0 + float(i)))
 		var th := _probe_drones[i].get_node_or_null("Thrust") as Sprite2D
 		if th:
 			th.modulate.a = 0.55 + 0.45 * sin(_orbit_t * 14.0 + float(i))
 
 
-func _bob_emitters() -> void:
-	for id in _emitters.keys():
-		var s: Sprite2D = _emitters[id]
+func _idle_fx(delta: float) -> void:
+	for id in [&"disintegrator", &"cryo"]:
+		var s: Sprite2D = _emitters.get(id)
 		if s == null or not s.visible:
 			continue
-		var base := Vector2(16, -18) if id == &"disintegrator" else Vector2(-16, -14)
-		s.position = base + Vector2(0, sin(_orbit_t * 3.0 + float(id.hash() % 7)) * 2.0)
+		var base: Vector2 = EMITTER_POS[id]
+		var kick := float(_kick.get(id, 0.0))
+		var bob := sin(_orbit_t * 3.0 + float(id.hash() % 7)) * 2.0
+		s.position = base + Vector2(-kick if id == &"disintegrator" else kick * 0.4, bob)
+		var glow := s.get_node_or_null("Glow") as Sprite2D
+		if glow:
+			var pulse := 0.5 + 0.5 * sin(_orbit_t * (4.2 if id == &"disintegrator" else 2.6))
+			glow.modulate.a = lerpf(0.22, 0.55, pulse)
+			glow.scale = Vector2.ONE * lerpf(1.08, 1.22, pulse)
+	if Game.owns_weapon(&"cryo"):
+		_tick_mist(delta)
+
+
+func _tick_mist(_delta: float) -> void:
+	var emitter: Sprite2D = _emitters.get(&"cryo")
+	if emitter == null or not emitter.visible:
+		return
+	if _mist.size() < 3 and randf() < 0.08:
+		var m := Sprite2D.new()
+		if ResourceLoader.exists("res://art/weapons/cryo/mist.png"):
+			m.texture = load("res://art/weapons/cryo/mist.png") as Texture2D
+		m.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		m.z_index = 4
+		m.scale = Vector2(0.7, 0.7)
+		m.modulate = Color(0.8, 0.95, 1.0, 0.7)
+		add_child(m)
+		m.global_position = emitter.global_position + Vector2(randf_range(-4, 4), 2)
+		_mist.append(m)
+		var dest := m.global_position + Vector2(randf_range(-6, 6), randf_range(-16, -8))
+		var tw := m.create_tween()
+		tw.tween_property(m, "global_position", dest, 0.45)
+		tw.parallel().tween_property(m, "modulate:a", 0.0, 0.45)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(m):
+				_mist.erase(m)
+				m.queue_free()
+		)
 
 
 func _tick_weapon(id: StringName, delta: float) -> void:
@@ -125,35 +253,45 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 			target = _nearest(drone.global_position, st.attack_range)
 			if target == null:
 				continue
-			_fire_bolt(id, st, drone.global_position, target)
+			_fire_bolt(id, st, drone.global_position, target, drone)
 			fired = true
 		if fired:
 			_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
+			_kick[id] = 3.0
 		return
+	var host: Node2D = _emitters.get(id)
+	origin = host.global_position if host else global_position
 	if id == &"disintegrator":
-		origin = (_emitters.get(id) as Node2D).global_position if _emitters.get(id) else global_position
 		target = _strongest_or_nearest(origin, st.attack_range)
 	else:
-		origin = (_emitters.get(id) as Node2D).global_position if _emitters.get(id) else global_position
 		target = _nearest(origin, st.attack_range)
 	if target == null:
 		return
 	_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
-	_fire_bolt(id, st, origin, target)
+	_kick[id] = 5.0 if id == &"disintegrator" else 3.5
+	_fire_bolt(id, st, origin, target, host)
 
 
-func _fire_bolt(id: StringName, st: WeaponRuntime, origin: Vector2, target: Node2D) -> void:
+func _fire_bolt(id: StringName, st: WeaponRuntime, origin: Vector2, target: Node2D, host: Node2D = null) -> void:
 	var data := WeaponCatalog.get_data(id)
 	var effect := data.kill_effect_id if data else &"electric"
+	var tier := 1.0
+	if st.bolt_scale > 1.0:
+		tier = st.bolt_scale
+	elif Game.path_rank(id, &"damage") >= 6 or Game.path_rank(id, &"blast") >= 6 or Game.path_rank(id, &"drones") >= 6 or Game.path_rank(id, &"pierce") >= 6:
+		tier = 1.55
+	elif Game.path_rank(id, &"damage") >= 3 or Game.path_rank(id, &"blast") >= 3 or Game.path_rank(id, &"drones") >= 3 or Game.path_rank(id, &"pierce") >= 3:
+		tier = 1.25
 	var opts := {
 		"kind": id,
 		"effect": effect,
 		"slow": 1.6 if id == &"cryo" else 0.0,
 		"pierce": st.pierce,
 		"splash": st.splash_radius,
-		"scale": 1.35 if id == &"disintegrator" else 1.0,
+		"scale": (1.35 if id == &"disintegrator" else 1.0) * maxf(st.bolt_scale, 1.0) * (1.0 if st.bolt_scale > 1.0 else tier * 0.85 + 0.15),
 		"life": 0.7 if id == &"disintegrator" else 0.55,
 		"status": _status(id, st),
+		"tier": tier,
 	}
 	var sfx := &"zap_shot"
 	if id == &"disintegrator":
@@ -164,11 +302,32 @@ func _fire_bolt(id: StringName, st: WeaponRuntime, origin: Vector2, target: Node
 	elif id == &"probe":
 		sfx = &"probe_shot"
 	AudioMgr.play(sfx, 0.1, -6.0)
-	opts["scale"] = float(opts.get("scale", 1.0)) * maxf(st.bolt_scale, 1.0)
+	_play_muzzle(id, host, target, tier)
 	Bolt.spawn(get_tree(), origin, target, st.damage * Game.buff_damage_mult(), st.projectile_speed, opts)
 	if st.double_shot:
 		var opts2 := opts.duplicate()
 		Bolt.spawn(get_tree(), origin + Vector2(0, 10), target, st.damage * Game.buff_damage_mult() * 0.7, st.projectile_speed, opts2)
+
+
+func _play_muzzle(id: StringName, host: Node2D, target: Node2D, tier: float) -> void:
+	var flash: AnimatedSprite2D = null
+	if host:
+		flash = host.get_node_or_null("Muzzle") as AnimatedSprite2D
+	if flash == null:
+		var list: Array = _flashes.get(id, [])
+		for f in list:
+			if is_instance_valid(f):
+				flash = f
+				break
+	if flash == null:
+		return
+	if target and host:
+		flash.rotation = (target.global_position - host.global_position).angle()
+	flash.visible = true
+	flash.scale = Vector2.ONE * clampf(tier, 1.0, 1.8)
+	flash.modulate = Color(1, 1, 1, 1)
+	flash.play("flash")
+	flash.frame = 0
 
 
 func _status(id: StringName, st: WeaponRuntime) -> Dictionary:

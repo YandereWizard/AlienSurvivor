@@ -152,7 +152,7 @@ func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: Str
 	if _dead or _iframes > 0.0:
 		return
 	hp = maxf(hp - amount, 0.0)
-	_flash = 0.1
+	_flash = 0.04
 	_knock = (global_position - from).normalized() * 140.0
 	Vfx.damage_number(global_position + Vector2(0, -16), amount, false)
 	Vfx.sparks(global_position, 3)
@@ -218,6 +218,8 @@ func _physics_process(delta: float) -> void:
 		_iframes = maxf(_iframes - delta, 0.0)
 	if _flash > 0.0:
 		_flash = maxf(_flash - delta, 0.0)
+		_visual.modulate = Color(1.55, 1.55, 1.55)
+	elif _iframes > 0.0:
 		_visual.modulate = Color(1.5, 1.5, 1.5) if fmod(_iframes, 0.08) < 0.04 else Color.WHITE
 	else:
 		_visual.modulate = Color.WHITE

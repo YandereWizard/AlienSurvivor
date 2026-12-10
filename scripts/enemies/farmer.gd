@@ -341,6 +341,10 @@ func take_hit(amount: float, from: Vector2, chained: bool = false, effect: Strin
 
 	if _marked:
 		amount *= 1.25
+	_flash = 0.04
+	if _fx_mat:
+		_fx_mat.set_shader_parameter("flash", 1.0)
+		_fx_mat.set_shader_parameter("flash_color", Color(1, 1, 1, 1))
 	hp = maxf(hp - amount, 0.0)
 	var dir := (global_position - from).normalized()
 	if dir == Vector2.ZERO:
@@ -364,7 +368,7 @@ func take_hit(amount: float, from: Vector2, chained: bool = false, effect: Strin
 
 func _play_stage1() -> void:
 	var t := Tuning.data
-	_flash = t.stage1_flash_duration
+	_flash = 0.04
 	_squash = t.stage1_squash
 	_stagger_left = t.stage1_stagger
 	phase = Phase.STAGGER
@@ -373,6 +377,7 @@ func _play_stage1() -> void:
 	Vfx.sparks(global_position + Vector2(0, -8), t.stage1_sparks)
 	if _fx_mat:
 		_fx_mat.set_shader_parameter("flash", 1.0)
+		_fx_mat.set_shader_parameter("flash_color", Color(1, 1, 1, 1))
 
 
 func _enter_stage2(_dir: Vector2) -> void:
@@ -645,7 +650,7 @@ func _physics_process(delta: float) -> void:
 	if _flash > 0.0:
 		_flash -= delta
 		if _fx_mat:
-			_fx_mat.set_shader_parameter("flash", clampf(_flash / maxf(t.stage1_flash_duration, 0.01), 0.0, 1.0))
+			_fx_mat.set_shader_parameter("flash", clampf(_flash / 0.04, 0.0, 1.0))
 	_squash = move_toward(_squash, 0.0, delta * 3.5)
 	var sx := 1.0 + _squash
 	var sy := 1.0 - _squash * 0.85

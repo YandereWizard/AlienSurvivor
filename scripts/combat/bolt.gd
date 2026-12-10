@@ -4,9 +4,14 @@ extends Area2D
 const SCENE_PATH := "res://scenes/entities/bolt.tscn"
 const BOLT_TEX := {
 	&"zapper": "res://art/vfx/projectiles/projectile_blue.png",
-	&"probe": "res://art/vfx/projectiles/projectile_blue.png",
-	&"disintegrator": "res://art/vfx/projectiles/projectile_green.png",
-	&"cryo": "res://art/vfx/projectiles/projectile_blue.png",
+	&"probe": "res://art/weapons/probe/bolt_core.png",
+	&"disintegrator": "res://art/weapons/disintegrator/bolt_core.png",
+	&"cryo": "res://art/weapons/cryo/bolt_core.png",
+}
+const GLOW_TEX := {
+	&"probe": "res://art/weapons/probe/bolt_glow.png",
+	&"disintegrator": "res://art/weapons/disintegrator/bolt_glow.png",
+	&"cryo": "res://art/weapons/cryo/bolt_glow.png",
 }
 
 static var _scene: PackedScene
@@ -28,6 +33,8 @@ var _status: Dictionary = {}
 var _hit: Array[Node] = []
 var _home: bool = true
 var _visual_only: bool = false
+var _tier: float = 1.0
+var _glow: Sprite2D
 
 
 static func spawn(tree: SceneTree, origin: Vector2, target: Node2D, damage: float, speed: float, opts: Dictionary = {}) -> Bolt:
@@ -61,6 +68,17 @@ func _ready() -> void:
 		area_entered.connect(_on_area)
 	if not body_entered.is_connected(_on_body):
 		body_entered.connect(_on_body)
+	if get_node_or_null("Glow") == null:
+		_glow = Sprite2D.new()
+		_glow.name = "Glow"
+		_glow.centered = true
+		_glow.z_index = -1
+		var add := CanvasItemMaterial.new()
+		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		_glow.material = add
+		add_child(_glow)
+	else:
+		_glow = get_node("Glow") as Sprite2D
 
 
 func _activate(origin: Vector2, target: Node2D, damage: float, speed: float, opts: Dictionary = {}) -> void:
@@ -80,6 +98,7 @@ func _activate(origin: Vector2, target: Node2D, damage: float, speed: float, opt
 	_hit.clear()
 	_home = true
 	_visual_only = bool(opts.get("visual_only", false))
+	_tier = float(opts.get("tier", 1.0))
 	visible = true
 	set_deferred("monitoring", true)
 	modulate = Color.WHITE
@@ -93,7 +112,17 @@ func _activate(origin: Vector2, target: Node2D, damage: float, speed: float, opt
 		var tex_path: String = BOLT_TEX.get(_kind, BOLT_TEX[&"zapper"])
 		if ResourceLoader.exists(tex_path):
 			spr.texture = load(tex_path) as Texture2D
-		spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		# Zapper keeps its existing linear projectile; others are crisp pixel cores.
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if _kind == &"zapper" else CanvasItem.TEXTURE_FILTER_NEAREST
+	if _glow:
+		var gpath: String = GLOW_TEX.get(_kind, "")
+		if gpath != "" and ResourceLoader.exists(gpath) and _kind != &"zapper":
+			_glow.texture = load(gpath) as Texture2D
+			_glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			_glow.visible = true
+			_glow.modulate = Color(1, 1, 1, 0.85)
+		else:
+			_glow.visible = false
 	set_physics_process(true)
 	if target and is_instance_valid(target):
 		_dir = (target.global_position - origin).normalized()
@@ -147,7 +176,10 @@ func _try_hit(node: Node) -> void:
 	if node.has_method("take_hit"):
 		node.take_hit(_damage, global_position, _chained, _effect, st)
 	_splash_near(node)
-	Vfx.sparks(global_position, 4)
+	if _kind == &"zapper":
+		Vfx.sparks(global_position, 4)
+	else:
+		Vfx.weapon_impact(_kind, global_position, _tier)
 	if _kind == &"zapper" or _kind == &"disintegrator":
 		var farm := Game.arena as FarmMap
 		if farm and farm.player_in_corn(global_position):
@@ -187,3 +219,18 @@ func _release() -> void:
 
 static func clear_pool() -> void:
 	_pool.clear()
+
+
+static func hide_live() -> void:
+	for b in _pool:
+		if is_instance_valid(b) and b.visible:
+			b._release()
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	var layer := tree.get_first_node_in_group("projectile_layer")
+	if layer == null:
+		return
+	for c in layer.get_children():
+		if c is Bolt and (c as Bolt).visible:
+			(c as Bolt)._release()

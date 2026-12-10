@@ -115,6 +115,16 @@ func _run() -> void:
 		"res://data/enemies/bubble_2.tres",
 		"res://data/enemies/bubble_3.tres",
 		"res://scenes/entities/bubble.tscn",
+		"res://art/weapons/disintegrator/bolt_core.png",
+		"res://art/weapons/disintegrator/muzzle_0.png",
+		"res://art/weapons/disintegrator/impact_0.png",
+		"res://art/weapons/probe/bolt_core.png",
+		"res://art/weapons/probe/muzzle_0.png",
+		"res://art/weapons/probe/impact_0.png",
+		"res://art/weapons/cryo/bolt_core.png",
+		"res://art/weapons/cryo/muzzle_0.png",
+		"res://art/weapons/cryo/impact_0.png",
+		"res://art/weapons/cryo/mist.png",
 	]:
 		_check(errors, ResourceLoader.exists(path), "exists %s" % path)
 
@@ -405,6 +415,21 @@ func _run() -> void:
 	var lvup_src := FileAccess.get_file_as_string("res://scripts/ui/level_up.gd")
 	_check(errors, lvup_src.find("weapon_cap") >= 0 and lvup_src.find("_pips") >= 0, "level-up cards show x/6 + tree pips")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/ui/level_up.gd").find("grant_player_iframes(0.5)") >= 0, "0.5s i-frames on level-up resume")
+	_check(errors, Vfx.has_method("sweep_live") and Vfx.has_method("weapon_impact"), "Vfx sweep + per-weapon impact")
+	_check(errors, pebble.arsenal != null and pebble.arsenal.has_method("hush"), "arsenal hush for leftover muzzle/mist")
+	var ars_src := FileAccess.get_file_as_string("res://scripts/player/arsenal.gd")
+	_check(errors, ars_src.find("muzzle_0") >= 0 and ars_src.find("_tick_mist") >= 0 and ars_src.find("Glow") >= 0, "disintegrator/probe/cryo idle glow + cryo mist + muzzle")
+	var bolt_src := FileAccess.get_file_as_string("res://scripts/combat/bolt.gd")
+	_check(errors, bolt_src.find("TEXTURE_FILTER_NEAREST") >= 0 and bolt_src.find("bolt_core.png") >= 0, "non-zapper bolts nearest-filtered cores")
+	_check(errors, bolt_src.find("projectile_blue.png") >= 0, "zapper bolt path unchanged")
+	var run_src2 := FileAccess.get_file_as_string("res://scripts/world/run_controller.gd")
+	_check(errors, run_src2.find("Vfx.sweep_live()") >= 0, "sweep VFX on pause/level-up/death")
+	var farmer_src := FileAccess.get_file_as_string("res://scripts/enemies/farmer.gd")
+	_check(errors, farmer_src.find("_flash = 0.04") >= 0, "farmer 2-frame hit-flash")
+	var bubble_src := FileAccess.get_file_as_string("res://scripts/enemies/bubble.gd")
+	_check(errors, bubble_src.find("_flash = 0.04") >= 0, "bubble 2-frame hit-flash")
+	Vfx.sweep_live()
+	_check(errors, true, "sweep_live is safe with no world")
 	var cam_src := FileAccess.get_file_as_string("res://scripts/world/game_camera.gd")
 	_check(errors, cam_src.find("position_smoothing_enabled = false") >= 0 and cam_src.find("exp(-28.0") >= 0, "camera follow is tight, no lag overshoot")
 

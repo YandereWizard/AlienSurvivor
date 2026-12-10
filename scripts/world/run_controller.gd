@@ -58,6 +58,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	Vfx.sweep_live()
 	Vfx.unbind()
 	Bolt.clear_pool()
 	XpGem.clear_pool()
@@ -88,6 +89,7 @@ func _toggle_pause() -> void:
 	if now:
 		HitStop.cancel()
 		Engine.time_scale = 1.0
+		Vfx.sweep_live()
 
 
 func _on_level_up() -> void:
@@ -97,11 +99,14 @@ func _on_level_up() -> void:
 		pause_menu.visible = false
 	if level_up.visible:
 		return
+	Vfx.sweep_live()
+	HitStop.cancel()
 	if level_up.has_method("offer"):
 		level_up.offer(Game.build_offers())
 
 
 func _on_died() -> void:
+	Vfx.sweep_live()
 	HitStop.cancel()
 	Engine.time_scale = 1.0
 	if level_up:
@@ -116,6 +121,7 @@ func _on_died() -> void:
 
 
 func _on_won() -> void:
+	Vfx.sweep_live()
 	HitStop.cancel()
 	Engine.time_scale = 1.0
 	if level_up:
