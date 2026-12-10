@@ -92,7 +92,7 @@ func _physics_process(delta: float) -> void:
 			helmet_glass.flip_h = flip
 			helmet_crack.flip_h = flip
 			zapper.position.x = -10.0 if flip else 10.0
-	elif body.animation != "hurt":
+	else:
 		if body.animation != "idle":
 			body.play("idle")
 
@@ -104,8 +104,9 @@ func _physics_process(delta: float) -> void:
 			visual.modulate.a = 1.0
 	if _hurt_flash > 0.0:
 		_hurt_flash -= delta
-		if _hurt_flash <= 0.0 and body.animation == "hurt":
-			body.play("idle")
+		visual.modulate = Color(1.0, 0.82, 0.82, visual.modulate.a)
+		if _hurt_flash <= 0.0:
+			visual.modulate = Color(1, 1, 1, visual.modulate.a)
 
 	if aura.visible:
 		var pulse := 1.0 + sin(_aura_t * 6.0) * 0.08
@@ -128,7 +129,6 @@ func take_damage(amount: float, from: Vector2) -> void:
 	hp = maxf(hp - float(hits), 0.0)
 	_iframes = Tuning.data.player_iframes
 	_hurt_flash = 0.2
-	body.play("hurt")
 	var dir := (global_position - from).normalized()
 	global_position += dir * 18.0
 	AudioMgr.play(&"player_hurt", 0.05)

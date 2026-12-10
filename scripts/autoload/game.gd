@@ -11,7 +11,9 @@ signal level_up_queued
 
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
 const GAME_SCENE := "res://scenes/game/game.tscn"
+const UPGRADES_SCENE := "res://scenes/ui/upgrades.tscn"
 const SETTINGS_PATH := "user://settings.cfg"
+const MAX_WEAPON_SLOTS := 4
 
 var master_volume: float = 0.85
 var sfx_volume: float = 0.9
@@ -72,7 +74,7 @@ func start_run() -> void:
 	is_run_active = true
 	god_mode = false
 	player = null
-	run_loadout = {&"zapper": 1}
+	run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
 	run_xp = 0.0
 	run_level = 1
 	pending_level_ups = 0
@@ -90,6 +92,14 @@ func go_title() -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	get_tree().change_scene_to_file(TITLE_SCENE)
+
+
+func go_upgrades() -> void:
+	is_run_active = false
+	player = null
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	get_tree().change_scene_to_file(UPGRADES_SCENE)
 
 
 func register_kill() -> void:
@@ -123,8 +133,36 @@ func xp_to_next() -> float:
 	return Tuning.data.xp_base * pow(float(run_level), Tuning.data.xp_exponent)
 
 
+func owns_weapon(id: StringName) -> bool:
+	var e: Variant = run_loadout.get(id, null)
+	return typeof(e) == TYPE_DICTIONARY and bool(e.get("owned", false))
+
+
+func path_rank(id: StringName, path_id: StringName) -> int:
+	if not owns_weapon(id):
+		return 0
+	var e: Dictionary = run_loadout[id]
+	var paths: Dictionary = e.get("paths", {})
+	return int(paths.get(String(path_id), paths.get(path_id, 0)))
+
+
 func weapon_level(id: StringName) -> int:
-	return int(run_loadout.get(id, 0))
+	if not owns_weapon(id):
+		return 0
+	var e: Dictionary = run_loadout[id]
+	var paths: Dictionary = e.get("paths", {})
+	var s := 0
+	for k in paths.keys():
+		s += int(paths[k])
+	return s
+
+
+func owned_weapon_count() -> int:
+	var n := 0
+	for id in run_loadout.keys():
+		if owns_weapon(id):
+			n += 1
+	return n
 
 
 func apply_offer(offer: Dictionary) -> void:
@@ -133,36 +171,59 @@ func apply_offer(offer: Dictionary) -> void:
 		if player and player.has_method("heal"):
 			player.heal(1.0)
 		return
-	var nxt: int = int(offer.get("next", 1))
-	run_loadout[id] = nxt
+	if bool(offer.get("is_new", false)):
+		run_loadout[id] = WeaponCatalog.blank_entry(id)
+	else:
+		var path_id: StringName = offer.get("path_id", &"")
+		if not owns_weapon(id):
+			run_loadout[id] = WeaponCatalog.blank_entry(id)
+		var e: Dictionary = run_loadout[id]
+		var paths: Dictionary = e.get("paths", {})
+		paths[String(path_id)] = int(offer.get("next", path_rank(id, path_id) + 1))
+		e["paths"] = paths
+		run_loadout[id] = e
 	if player and player.has_method("rebuild_arsenal"):
 		player.rebuild_arsenal()
 
 
 func build_offers() -> Array[Dictionary]:
 	var pool: Array[Dictionary] = []
+	var slots_left := owned_weapon_count() < MAX_WEAPON_SLOTS
 	for id in WeaponCatalog.ORDER:
-		var lv := weapon_level(id)
 		var data := WeaponCatalog.get_data(id)
 		if data == null:
 			continue
-		if lv <= 0:
-			var st := data.stats_at(1)
+		if not owns_weapon(id):
+			if slots_left:
+				pool.append({
+					"id": id,
+					"is_new": true,
+					"path_id": &"",
+					"next": 0,
+					"from": 0,
+					"title": data.display_name,
+					"body": data.blurb,
+					"icon": data.icon,
+				})
+			continue
+		if weapon_level(id) >= data.max_path_sum:
+			continue
+		for p in data.paths:
+			if p == null:
+				continue
+			var r := path_rank(id, p.id)
+			if r >= p.max_rank:
+				continue
 			pool.append({
 				"id": id,
-				"next": 1,
-				"is_new": true,
-				"title": st.card_title,
-				"body": st.card_body,
-			})
-		elif lv < data.max_level:
-			var st2 := data.stats_at(lv + 1)
-			pool.append({
-				"id": id,
-				"next": lv + 1,
 				"is_new": false,
-				"title": st2.card_title,
-				"body": st2.card_body,
+				"path_id": p.id,
+				"from": r,
+				"next": r + 1,
+				"title": p.display_name,
+				"body": p.line_for(r),
+				"icon": data.icon,
+				"weapon_name": data.display_name,
 			})
 	pool.shuffle()
 	var out: Array[Dictionary] = []
@@ -173,10 +234,13 @@ func build_offers() -> Array[Dictionary]:
 	while out.size() < 3:
 		out.append({
 			"id": &"heal",
-			"next": 0,
 			"is_new": false,
+			"path_id": &"",
+			"from": 0,
+			"next": 0,
 			"title": "Emergency Patch",
 			"body": "Restore 1 helmet pip. Always useful.",
+			"icon": "res://art/ui/pip_helmet.png",
 		})
 	return out
 

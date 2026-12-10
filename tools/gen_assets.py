@@ -186,32 +186,28 @@ def draw_helmet_glass() -> Image.Image:
 
 
 def draw_helmet_cracks(hp: int) -> Image.Image:
-    """Crack lines only (no glass fill) keyed by remaining helmet pips."""
+    """Gentle hairlines on the glass only — never a spiderweb over the face."""
     img = new_canvas(64, 64)
     d = ImageDraw.Draw(img)
-    cx, cy = 32, 24
+    # Upper-right of the bubble, away from the face center.
     if hp <= 6:
-        d.line((44, 14, 48, 20), fill=NAVY, width=1)
-        d.line((46, 16, 50, 15), fill=SILVER, width=1)
+        d.line((42, 12, 50, 18), fill=SILVER, width=1)
     if hp <= 5:
-        d.line((44, 16, 48, 22), fill=NAVY, width=1)
+        d.line((44, 14, 52, 22), fill=NAVY, width=1)
+        d.line((45, 14, 51, 21), fill=SILVER, width=1)
     if hp <= 4:
-        d.line((24, 16, 40, 34), fill=NAVY, width=2)
-        d.line((25, 17, 39, 33), fill=SILVER, width=1)
+        d.line((40, 11, 54, 20), fill=NAVY, width=1)
+        d.line((38, 16, 50, 14), fill=SILVER, width=1)
     if hp <= 3:
-        d.line((22, 22, 38, 38), fill=NAVY, width=2)
+        d.line((46, 10, 53, 26), fill=NAVY, width=1)
+        d.line((36, 12, 48, 10), fill=SILVER, width=1)
     if hp <= 2:
-        for ang in range(0, 360, 40):
-            rad = math.radians(ang)
-            d.line(
-                (cx, cy, cx + int(math.cos(rad) * 16), cy + int(math.sin(rad) * 14)),
-                fill=NAVY,
-                width=1,
-            )
+        d.line((41, 13, 55, 24), fill=NAVY, width=1)
+        d.line((50, 12, 54, 28), fill=SILVER, width=1)
     if hp <= 1:
-        d.line((40, 12, 50, 24), fill=NAVY, width=2)
-        d.line((38, 20, 52, 18), fill=SILVER, width=1)
-        ellipse(d, 50, 12, 2, 2, ELECTRIC)
+        d.line((38, 11, 56, 22), fill=NAVY, width=1)
+        d.line((44, 10, 52, 30), fill=SILVER, width=1)
+        d.line((48, 12, 58, 16), fill=ELECTRIC, width=1)
     return img
 
 
@@ -723,6 +719,17 @@ def gen_vfx() -> None:
     gem(4, "small")
     gem(6, "medium")
     gem(9, "large")
+
+    star = new_canvas(16, 16)
+    std = ImageDraw.Draw(star)
+    std.polygon([(8, 0), (10, 6), (16, 8), (10, 10), (8, 16), (6, 10), (0, 8), (6, 6)], fill=MUSTARD)
+    ellipse(std, 8, 8, 2, 2, CREAM)
+    save(add_outline(star, NAVY, 1), "art/vfx/stun_star.png")
+
+    mark = new_canvas(12, 12)
+    md2 = ImageDraw.Draw(mark)
+    md2.polygon([(2, 6), (5, 9), (10, 2), (9, 2), (5, 7), (3, 5)], fill=PURPLE)
+    save(add_outline(mark, NAVY, 1), "art/vfx/mark.png")
 
 
 # ---------------------------------------------------------------------------

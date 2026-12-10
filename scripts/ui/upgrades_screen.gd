@@ -1,12 +1,12 @@
 class_name UpgradesScreen
 extends Control
-## Title-menu meta shop. Three upgrades, refund, reset.
+## Dedicated title-menu meta shop. Back returns to the title scene.
 
 @onready var status: Label = $Panel/Status
 @onready var list: VBoxContainer = $Panel/List
 @onready var refund_btn: Button = $Panel/Buttons/Refund
 @onready var reset_btn: Button = $Panel/Buttons/Reset
-@onready var close_btn: Button = $Panel/Buttons/Close
+@onready var back_btn: Button = $Panel/Buttons/Back
 
 const IDS := ["max_health", "pickup_radius", "xp_value"]
 const LABELS := {
@@ -19,12 +19,15 @@ const LABELS := {
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	UiStyle.apply_tree(self)
+	get_tree().paused = false
+	Engine.time_scale = 1.0
 	refund_btn.pressed.connect(_on_refund)
 	reset_btn.pressed.connect(_on_reset)
-	close_btn.pressed.connect(func() -> void: visible = false)
+	back_btn.pressed.connect(_on_back)
 	if not Meta.changed.is_connected(_rebuild):
 		Meta.changed.connect(_rebuild)
 	_rebuild()
+	back_btn.grab_focus()
 
 
 func _rebuild() -> void:
@@ -82,3 +85,14 @@ func _on_refund() -> void:
 func _on_reset() -> void:
 	AudioMgr.play_ui()
 	Meta.reset_all()
+
+
+func _on_back() -> void:
+	AudioMgr.play_ui()
+	Game.go_title()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+		_on_back()
+		get_viewport().set_input_as_handled()

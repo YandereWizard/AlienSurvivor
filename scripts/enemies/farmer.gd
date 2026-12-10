@@ -18,6 +18,8 @@ const ICE_TEX := "res://art/characters/farmer/ice_overlay.png"
 @onready var lightning: AnimatedSprite2D = $Visual/Lightning
 @onready var skeleton: AnimatedSprite2D = $Visual/Skeleton
 @onready var ice: Sprite2D = $Visual/Ice
+@onready var stun_fx: Sprite2D = $Visual/Stun
+@onready var mark_fx: Sprite2D = $Visual/Mark
 @onready var shadow: Sprite2D = $Shadow
 @onready var hurtbox: Area2D = $Hurtbox
 
@@ -51,6 +53,8 @@ var _frozen: bool = false
 var _slow_left: float = 0.0
 var _cooked: bool = false
 var _xp_dropped: bool = false
+var _stun_left: float = 0.0
+var _marked: bool = false
 
 
 func _ready() -> void:
@@ -91,6 +95,14 @@ func _setup_frames() -> void:
 	lightning.visible = false
 	skeleton.visible = false
 	ice.visible = false
+	if stun_fx:
+		stun_fx.visible = false
+		if ResourceLoader.exists("res://art/vfx/stun_star.png"):
+			stun_fx.texture = load("res://art/vfx/stun_star.png") as Texture2D
+	if mark_fx:
+		mark_fx.visible = false
+		if ResourceLoader.exists("res://art/vfx/mark.png"):
+			mark_fx.texture = load("res://art/vfx/mark.png") as Texture2D
 	lightning.z_index = 3
 	skeleton.z_index = 4
 	ice.z_index = 5
@@ -134,6 +146,8 @@ func reset_farmer() -> void:
 	_slow_left = 0.0
 	_cooked = false
 	_xp_dropped = false
+	_stun_left = 0.0
+	_marked = false
 	visible = true
 	modulate = Color.WHITE
 	scale = Vector2.ONE
@@ -150,6 +164,10 @@ func reset_farmer() -> void:
 	lightning.visible = false
 	skeleton.visible = false
 	ice.visible = false
+	if stun_fx:
+		stun_fx.visible = false
+	if mark_fx:
+		mark_fx.visible = false
 	body.visible = true
 	visual.position = Vector2.ZERO
 	if _skel_blue:
@@ -174,11 +192,41 @@ func is_dying() -> bool:
 	return _dying
 
 
+func is_stunned() -> bool:
+	return _stun_left > 0.0
+
+
+func is_elite() -> bool:
+	return false
+
+
+func apply_stun(seconds: float = -1.0) -> void:
+	var dur := seconds if seconds > 0.0 else Tuning.data.stun_time
+	_stun_left = maxf(_stun_left, dur)
+	if stun_fx:
+		stun_fx.visible = true
+	AudioMgr.play(&"hit", 0.04, -4.0)
+
+
 func take_hit(amount: float, from: Vector2, chained: bool = false, effect: StringName = &"cooked", status: Dictionary = {}) -> void:
 	if _dying or not _targetable:
 		return
 	var t := Tuning.data
 	_pending_effect = effect
+	if bool(status.get("stun", false)):
+		apply_stun()
+	if bool(status.get("mark", false)):
+		_marked = true
+		if mark_fx:
+			mark_fx.visible = true
+	if bool(status.get("disintegrate", false)) and not is_elite():
+		hp = 0.0
+		_pending_effect = &"disintegrate"
+		var dir_x := (global_position - from).normalized()
+		if dir_x == Vector2.ZERO:
+			dir_x = Vector2.RIGHT
+		_begin_stage3(dir_x)
+		return
 	var applying_freeze := bool(status.get("freeze", false))
 	if _frozen:
 		hp = 0.0
@@ -199,6 +247,8 @@ func take_hit(amount: float, from: Vector2, chained: bool = false, effect: Strin
 			_fx_mat.set_shader_parameter("tint_amount", 0.35)
 			_fx_mat.set_shader_parameter("tint_color", Color(0.55, 0.88, 1.0, 1))
 
+	if _marked:
+		amount *= 1.25
 	hp = maxf(hp - amount, 0.0)
 	var dir := (global_position - from).normalized()
 	if dir == Vector2.ZERO:
@@ -517,6 +567,19 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 		ice.visible = true
 		visual.scale = Vector2(sx, sy)
+		move_and_slide()
+		return
+
+	if _stun_left > 0.0:
+		_stun_left -= delta
+		velocity = Vector2.ZERO
+		if stun_fx:
+			stun_fx.visible = true
+			stun_fx.rotation += delta * 6.0
+			stun_fx.position = Vector2(0, -28)
+		if _stun_left <= 0.0 and stun_fx:
+			stun_fx.visible = false
+		_apply_knockback(delta)
 		move_and_slide()
 		return
 

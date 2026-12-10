@@ -107,24 +107,28 @@ Live knobs: `res://data/tuning/game_tuning.tres` and **F1**.
 
 | Slot | Who | Notes |
 |------|-----|-------|
-| Player | Pebble-9 | WASD / arrows / left stick. Helmet HP pips (5 base, meta can push toward **8**). **Alien head** + **glass ball helmet** as separate layers; **crack overlay sits on the glass**, not the face. Combo faces. Holds **only the Zapper**. |
-| Weapons | Zapper, Probe Drone, Disintegrator, Cryo | Each has **5 levels** in `data/weapons/*.tres`. Zapper is the handheld. The other three fire from **small floating tech emitters** (placeholders). Zapper **chain lightning at level 3+**. `evolution_id` is a hook only — evolutions are out of scope. |
+| Player | Pebble-9 | WASD / arrows / left stick. Helmet HP pips (5 base, meta can push toward **8**). **Alien head** + **glass ball helmet** as separate layers; **gentle hairline cracks sit on the glass**, not the face. **Face is combo-mood only** — damage never swaps expression. Holds **only the Zapper**. |
+| Weapons | Zapper, Probe Drone, Disintegrator, Cryo | Each has **three ranked paths (0–5)** in `data/weapons/*.tres`. Displayed weapon level = **sum of path ranks** (cap 15). Zapper is the handheld and **hits 2 by default** (primary + 1 chain hop). The other three fire from **small floating tech emitters** (placeholders). `evolution_id` is a hook only — evolutions are out of scope. |
 | Enemy | Pitchfork farmer | Wind-up, then a **forward jab/thrust** with slightly longer reach. Off-screen waves, separation, run wobble. |
 | XP | In-run gems | Teal small / medium / large. Magnet inside pickup radius. HUD bar. On level-up: **pause + 3 random cards** (new weapon or upgrade), flash + sting. Curve: `xp_base * level^xp_exponent` on `GameTuning`. |
-| Meta | Player 1–20 | Survives in `user://meta.json` (`version` field). Runs award meta XP (kills + time) with an animated fill on the death summary. Each meta level grants **1 upgrade point**. Title **Upgrades**: Max Health (+1 pip/rank, cap 8), Pickup Radius (+%), XP Value (+%). Costs/ranks in `data/meta/catalog.tres`. Refund + reset. F1 grants meta XP or resets. |
+| Meta | Player 1–20 | Survives in `user://meta.json` (`version` field). Runs award meta XP (kills + time) with an animated fill on the death summary. Each meta level grants **1 upgrade point**. Title **Upgrades** opens a **dedicated scene** (Back to title): Max Health (+1 pip/rank, cap 8), Pickup Radius (+%), XP Value (+%). Costs/ranks in `data/meta/catalog.tres`. Refund + reset. F1 grants meta XP or resets. |
 
-## Weapons (5 levels)
+## Weapons (three paths each)
 
-Stats live on `WeaponLevel` rows. Combat reads `WeaponCatalog.stats(id, run_loadout[id])`.
+Combat reads `WeaponCatalog.resolve(id)` → `WeaponRuntime`, applying the run's path ranks from `Game.run_loadout`. Displayed **weapon level = sum of the three path ranks** (each 0–5, cap 15).
 
-| Id | Fantasy | How it fires | Finisher | Level extras |
-|----|---------|--------------|----------|--------------|
-| `zapper` | Tiny teal pistol | Handheld, nearest | Blue skeleton + cooked | L3+ hops (`extra` chain targets) |
-| `probe` | Purple orbiting pals | Auto-fire from each drone | Electric burst | `extra` = drone count; fire rate climbs |
-| `disintegrator` | Slow heavy lime blasts | Floating emitter; **strongest else nearest** | Green skeleton + crumble | Damage / rate |
-| `cryo` | Icy cyan | Floating emitter, nearest | Ice shatter on frozen | Slow always; **freeze at L3+** |
+Level-up cards show the **weapon icon**, **path name**, **current → next rank**, and a **one-line effect**. New-weapon cards still appear while loadout slots remain (`Game.MAX_WEAPON_SLOTS`).
 
-To add a weapon: duplicate a `.tres`, add the id to `WeaponCatalog.ORDER` / `PATHS`, give it 5 `WeaponLevel`s, an emitter or hold sprite, a `kill_effect_id`, and an `evolution_id` hook (may be empty). Wire the arsenal or a controller. Handle the finale in `farmer.gd`.
+| Id | Fantasy | How it fires | Finisher | Paths (0–5) |
+|----|---------|--------------|----------|-------------|
+| `zapper` | Tiny teal pistol | Handheld, nearest + **1 chain hop** by default | Blue skeleton + cooked | More Targets (+1 hop/rank), More Damage, Stun Chance (% brief stun + stars) |
+| `probe` | Purple orbiting pals | Auto-fire from each drone | Electric burst | More Drones, More Damage, **Mark Chance** (marked take +25% damage — chosen over Burn) |
+| `disintegrator` | Slow heavy lime blasts | Floating emitter; **strongest else nearest** | Green skeleton + crumble | Bigger Blast (splash), More Damage, Disintegrate Chance (% instant green shock on **non-elites**) |
+| `cryo` | Icy cyan | Floating emitter, nearest | Ice shatter on frozen | **Pierce** (+1/rank — chosen over extra projectiles), More Damage, Freeze Chance (% full freeze on hit; shatter stays) |
+
+Stun duration is `GameTuning.stun_time`. Probe **Mark** is a purple tick, not a burn DoT.
+
+To add a weapon: duplicate a `.tres`, add the id to `WeaponCatalog.ORDER` / `PATHS`, give it three `WeaponPath`s, an emitter or hold sprite, a `kill_effect_id`, and an `evolution_id` hook (may be empty). Wire the arsenal or a controller. Handle the finale in `farmer.gd`.
 
 ## How to add an enemy
 
@@ -169,7 +173,7 @@ Mostly scenery. Rare health drop. Soft Stage 3. Never crowd Pebble-9.
 |---------|--------|
 | Live tuning | `scripts/data/game_tuning.gd`, autoload `Tuning` |
 | Enemy / weapon / stages | `data/enemies`, `data/weapons`, `data/damage` |
-| Weapon levels | `WeaponData.levels` (5× `WeaponLevel`), `WeaponCatalog` |
+| Weapon paths | `WeaponData.paths` (3× `WeaponPath`), `WeaponCatalog.resolve` → `WeaponRuntime` |
 | Damage feel | `scripts/enemies/farmer.gd` |
 | Arsenal | `scripts/player/arsenal.gd` + `zapper.gd` |
 | In-run XP | `Game.add_run_xp`, `XpGem`, HUD bar, `LevelUp` |

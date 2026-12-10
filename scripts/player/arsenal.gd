@@ -1,6 +1,6 @@
 class_name Arsenal
 extends Node2D
-## Non-handheld weapons: orbiting probes + floating emitters. Zapper stays on its own node.
+## Non-handheld weapons: orbiting probes + floating emitters.
 
 const ORBIT_R := 30.0
 
@@ -15,7 +15,7 @@ func _ready() -> void:
 
 
 func rebuild() -> void:
-	_sync_probes(Game.weapon_level(&"probe"))
+	_sync_probes()
 	_sync_emitter(&"disintegrator", Vector2(16, -18), Color("5CE0A8"))
 	_sync_emitter(&"cryo", Vector2(-16, -14), Color("8CE8FF"))
 	_cd[&"probe"] = 0.0
@@ -23,9 +23,10 @@ func rebuild() -> void:
 	_cd[&"cryo"] = 0.0
 
 
-func _sync_probes(level: int) -> void:
-	var st := WeaponCatalog.stats(&"probe", maxi(level, 1))
-	var want := st.extra if level > 0 else 0
+func _sync_probes() -> void:
+	var want := 0
+	if Game.owns_weapon(&"probe"):
+		want = maxi(1, WeaponCatalog.resolve(&"probe").drones)
 	while _probe_drones.size() < want:
 		var s := Sprite2D.new()
 		var path := "res://art/weapons/probe/drone.png"
@@ -38,13 +39,12 @@ func _sync_probes(level: int) -> void:
 		var extra: Sprite2D = _probe_drones.pop_back()
 		extra.queue_free()
 	for s in _probe_drones:
-		s.visible = level > 0
+		s.visible = want > 0
 
 
 func _sync_emitter(id: StringName, pos: Vector2, tint: Color) -> void:
-	var lv := Game.weapon_level(id)
 	var node: Sprite2D = _emitters.get(id)
-	if lv <= 0:
+	if not Game.owns_weapon(id):
 		if node:
 			node.visible = false
 		return
@@ -95,13 +95,12 @@ func _bob_emitters() -> void:
 
 
 func _tick_weapon(id: StringName, delta: float) -> void:
-	var lv := Game.weapon_level(id)
-	if lv <= 0:
+	if not Game.owns_weapon(id):
 		return
 	_cd[id] = float(_cd.get(id, 0.0)) - delta
 	if float(_cd[id]) > 0.0:
 		return
-	var st := WeaponCatalog.stats(id, lv)
+	var st := WeaponCatalog.resolve(id)
 	var origin := global_position
 	var target: Node2D
 	if id == &"probe":
@@ -129,16 +128,18 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 	_fire_bolt(id, st, origin, target)
 
 
-func _fire_bolt(id: StringName, st: WeaponLevel, origin: Vector2, target: Node2D) -> void:
+func _fire_bolt(id: StringName, st: WeaponRuntime, origin: Vector2, target: Node2D) -> void:
 	var data := WeaponCatalog.get_data(id)
 	var effect := data.kill_effect_id if data else &"electric"
 	var opts := {
 		"kind": id,
 		"effect": effect,
 		"slow": 1.6 if id == &"cryo" else 0.0,
-		"freeze": st.freeze,
+		"pierce": st.pierce,
+		"splash": st.splash_radius,
 		"scale": 1.35 if id == &"disintegrator" else 1.0,
 		"life": 0.7 if id == &"disintegrator" else 0.55,
+		"status": _status(id, st),
 	}
 	var sfx := &"zap_shot"
 	if id == &"disintegrator":
@@ -149,6 +150,17 @@ func _fire_bolt(id: StringName, st: WeaponLevel, origin: Vector2, target: Node2D
 		sfx = &"probe_shot"
 	AudioMgr.play(sfx, 0.1, -6.0)
 	Bolt.spawn(get_tree(), origin, target, st.damage, st.projectile_speed, opts)
+
+
+func _status(id: StringName, st: WeaponRuntime) -> Dictionary:
+	var s := {}
+	if id == &"probe":
+		s["mark"] = randf() < st.mark_chance
+	if id == &"disintegrator":
+		s["disintegrate"] = randf() < st.disintegrate_chance
+	if id == &"cryo":
+		s["freeze"] = randf() < st.freeze_chance
+	return s
 
 
 func _nearest(from: Vector2, radius: float, exclude: Array[Node2D] = []) -> Node2D:

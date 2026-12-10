@@ -28,6 +28,7 @@ extends Resource
 @export var farmer_jab_reach: float = 20.0
 @export var farmer_attack_cooldown: float = 0.90
 @export var farmer_xp: float = 3.0
+@export var stun_time: float = 0.55
 @export var farmer_separation: float = 30.0
 @export var farmer_separation_force: float = 150.0
 @export var farmer_wobble: float = 0.18

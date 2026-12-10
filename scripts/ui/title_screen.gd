@@ -2,7 +2,6 @@ class_name TitleScreen
 extends Control
 
 @onready var settings: Control = $SettingsLayer/SettingsPanel
-@onready var upgrades: Control = $SettingsLayer/UpgradesScreen
 @onready var portrait: TextureRect = $Portrait
 @onready var start_btn: Button = $Menu/Start
 @onready var upgrades_btn: Button = $Menu/Upgrades
@@ -18,7 +17,6 @@ func _ready() -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	settings.visible = false
-	upgrades.visible = false
 	start_btn.pressed.connect(_on_start)
 	upgrades_btn.pressed.connect(_on_upgrades)
 	settings_btn.pressed.connect(_on_settings)
@@ -57,14 +55,12 @@ func _on_start() -> void:
 
 func _on_upgrades() -> void:
 	AudioMgr.play_ui()
-	upgrades.visible = not upgrades.visible
-	settings.visible = false
+	Game.go_upgrades()
 
 
 func _on_settings() -> void:
 	AudioMgr.play_ui()
 	settings.visible = not settings.visible
-	upgrades.visible = false
 
 
 func _on_quit() -> void:
@@ -73,9 +69,8 @@ func _on_quit() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") and (settings.visible or upgrades.visible):
+	if event.is_action_pressed("pause") and settings.visible:
 		settings.visible = false
-		upgrades.visible = false
 		get_viewport().set_input_as_handled()
 	if event.is_action_pressed("debug_toggle"):
 		debug_meta.visible = not debug_meta.visible

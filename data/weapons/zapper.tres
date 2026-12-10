@@ -1,67 +1,48 @@
-[gd_resource type="Resource" script_class="WeaponData" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="WeaponData" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
-[ext_resource type="Script" path="res://scripts/data/weapon_level.gd" id="2_lv"]
+[ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
 
-[sub_resource type="Resource" id="lv1"]
-script = ExtResource("2_lv")
-damage = 9.0
-fire_rate = 3.4
-attack_range = 290.0
-projectile_speed = 560.0
-extra = 0
-card_title = "Zapper"
-card_body = "A tiny teal pistol. Auto-zaps the nearest farmer."
+[sub_resource type="Resource" id="p_targets"]
+script = ExtResource("2_p")
+id = &"targets"
+display_name = "More Targets"
+max_rank = 5
+per_rank = 1.0
+card_line = "+1 chain hop ({from} → {to})"
 
-[sub_resource type="Resource" id="lv2"]
-script = ExtResource("2_lv")
-damage = 11.0
-fire_rate = 3.8
-attack_range = 300.0
-projectile_speed = 580.0
-extra = 0
-card_title = "Zapper II"
-card_body = "Hotter bolts. Same cute gun."
+[sub_resource type="Resource" id="p_damage"]
+script = ExtResource("2_p")
+id = &"damage"
+display_name = "More Damage"
+max_rank = 5
+per_rank = 3.0
+card_line = "+3 zap damage ({from} → {to})"
 
-[sub_resource type="Resource" id="lv3"]
-script = ExtResource("2_lv")
-damage = 13.0
-fire_rate = 4.1
-attack_range = 310.0
-projectile_speed = 600.0
-extra = 2
-card_title = "Zapper III — Chain"
-card_body = "Bolts hop to 2 extra farmers. Cool teal only."
-
-[sub_resource type="Resource" id="lv4"]
-script = ExtResource("2_lv")
-damage = 16.0
-fire_rate = 4.5
-attack_range = 320.0
-projectile_speed = 620.0
-extra = 3
-card_title = "Zapper IV"
-card_body = "Longer chain. Meaner tick."
-
-[sub_resource type="Resource" id="lv5"]
-script = ExtResource("2_lv")
-damage = 20.0
-fire_rate = 5.0
-attack_range = 340.0
-projectile_speed = 640.0
-extra = 3
-card_title = "Zapper V"
-card_body = "Peak pocket lightning. Evolution still in the lab."
+[sub_resource type="Resource" id="p_stun"]
+script = ExtResource("2_p")
+id = &"stun"
+display_name = "Stun Chance"
+max_rank = 5
+per_rank = 0.08
+card_line = "+8% brief electric stun ({from} → {to})"
 
 [resource]
 script = ExtResource("1_w")
 id = &"zapper"
 display_name = "Zapper"
-blurb = "The only gun Pebble actually holds."
+blurb = "Teal pocket pistol. Hits the nearest farmer plus one chain hop."
 projectile_scene = "res://scenes/entities/bolt.tscn"
 hold_sprite = "res://art/weapons/zapper/zapper.png"
 icon = "res://art/weapons/zapper/zapper.png"
 kill_effect_id = &"cooked"
 evolution_id = &"storm_lord"
-max_level = 5
-levels = Array[WeaponLevel]([SubResource("lv1"), SubResource("lv2"), SubResource("lv3"), SubResource("lv4"), SubResource("lv5")])
+max_path_sum = 15
+base_damage = 9.0
+base_fire_rate = 3.4
+base_range = 290.0
+base_speed = 560.0
+base_chain = 1
+base_drones = 0
+base_pierce = 0
+paths = Array[WeaponPath]([SubResource("p_targets"), SubResource("p_damage"), SubResource("p_stun")])

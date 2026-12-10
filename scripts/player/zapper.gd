@@ -1,6 +1,6 @@
 class_name Zapper
 extends Node2D
-## The only handheld gun. Auto-aims nearest farmer. Chain lightning at level 3+.
+## Handheld gun. Default: nearest farmer plus 1 chain hop (hits 2).
 
 @onready var sprite: Sprite2D = $Sprite
 @onready var muzzle: Marker2D = $Muzzle
@@ -16,11 +16,11 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if Game.weapon_level(&"zapper") <= 0:
+	if not Game.owns_weapon(&"zapper"):
 		visible = false
 		return
 	visible = true
-	var st := WeaponCatalog.stats(&"zapper", Game.weapon_level(&"zapper"))
+	var st := WeaponCatalog.resolve(&"zapper")
 	_target = _find_nearest(global_position, st.attack_range)
 	if _target and is_instance_valid(_target):
 		var aim := _target.global_position - global_position
@@ -35,7 +35,7 @@ func _physics_process(delta: float) -> void:
 		_fire(st)
 
 
-func _fire(st: WeaponLevel) -> void:
+func _fire(st: WeaponRuntime) -> void:
 	_cooldown = 1.0 / maxf(st.fire_rate, 0.1)
 	AudioMgr.play(&"zap_shot", 0.1, -4.0)
 	flash.visible = true
@@ -50,18 +50,15 @@ func _fire(st: WeaponLevel) -> void:
 	var first := _target
 	_spawn_bolt(origin, first, st)
 
-	if st.extra > 0 and first:
+	if st.chain_hops > 0 and first:
 		_chain_from(first, st)
 
 
-func _chain_from(first: Node2D, st: WeaponLevel) -> void:
+func _chain_from(first: Node2D, st: WeaponRuntime) -> void:
 	var used: Array[Node2D] = [first]
 	var current := first
 	var dmg := st.damage
-	var hops := st.extra
-	if Tuning.data.zapper_chain_enabled:
-		hops = maxi(hops, Tuning.data.zapper_chain_targets)
-	for i in hops:
+	for i in st.chain_hops:
 		var nxt := _find_nearest(current.global_position, Tuning.data.zapper_chain_range, used)
 		if nxt == null:
 			break
@@ -73,18 +70,26 @@ func _chain_from(first: Node2D, st: WeaponLevel) -> void:
 		var hop := func() -> void:
 			if is_instance_valid(to):
 				Vfx.chain_arc(from_pos, to.global_position)
+				AudioMgr.play(&"zap_shot", 0.08, -8.0)
 				if to.has_method("take_hit"):
-					to.take_hit(dmg, from_pos, true, &"cooked")
+					to.take_hit(dmg, from_pos, true, &"cooked", _status(st))
 		get_tree().create_timer(0.04 * float(i + 1), true, false, true).timeout.connect(hop, CONNECT_ONE_SHOT)
 
 
-func _spawn_bolt(origin: Vector2, target: Node2D, st: WeaponLevel) -> void:
+func _spawn_bolt(origin: Vector2, target: Node2D, st: WeaponRuntime) -> void:
 	var bolt := Bolt.spawn(get_tree(), origin, target, st.damage, st.projectile_speed, {
 		"kind": &"zapper",
 		"effect": &"cooked",
+		"status": _status(st),
 	})
 	if bolt:
 		bolt.z_index = 6
+
+
+func _status(st: WeaponRuntime) -> Dictionary:
+	return {
+		"stun": randf() < st.stun_chance,
+	}
 
 
 func _find_nearest(from: Vector2, radius: float, exclude: Array[Node2D] = []) -> Node2D:

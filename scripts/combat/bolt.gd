@@ -20,9 +20,13 @@ var _target: Node2D
 var _spent: bool = false
 var _effect: StringName = &"cooked"
 var _slow: float = 0.0
-var _freeze: bool = false
 var _chained: bool = false
 var _kind: StringName = &"zapper"
+var _pierce_left: int = 0
+var _splash: float = 0.0
+var _status: Dictionary = {}
+var _hit: Array[Node] = []
+var _home: bool = true
 
 
 static func spawn(tree: SceneTree, origin: Vector2, target: Node2D, damage: float, speed: float, opts: Dictionary = {}) -> Bolt:
@@ -65,8 +69,12 @@ func _activate(origin: Vector2, target: Node2D, damage: float, speed: float, opt
 	_kind = opts.get("kind", &"zapper")
 	_effect = opts.get("effect", WeaponCatalog.effect_of(_kind))
 	_slow = float(opts.get("slow", 0.0))
-	_freeze = bool(opts.get("freeze", false))
 	_chained = bool(opts.get("chained", false))
+	_pierce_left = int(opts.get("pierce", 0))
+	_splash = float(opts.get("splash", 0.0))
+	_status = opts.get("status", {})
+	_hit.clear()
+	_home = true
 	visible = true
 	monitoring = true
 	modulate = Color.WHITE
@@ -85,7 +93,7 @@ func _activate(origin: Vector2, target: Node2D, damage: float, speed: float, opt
 
 
 func _physics_process(delta: float) -> void:
-	if _target and is_instance_valid(_target):
+	if _home and _target and is_instance_valid(_target):
 		var desired := (_target.global_position - global_position).normalized()
 		_dir = _dir.lerp(desired, 0.35).normalized()
 		rotation = _dir.angle()
@@ -108,16 +116,39 @@ func _try_hit(node: Node) -> void:
 		return
 	if not node.is_in_group("enemies"):
 		return
+	if node in _hit:
+		return
 	if node.has_method("is_targetable") and not node.is_targetable():
 		return
-	_spent = true
+	_hit.append(node)
+	_home = false
+	var st: Dictionary = _status.duplicate()
+	if _slow > 0.0:
+		st["slow"] = _slow
 	if node.has_method("take_hit"):
-		node.take_hit(_damage, global_position, _chained, _effect, {
-			"slow": _slow,
-			"freeze": _freeze,
-		})
+		node.take_hit(_damage, global_position, _chained, _effect, st)
+	_splash_near(node)
 	Vfx.sparks(global_position, 4)
+	if _pierce_left > 0:
+		_pierce_left -= 1
+		return
+	_spent = true
 	_release()
+
+
+func _splash_near(primary: Node) -> void:
+	if _splash <= 1.0:
+		return
+	var r2 := _splash * _splash
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if n == null or n == primary or not is_instance_valid(n):
+			continue
+		if n.has_method("is_targetable") and not n.is_targetable():
+			continue
+		if global_position.distance_squared_to(n.global_position) > r2:
+			continue
+		if n.has_method("take_hit"):
+			n.take_hit(_damage * 0.55, global_position, true, _effect, _status)
 
 
 func _release() -> void:
@@ -125,6 +156,7 @@ func _release() -> void:
 	monitoring = false
 	visible = false
 	_target = null
+	_hit.clear()
 	if self in _pool:
 		return
 	_pool.append(self)

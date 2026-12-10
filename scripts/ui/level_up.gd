@@ -1,6 +1,6 @@
 class_name LevelUp
 extends CanvasLayer
-## Vampire Survivors-style pause: 3 random weapon cards.
+## Vampire Survivors-style pause: 3 random weapon / path cards.
 
 signal closed
 
@@ -38,12 +38,54 @@ func _flash() -> void:
 
 func _make_card(offer: Dictionary, idx: int) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(220, 220)
-	var title := String(offer.get("title", "??"))
-	var body := String(offer.get("body", ""))
-	var tag := "NEW" if bool(offer.get("is_new", false)) else "UP"
-	b.text = "%s\n\n%s\n\n%s" % [tag, title, body]
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size = Vector2(240, 260)
+	b.clip_contents = true
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_FULL_RECT)
+	col.offset_left = 12
+	col.offset_top = 10
+	col.offset_right = -12
+	col.offset_bottom = -10
+	col.add_theme_constant_override("separation", 6)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var tag := Label.new()
+	if bool(offer.get("is_new", false)):
+		tag.text = "NEW WEAPON"
+	elif StringName(offer.get("id", &"")) == &"heal":
+		tag.text = "HEAL"
+	else:
+		var from_r := int(offer.get("from", 0))
+		var to_r := int(offer.get("next", from_r + 1))
+		tag.text = "%s  %d → %d" % [String(offer.get("weapon_name", "")), from_r, to_r]
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.add_theme_font_size_override("font_size", 13)
+	col.add_child(tag)
+
+	var icon_path := String(offer.get("icon", ""))
+	if icon_path != "" and ResourceLoader.exists(icon_path):
+		var tex := TextureRect.new()
+		tex.texture = load(icon_path) as Texture2D
+		tex.custom_minimum_size = Vector2(64, 64)
+		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(tex)
+
+	var title := Label.new()
+	title.text = String(offer.get("title", "??"))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_size_override("font_size", 18)
+	col.add_child(title)
+
+	var body := Label.new()
+	body.text = String(offer.get("body", ""))
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_theme_font_size_override("font_size", 14)
+	col.add_child(body)
+
+	b.add_child(col)
 	b.pressed.connect(_pick.bind(offer))
 	if idx == 0:
 		b.grab_focus()

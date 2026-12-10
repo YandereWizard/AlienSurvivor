@@ -7,6 +7,7 @@ This is not a content checklist. If the zap is wrong, nothing else counts.
 ## Setup (30 seconds)
 
 - [ ] Title shows **PEBBLE-9 / THE ADORABLE INVADER**, Start / **Upgrades** / Settings / Quit.
+- [ ] **Upgrades** is its own screen (level, points, three upgrades) with a **Back** button — not an overlay on the title.
 - [ ] Title shows **player level** and **upgrade points**.
 - [ ] Settings sliders move Master / SFX / Music.
 - [ ] Start drops you on a farm with open space, dirt paths, hay / fences you can walk through.
@@ -19,8 +20,9 @@ Turn **God Mode off**. Eat a **pitchfork** (wind-up, then a forward jab — a bi
 
 - [ ] Each hit knocks **exactly one pip**. i-frames **blink**.
 - [ ] **Glass-crack** SFX + a **brief red vignette**.
-- [ ] Helmet **glass** stays a separate bubble. **Crack overlay** appears on the glass as pips drop. At 1 pip, a little **air-leak puff**.
+- [ ] Helmet **glass** stays a separate bubble. **Gentle hairline cracks** appear on the glass as pips drop — not a spiderweb over the face. At 1 pip, a little **air-leak puff**.
 - [ ] You can still read Pebble-9's face under the glass.
+- [ ] Taking damage **does not** change the face / expression. Face is **combo mood only**.
 
 ## Combo faces
 
@@ -70,7 +72,7 @@ F1 override = Disintegrator green shock. Spawn 1. Kill him.
 
 ### Stage 3C — Cryo shatter
 
-Grab Cryo (level-up card) or F1 override = Cryo ice shatter. At Cryo **level 3+** shots freeze; the **next hit** shatters.
+Grab Cryo (level-up card) or F1 override = Cryo ice shatter. **Freeze Chance** path rolls a full freeze; the **next hit** shatters. Cryo's third path is **Pierce**, not extra projectiles.
 
 - [ ] Slowed farmers shuffle. Frozen ones wear an ice shell.
 - [ ] Shatter is cyan shards / comic cubes, not gore.
@@ -78,17 +80,18 @@ Grab Cryo (level-up card) or F1 override = Cryo ice shatter. At Cryo **level 3+*
 ## In-run XP & level-up
 
 - [ ] Farmers drop **teal gems** (small / medium / large). They **magnet** in when you get close.
-- [ ] HUD XP bar fills. On level-up the game **pauses**, a **flash + sting**, and **3 cards**: new weapon or a weapon upgrade.
-- [ ] Picking Probe shows **purple drones orbiting** Pebble, auto-firing.
-- [ ] Disintegrator: slow fat **green** blasts from a floating emitter, prefers the **toughest** farmer in range.
-- [ ] Cryo: cyan shots from the other emitter.
-- [ ] Zapper still the only handheld. Chain lightning starts at **Zapper 3** (F1 can force extra hops).
+- [ ] HUD XP bar fills. On level-up the game **pauses**, a **flash + sting**, and **3 cards**. Each card shows a **weapon icon**, **path name**, **current → next rank**, and a **one-line effect**. New-weapon cards still appear while slots remain.
+- [ ] Displayed weapon level = **sum of three path ranks** (0–15).
+- [ ] Picking Probe shows **purple drones orbiting** Pebble, auto-firing. Third path is **Mark** (purple tick, extra damage taken) — not Burn.
+- [ ] Disintegrator: slow fat **green** blasts from a floating emitter, prefers the **toughest** farmer in range. Paths: splash, damage, % instant green shock on non-elites.
+- [ ] Cryo: cyan shots from the other emitter. Paths: pierce, damage, freeze chance.
+- [ ] Zapper still the only handheld. It **hits 2 from the start** (nearest + 1 hop). More Targets adds hops. Stun Chance briefly stuns with stars. F1 can force extra hops.
 - [ ] XP curve is F1-tunable (`XP base`, `XP exponent`).
 
 ## Meta (persists in `user://meta.json`)
 
 - [ ] Die: summary shows time / zaps / combo **and meta XP** with an **animated fill**.
-- [ ] Title **Upgrades**: only **Max Health**, **Pickup Radius**, **XP Value**. Costs and ranks feel data-driven. **Refund** and **Reset** work.
+- [ ] Title **Upgrades** opens a **dedicated scene**: only **Max Health**, **Pickup Radius**, **XP Value**. **Back** returns to the title. Costs and ranks feel data-driven. **Refund** and **Reset** work.
 - [ ] Max Health adds **one helmet pip per rank**, never more than **8**.
 - [ ] F1 **Grant meta XP** / **Reset meta** (title F1 strip or in-run panel).
 
@@ -105,7 +108,7 @@ Grab Cryo (level-up card) or F1 override = Cryo ice shatter. At Cryo **level 3+*
 2. Stage 3 is too busy or too dry (no skeleton / no cook / no burst).
 3. Zapper cooked and Disintegrator green read as the same trick, or use warm colors.
 4. Pitchfork has no wind-up; jab has no extra reach.
-5. Helmet cracks paint the **face** instead of the **glass**.
+5. Helmet cracks paint the **face** instead of the **glass**, or taking a hit swaps Pebble's expression.
 6. Level-up is a quiet tooltip instead of a pause + 3 juicy cards.
 7. Gems don't magnet, or the XP bar is missing.
 8. It feels mean instead of cartoon (gore, horror skeleton, meat sounds).
