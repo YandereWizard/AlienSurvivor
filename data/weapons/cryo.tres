@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_level.gd" id="2_lv"]
+
+[sub_resource type="Resource" id="lv1"]
+script = ExtResource("2_lv")
+damage = 7.0
+fire_rate = 2.2
+attack_range = 250.0
+projectile_speed = 400.0
+extra = 0
+freeze = false
+card_title = "Cryo Blaster"
+card_body = "Icy cyan shots that slow farmers to a comic shuffle."
+
+[sub_resource type="Resource" id="lv2"]
+script = ExtResource("2_lv")
+damage = 8.5
+fire_rate = 2.5
+attack_range = 260.0
+projectile_speed = 420.0
+extra = 0
+freeze = false
+card_title = "Cryo Blaster II"
+card_body = "Colder. Slower victims."
+
+[sub_resource type="Resource" id="lv3"]
+script = ExtResource("2_lv")
+damage = 10.0
+fire_rate = 2.7
+attack_range = 270.0
+projectile_speed = 430.0
+extra = 1
+freeze = true
+card_title = "Cryo Blaster III — Freeze"
+card_body = "Shots freeze. The next hit shatters them into ice cubes."
+
+[sub_resource type="Resource" id="lv4"]
+script = ExtResource("2_lv")
+damage = 12.0
+fire_rate = 3.0
+attack_range = 280.0
+projectile_speed = 450.0
+extra = 1
+freeze = true
+card_title = "Cryo Blaster IV"
+card_body = "Longer freeze. Same shatter punchline."
+
+[sub_resource type="Resource" id="lv5"]
+script = ExtResource("2_lv")
+damage = 14.0
+fire_rate = 3.3
+attack_range = 300.0
+projectile_speed = 470.0
+extra = 1
+freeze = true
+card_title = "Cryo Blaster V"
+card_body = "Ice rink. Evolution later."
+
+[resource]
+script = ExtResource("1_w")
+id = &"cryo"
+display_name = "Cryo Blaster"
+blurb = "Floating cyan emitter. Freeze at 3+, ice-shatter finale."
+projectile_scene = "res://scenes/entities/bolt.tscn"
+emitter_sprite = "res://art/weapons/cryo/emitter.png"
+icon = "res://art/weapons/cryo/emitter.png"
+kill_effect_id = &"ice"
+evolution_id = &""
+max_level = 5
+levels = Array[WeaponLevel]([SubResource("lv1"), SubResource("lv2"), SubResource("lv3"), SubResource("lv4"), SubResource("lv5")])

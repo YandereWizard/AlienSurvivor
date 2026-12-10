@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MetaCatalog" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/meta_catalog.gd" id="1_cat"]
+
+[resource]
+script = ExtResource("1_cat")
+version = 1
+max_level = 20
+xp_base = 36.0
+xp_per_level_scale = 1.15
+run_xp_per_kill = 5.0
+run_xp_per_second = 0.7
+health_max_rank = 3
+health_costs = Array[int]([1, 1, 2])
+pickup_max_rank = 5
+pickup_costs = Array[int]([1, 1, 1, 2, 2])
+pickup_pct_per_rank = 0.18
+xp_value_max_rank = 5
+xp_value_costs = Array[int]([1, 1, 1, 2, 2])
+xp_value_pct_per_rank = 0.12
+helmet_pip_cap = 8

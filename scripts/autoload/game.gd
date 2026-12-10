@@ -1,11 +1,13 @@
 extends Node
-## Autoload `Game` — run state, settings, scene flow.
+## Autoload `Game` — run state, settings, scene flow, in-run XP / loadout.
 
 signal run_stats_changed
 signal player_hp_changed(current: float, maximum: float)
 signal player_died
 signal player_hurt
 signal kill_registered(combo: int)
+signal xp_changed(current: float, needed: float, run_level: int)
+signal level_up_queued
 
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
 const GAME_SCENE := "res://scenes/game/game.tscn"
@@ -27,6 +29,13 @@ var arena: Node2D
 var is_run_active: bool = false
 var is_dead: bool = false
 var _run_clock_paused: bool = false
+
+var run_loadout: Dictionary = {}
+var run_xp: float = 0.0
+var run_level: int = 1
+var pending_level_ups: int = 0
+var last_meta_award: float = 0.0
+var last_meta_gained_levels: int = 0
 
 
 func _ready() -> void:
@@ -63,6 +72,12 @@ func start_run() -> void:
 	is_run_active = true
 	god_mode = false
 	player = null
+	run_loadout = {&"zapper": 1}
+	run_xp = 0.0
+	run_level = 1
+	pending_level_ups = 0
+	last_meta_award = 0.0
+	last_meta_gained_levels = 0
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	get_tree().change_scene_to_file(GAME_SCENE)
@@ -85,6 +100,90 @@ func register_kill() -> void:
 		best_combo = combo
 	kill_registered.emit(combo)
 	run_stats_changed.emit()
+
+
+func add_run_xp(amount: float) -> void:
+	if amount <= 0.0 or is_dead:
+		return
+	run_xp += amount * Meta.xp_value_mult()
+	var need := xp_to_next()
+	var ding := false
+	while need > 0.0 and run_xp >= need:
+		run_xp -= need
+		run_level += 1
+		pending_level_ups += 1
+		ding = true
+		need = xp_to_next()
+	xp_changed.emit(run_xp, xp_to_next(), run_level)
+	if ding:
+		level_up_queued.emit()
+
+
+func xp_to_next() -> float:
+	return Tuning.data.xp_base * pow(float(run_level), Tuning.data.xp_exponent)
+
+
+func weapon_level(id: StringName) -> int:
+	return int(run_loadout.get(id, 0))
+
+
+func apply_offer(offer: Dictionary) -> void:
+	var id: StringName = offer.get("id", &"")
+	if id == &"heal":
+		if player and player.has_method("heal"):
+			player.heal(1.0)
+		return
+	var nxt: int = int(offer.get("next", 1))
+	run_loadout[id] = nxt
+	if player and player.has_method("rebuild_arsenal"):
+		player.rebuild_arsenal()
+
+
+func build_offers() -> Array[Dictionary]:
+	var pool: Array[Dictionary] = []
+	for id in WeaponCatalog.ORDER:
+		var lv := weapon_level(id)
+		var data := WeaponCatalog.get_data(id)
+		if data == null:
+			continue
+		if lv <= 0:
+			var st := data.stats_at(1)
+			pool.append({
+				"id": id,
+				"next": 1,
+				"is_new": true,
+				"title": st.card_title,
+				"body": st.card_body,
+			})
+		elif lv < data.max_level:
+			var st2 := data.stats_at(lv + 1)
+			pool.append({
+				"id": id,
+				"next": lv + 1,
+				"is_new": false,
+				"title": st2.card_title,
+				"body": st2.card_body,
+			})
+	pool.shuffle()
+	var out: Array[Dictionary] = []
+	for o in pool:
+		out.append(o)
+		if out.size() >= 3:
+			break
+	while out.size() < 3:
+		out.append({
+			"id": &"heal",
+			"next": 0,
+			"is_new": false,
+			"title": "Emergency Patch",
+			"body": "Restore 1 helmet pip. Always useful.",
+		})
+	return out
+
+
+func award_meta_from_run() -> void:
+	last_meta_award = Meta.run_meta_xp(kills, run_time)
+	last_meta_gained_levels = Meta.grant_xp(last_meta_award)
 
 
 func notify_hp(current: float, maximum: float) -> void:
@@ -111,6 +210,7 @@ func notify_death() -> void:
 		return
 	is_dead = true
 	is_run_active = false
+	award_meta_from_run()
 	player_died.emit()
 
 

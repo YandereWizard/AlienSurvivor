@@ -5,7 +5,7 @@ config_version=5
 [application]
 
 config/name="PEBBLE-9: THE ADORABLE INVADER"
-config/description="A tiny alien zaps pickaxe farmers. Prototype of the progressive damage system."
+config/description="A tiny alien zaps pitchfork farmers. Prototype of the progressive damage system."
 config/version="0.1.0"
 config/tags=PackedStringArray("prototype", "2d", "roguelite")
 run/main_scene="res://scenes/ui/title.tscn"
@@ -16,6 +16,7 @@ config/icon="res://icon.svg"
 
 Game="*res://scripts/autoload/game.gd"
 Tuning="*res://scripts/autoload/tuning.gd"
+Meta="*res://scripts/autoload/meta.gd"
 AudioMgr="*res://scripts/autoload/audio_mgr.gd"
 Vfx="*res://scripts/autoload/vfx_pool.gd"
 HitStop="*res://scripts/autoload/hit_stop.gd"

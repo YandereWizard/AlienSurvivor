@@ -7,3 +7,5 @@
 | `muzzle.png` | 16×16 | Muzzle flash |
 
 Chain lightning is a `Line2D` effect, not a sprite sheet.
+
+Other weapons live under `art/weapons/probe/`, `disintegrator/`, `cryo/` (`drone.png` / `emitter.png` + `bolt_0.png`). Restyle the emitters later; they are placeholders on purpose.

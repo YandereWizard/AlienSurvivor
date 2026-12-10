@@ -116,15 +116,7 @@ def draw_pebble(frame: str, i: int, n: int) -> Image.Image:
     d.ellipse((bx - 9, by + 3, bx - 2, by + 8), fill=NAVY)
     d.ellipse((bx + 2, by + 3, bx + 9, by + 8), fill=NAVY)
 
-    # giant head
-    hy = 28 - bob
-    hx = 32 + lean * 0.4
-    hr = 16
-    ellipse(d, hx, hy, hr, int(hr * (1.02 - (squash - 1) * 0.4)), head_col)
-    # highlight
-    ellipse(d, hx - 5, hy - 6, 5, 3, (255, 255, 255, 90))
-    # antenna nub
-    ellipse(d, hx, hy - 16, 3, 3, TEAL)
+    # Suit only — alien head / glass helmet are separate layers.
     return add_outline(img, NAVY, 2)
 
 
@@ -165,27 +157,49 @@ def draw_face(mood: str) -> Image.Image:
     return add_outline(img, NAVY, 1)
 
 
-def draw_helmet(hp: int) -> Image.Image:
+def draw_alien_head() -> Image.Image:
+    """Big-cranium alien head. Sits inside the glass ball; face overlays this."""
     img = new_canvas(64, 64)
     d = ImageDraw.Draw(img)
-    cx, cy = 32, 26
-    # glass fill
+    hx, hy = 32, 26
+    ellipse(d, hx, hy, 13, 15, SILVER)
+    ellipse(d, hx, hy + 3, 8, 8, TEAL)
+    ellipse(d, hx - 5, hy - 6, 5, 3, (255, 255, 255, 90))
+    ellipse(d, hx, hy - 16, 3, 3, TEAL)
+    d.line((hx, hy - 16, hx, hy - 12), fill=TEAL, width=2)
+    return add_outline(img, NAVY, 2)
+
+
+def draw_helmet_glass() -> Image.Image:
+    """Clear glass ball only. Crack overlay is a separate sprite."""
+    img = new_canvas(64, 64)
     glass = Image.new("RGBA", (64, 64), TRANSPARENT)
     gd = ImageDraw.Draw(glass)
-    ellipse(gd, cx, cy, 20, 19, (175, 206, 219, 70))
-    ellipse(gd, cx - 6, cy - 8, 7, 4, (255, 255, 255, 70))
+    cx, cy = 32, 24
+    ellipse(gd, cx, cy, 20, 20, (175, 206, 219, 55))
+    ellipse(gd, cx - 6, cy - 8, 7, 4, (255, 255, 255, 80))
     img.alpha_composite(glass)
     d = ImageDraw.Draw(img)
-    # rim
-    d.ellipse((cx - 20, cy - 19, cx + 20, cy + 19), outline=SILVER, width=2)
-    d.ellipse((cx - 8, cy + 14, cx + 8, cy + 20), fill=SILVER)
-    # cracks by remaining HP (5 pristine … 1 shattered)
-    if hp <= 4:
+    d.ellipse((cx - 20, cy - 20, cx + 20, cy + 20), outline=SILVER, width=2)
+    d.ellipse((cx - 8, cy + 16, cx + 8, cy + 22), fill=SILVER)
+    return add_outline(img, NAVY, 1)
+
+
+def draw_helmet_cracks(hp: int) -> Image.Image:
+    """Crack lines only (no glass fill) keyed by remaining helmet pips."""
+    img = new_canvas(64, 64)
+    d = ImageDraw.Draw(img)
+    cx, cy = 32, 24
+    if hp <= 6:
+        d.line((44, 14, 48, 20), fill=NAVY, width=1)
+        d.line((46, 16, 50, 15), fill=SILVER, width=1)
+    if hp <= 5:
         d.line((44, 16, 48, 22), fill=NAVY, width=1)
-        d.line((46, 18, 50, 17), fill=SILVER, width=1)
+    if hp <= 4:
+        d.line((24, 16, 40, 34), fill=NAVY, width=2)
+        d.line((25, 17, 39, 33), fill=SILVER, width=1)
     if hp <= 3:
-        d.line((24, 18, 40, 36), fill=NAVY, width=2)
-        d.line((25, 19, 39, 35), fill=SILVER, width=1)
+        d.line((22, 22, 38, 38), fill=NAVY, width=2)
     if hp <= 2:
         for ang in range(0, 360, 40):
             rad = math.radians(ang)
@@ -195,17 +209,10 @@ def draw_helmet(hp: int) -> Image.Image:
                 width=1,
             )
     if hp <= 1:
-        # missing shard (clear a wedge) + extra shatter
-        clear = Image.new("RGBA", (64, 64), TRANSPARENT)
-        cd = ImageDraw.Draw(clear)
-        cd.polygon([(46, 10), (58, 18), (50, 28), (42, 16)], fill=(0, 0, 0, 255))
-        mask = clear.split()[-1]
-        img.putalpha(ImageChops.subtract(img.split()[-1], mask))
-        d = ImageDraw.Draw(img)
-        d.line((40, 14, 50, 26), fill=NAVY, width=2)
-        d.line((38, 22, 52, 20), fill=SILVER, width=1)
+        d.line((40, 12, 50, 24), fill=NAVY, width=2)
+        d.line((38, 20, 52, 18), fill=SILVER, width=1)
         ellipse(d, 50, 12, 2, 2, ELECTRIC)
-    return add_outline(img, NAVY, 1)
+    return img
 
 
 def draw_aura() -> Image.Image:
@@ -235,20 +242,22 @@ def gen_pebble() -> None:
             save(draw_pebble(name, i, n), f"art/characters/pebble9/{name}_{i}.png")
     for mood in ("cute", "mischief", "smug", "evil"):
         save(draw_face(mood), f"art/characters/pebble9/face_{mood}.png")
-    for hp in range(1, 6):
-        save(draw_helmet(hp), f"art/characters/pebble9/helmet_crack_{hp}.png")
+    save(draw_alien_head(), "art/characters/pebble9/head.png")
+    save(draw_helmet_glass(), "art/characters/pebble9/helmet_glass.png")
+    for hp in range(1, 8):
+        save(draw_helmet_cracks(hp), f"art/characters/pebble9/helmet_crack_{hp}.png")
     save(draw_aura(), "art/characters/pebble9/aura.png")
-    # portrait composites cute face + pristine helmet
     port = draw_pebble("idle", 0, 4)
+    port.alpha_composite(draw_alien_head())
     port.alpha_composite(draw_face("cute"))
-    port.alpha_composite(draw_helmet(5))
+    port.alpha_composite(draw_helmet_glass())
     save(port.resize((128, 128), Image.NEAREST), "art/characters/pebble9/portrait.png")
     save(draw_pip(True), "art/ui/pip_helmet.png")
     save(draw_pip(False), "art/ui/pip_helmet_empty.png")
 
 
 # ---------------------------------------------------------------------------
-# Farmer body (no hat, no pickaxe)
+# Farmer body (no hat, no pitchfork)
 # ---------------------------------------------------------------------------
 
 def draw_farmer_body(frame: str, i: int, n: int, panic: bool = False) -> Image.Image:
@@ -277,6 +286,10 @@ def draw_farmer_body(frame: str, i: int, n: int, panic: bool = False) -> Image.I
         lean = -6 + t * 16
         arm_up = 16 - t * 24
         bob = 1
+    elif frame == "jab":
+        lean = -4 + t * 18
+        arm_up = 8 - t * 20
+        bob = 2
     elif frame == "stagger":
         lean = -10 + t * 6
         bob = -2
@@ -363,15 +376,36 @@ def draw_hat(crooked: bool = False) -> Image.Image:
     return out
 
 
-def draw_pickaxe() -> Image.Image:
+def draw_pitchfork() -> Image.Image:
     img = new_canvas(48, 48)
     d = ImageDraw.Draw(img)
-    # handle
-    d.line((16, 40, 30, 10), fill=MUSTARD, width=4)
-    # head
-    d.polygon([(26, 8), (42, 14), (28, 16)], fill=SILVER)
-    d.polygon([(26, 8), (10, 18), (26, 16)], fill=PURPLE)
+    d.line((14, 44, 28, 12), fill=MUSTARD, width=4)
+    # crossbar + three tines, pointing forward-up
+    d.line((20, 14, 36, 10), fill=SILVER, width=3)
+    for ox in (20, 28, 36):
+        d.line((ox, 14 if ox == 28 else 12, ox + 2, 4), fill=SILVER, width=2)
     return add_outline(img, NAVY, 2)
+
+
+def draw_hat_frazzled() -> Image.Image:
+    img = draw_hat(True)
+    d = ImageDraw.Draw(img)
+    for x, y in ((18, 8), (24, 4), (32, 2), (40, 5), (46, 9)):
+        d.line((x, y + 8, x + (1 if x < 32 else -1), y), fill=MUSTARD, width=2)
+        d.line((x, y + 8, x + (1 if x < 32 else -1), y), fill=NAVY, width=1)
+    return img
+
+
+def draw_ice_overlay() -> Image.Image:
+    img = new_canvas(64, 64)
+    d = ImageDraw.Draw(img)
+    ellipse(d, 32, 34, 16, 20, (140, 230, 255, 90))
+    for i in range(6):
+        ang = i * (math.pi / 3)
+        x = 32 + int(math.cos(ang) * 12)
+        y = 32 + int(math.sin(ang) * 14)
+        d.polygon([(x, y - 6), (x + 3, y), (x, y + 6), (x - 3, y)], fill=ELECTRIC)
+    return img
 
 
 def draw_panic_eyes() -> Image.Image:
@@ -437,6 +471,7 @@ def gen_farmer() -> None:
         "limp": 6,
         "windup": 4,
         "swing": 4,
+        "jab": 4,
         "stagger": 3,
         "twitch": 4,
     }
@@ -446,11 +481,14 @@ def gen_farmer() -> None:
             save(draw_farmer_body(name, i, n, panic=panic), f"art/characters/farmer/{name}_{i}.png")
     save(draw_hat(False), "art/characters/farmer/hat.png")
     save(draw_hat(True), "art/characters/farmer/hat_crooked.png")
-    save(draw_pickaxe(), "art/characters/farmer/pickaxe.png")
+    save(draw_pitchfork(), "art/characters/farmer/pitchfork.png")
+    save(draw_hat_frazzled(), "art/characters/farmer/hat_frazzled.png")
+    save(draw_ice_overlay(), "art/characters/farmer/ice_overlay.png")
     save(draw_panic_eyes(), "art/characters/farmer/panic_eyes.png")
     for i in range(4):
         save(draw_skeleton(i), f"art/characters/farmer/skeleton_{i}.png")
         save(draw_skeleton(i, bone=GREEN, outline=TEAL), f"art/characters/farmer/skeleton_green_{i}.png")
+        save(draw_skeleton(i, bone=ELECTRIC, outline=TEAL), f"art/characters/farmer/skeleton_blue_{i}.png")
         save(draw_lightning(i), f"art/characters/farmer/lightning_{i}.png")
 
 
@@ -479,6 +517,41 @@ def gen_zapper() -> None:
     fd = ImageDraw.Draw(flash)
     fd.polygon([(8, 0), (10, 6), (16, 8), (10, 10), (8, 16), (6, 10), (0, 8), (6, 6)], fill=ELECTRIC)
     save(flash, "art/weapons/zapper/muzzle.png")
+
+
+def gen_extra_weapons() -> None:
+    drone = new_canvas(20, 20)
+    dd = ImageDraw.Draw(drone)
+    ellipse(dd, 10, 10, 7, 7, PURPLE)
+    ellipse(dd, 10, 10, 3, 3, ELECTRIC)
+    ellipse(dd, 10, 6, 2, 1, CREAM)
+    save(add_outline(drone, NAVY, 1), "art/weapons/probe/drone.png")
+    pb = new_canvas(14, 8)
+    pbd = ImageDraw.Draw(pb)
+    pbd.ellipse((1, 1, 13, 7), fill=PURPLE)
+    save(add_outline(pb, CREAM, 1), "art/weapons/probe/bolt_0.png")
+
+    em = new_canvas(18, 18)
+    ed = ImageDraw.Draw(em)
+    ed.rectangle((4, 6, 14, 14), fill=NAVY)
+    ed.ellipse((5, 3, 13, 11), fill=GREEN)
+    save(add_outline(em, NAVY, 1), "art/weapons/disintegrator/emitter.png")
+    gb = new_canvas(22, 12)
+    gbd = ImageDraw.Draw(gb)
+    gbd.ellipse((1, 2, 21, 10), fill=GREEN)
+    gbd.ellipse((10, 3, 20, 9), fill=CREAM)
+    save(add_outline(gb, TEAL, 1), "art/weapons/disintegrator/bolt_0.png")
+
+    ce = new_canvas(18, 18)
+    cd = ImageDraw.Draw(ce)
+    cd.polygon([(9, 2), (16, 9), (9, 16), (2, 9)], fill=ELECTRIC)
+    cd.polygon([(9, 5), (13, 9), (9, 13), (5, 9)], fill=SILVER)
+    save(add_outline(ce, NAVY, 1), "art/weapons/cryo/emitter.png")
+    ib = new_canvas(16, 10)
+    ibd = ImageDraw.Draw(ib)
+    ibd.ellipse((1, 2, 15, 8), fill=ELECTRIC)
+    ibd.polygon([(12, 2), (15, 5), (12, 8)], fill=CREAM)
+    save(add_outline(ib, TEAL, 1), "art/weapons/cryo/bolt_0.png")
 
 
 # ---------------------------------------------------------------------------
@@ -622,6 +695,35 @@ def gen_vfx() -> None:
     ellipse(pd, 24, 12, 22, 10, MUSTARD)
     save(add_outline(pop, NAVY, 2), "art/vfx/pop_bubble.png")
 
+    iceb = new_canvas(16, 16)
+    idr = ImageDraw.Draw(iceb)
+    idr.polygon([(8, 0), (10, 6), (16, 8), (10, 10), (8, 16), (6, 10), (0, 8), (6, 6)], fill=ELECTRIC)
+    save(iceb, "art/vfx/ice_burst.png")
+
+    ash = new_canvas(10, 10)
+    ad = ImageDraw.Draw(ash)
+    ellipse(ad, 5, 5, 4, 3, (37, 53, 76, 180))
+    ellipse(ad, 4, 4, 2, 2, (80, 70, 70, 160))
+    save(ash, "art/vfx/ash.png")
+
+    def gem(size: int, name: str) -> None:
+        g = new_canvas(size * 2 + 4, size * 2 + 4)
+        gd = ImageDraw.Draw(g)
+        cx = cy = size + 2
+        gd.polygon(
+            [(cx, cy - size), (cx + size, cy), (cx, cy + size), (cx - size, cy)],
+            fill=TEAL,
+        )
+        gd.polygon(
+            [(cx, cy - size + 2), (cx + 3, cy), (cx, cy + 2), (cx - 2, cy)],
+            fill=ELECTRIC,
+        )
+        save(add_outline(g, NAVY, 1), f"art/vfx/gem_{name}.png")
+
+    gem(4, "small")
+    gem(6, "medium")
+    gem(9, "large")
+
 
 # ---------------------------------------------------------------------------
 # UI bits
@@ -760,6 +862,7 @@ def gen_audio() -> None:
     who *= env(len(who), 0.15, 0.2, 0.5, 0.3)
     whs = sweep(900, 220, 0.14, kind="tri") * 0.15
     who[: min(len(who), len(whs))] += whs[: min(len(who), len(whs))]
+    write_wav("audio/sfx/pitchfork_jab.wav", who * 0.55)
     write_wav("audio/sfx/pickaxe_swing.wav", who * 0.55)
 
     # player hurt
@@ -803,6 +906,38 @@ def gen_audio() -> None:
     diss = mix_to(dn, diss, rng.uniform(-1, 1, dn) * env(dn, 0.05, 0.2, 0.4, 0.4) * 0.2)
     write_wav("audio/sfx/disintegrate.wav", diss)
 
+    cooked = sweep(900, 140, 0.28, kind="saw") * env(int(0.28 * rate), 0.04, 0.2, 0.4, 0.4) * 0.25
+    cooked = mix_to(int(0.3 * rate), cooked, rng.uniform(-1, 1, int(0.3 * rate)) * env(int(0.3 * rate), 0.05, 0.2, 0.3, 0.4) * 0.2)
+    write_wav("audio/sfx/cooked.wav", cooked)
+
+    ice = sweep(2400, 600, 0.18, kind="sine") * env(int(0.18 * rate), 0.01, 0.15, 0.3, 0.5) * 0.3
+    ice = mix_to(int(0.22 * rate), ice, rng.uniform(-1, 1, int(0.1 * rate)) * env(int(0.1 * rate), 0.01, 0.2, 0.1, 0.6) * 0.25)
+    write_wav("audio/sfx/ice_shatter.wav", ice)
+
+    frz = sweep(800, 1800, 0.16, kind="sine") * env(int(0.16 * rate), 0.05, 0.2, 0.4, 0.4) * 0.28
+    write_wav("audio/sfx/freeze.wav", frz)
+
+    lup = mix_to(
+        int(0.4 * rate),
+        tone(523, 0.12, kind="tri") * env(int(0.12 * rate), 0.02, 0.2, 0.4, 0.4) * 0.3,
+        tone(659, 0.14, kind="tri") * env(int(0.14 * rate), 0.02, 0.2, 0.4, 0.4) * 0.28,
+        tone(784, 0.18, kind="sine") * env(int(0.18 * rate), 0.02, 0.2, 0.4, 0.4) * 0.32,
+    )
+    write_wav("audio/sfx/level_up.wav", lup)
+
+    xp = tone(990, 0.07, kind="sine") * env(int(0.07 * rate), 0.01, 0.2, 0.3, 0.5) * 0.35
+    xp2 = tone(1320, 0.06, kind="sine") * env(int(0.06 * rate), 0.01, 0.3, 0.2, 0.5) * 0.2
+    write_wav("audio/sfx/xp_pickup.wav", mix_to(int(0.09 * rate), xp, xp2))
+
+    mf = sweep(220, 440, 0.35, kind="sine") * env(int(0.35 * rate), 0.05, 0.2, 0.5, 0.3) * 0.25
+    write_wav("audio/sfx/meta_fill.wav", mf)
+
+    cryo = sweep(1800, 900, 0.08, kind="sine") * env(int(0.08 * rate), 0.02, 0.2, 0.3, 0.5) * 0.3
+    write_wav("audio/sfx/cryo_shot.wav", cryo)
+
+    prb = sweep(700, 1400, 0.07, kind="square") * env(int(0.07 * rate), 0.02, 0.3, 0.2, 0.5) * 0.18
+    write_wav("audio/sfx/probe_shot.wav", prb)
+
     # very quiet pad loop for "music" bus test
     dur = 4.0
     n = int(dur * rate)
@@ -838,35 +973,35 @@ Replace these placeholder PNGs with final art. Keep filenames, sizes, and origin
 
 `portrait.png` is a 128×128 title-screen still (optional).
 
-Body frames are **faceless** (head + suit only). Overlay sprites:
+Body frames are the **suit only** (no head, no glass). Overlay sprites, bottom to top:
 
 | File | Role |
 |------|------|
+| `head.png` | Alien head inside the helmet (face sits on this) |
 | `face_cute.png` | Default mood |
 | `face_mischief.png` | Combo ~10 |
 | `face_smug.png` | Combo ~25 |
 | `face_evil.png` | Combo ~50+ |
-| `helmet_crack_5.png` | Pristine glass bubble |
-| `helmet_crack_4.png` | Chip |
-| `helmet_crack_3.png` | Crack line |
-| `helmet_crack_2.png` | Spiderweb |
-| `helmet_crack_1.png` | Shattered, missing shard |
+| `helmet_glass.png` | Clear glass ball. Crack overlay sits **on the glass**, never on the face |
+| `helmet_crack_7.png` … `helmet_crack_1.png` | Crack-only overlays keyed by remaining pips (hide when undamaged) |
 | `aura.png` | Faint evil-combo aura |
 
-The Zapper is a **separate** sprite parented to the hand (`art/weapons/zapper/zapper.png`) and rotates toward the current target. Do not bake the gun into walk cycles if you can avoid it.
+Scene nodes: `Body`, `HeadRoot/Head`, `HeadRoot/Face`, `HeadRoot/HelmetGlass`, `HeadRoot/HelmetCrack`.
+
+The Zapper is a **separate** sprite parented to the hand (`art/weapons/zapper/zapper.png`) and rotates toward the current target. Probe / Disintegrator / Cryo fire from floating emitters, not this gun.
 
 Optional future rows (not required for this prototype): `win`, `death`.
 """,
         encoding="utf-8",
     )
     (ROOT / "art/characters/farmer/README.md").write_text(
-        """# Pickaxe farmer sprite drop-in
+        """# Pitchfork farmer sprite drop-in
 
-The farmer is composited from **body frames + hat + pickaxe** so the progressive damage system can knock the hat off and fling the pickaxe as physical props.
+The farmer is composited from **body frames + hat + pitchfork** so the progressive damage system can knock the hat off and fling the pitchfork as a physical prop.
 
 - Body frame size: **64×64** PNG
 - Pivot: feet / shadow near `(32, 58)`
-- Body sheets should **not** include the hat or pickaxe
+- Body sheets should **not** include the hat or pitchfork
 - Outline: deep navy `#25354C`
 
 ## Body animations
@@ -876,8 +1011,9 @@ The farmer is composited from **body frames + hat + pickaxe** so the progressive
 | idle | `idle_0` … `idle_3` | 4 | Rare |
 | run | `run_0` … `run_5` | 6 | Stage 1 chase, goofy wobble |
 | limp | `limp_0` … `limp_5` | 6 | Stage 2 panicked limp |
-| windup | `windup_0` … `windup_3` | 4 | Melee tell |
-| swing | `swing_0` … `swing_3` | 4 | Pickaxe attack |
+| windup | `windup_0` … `windup_3` | 4 | Melee tell — fork pulls back |
+| jab | `jab_0` … `jab_3` | 4 | Forward thrust / jab |
+| swing | `swing_0` … `swing_3` | 4 | Fallback alias |
 | stagger | `stagger_0` … `stagger_2` | 3 | On hit |
 | twitch | `twitch_0` … `twitch_3` | 4 | Stage 3 skeleton-flash |
 
@@ -887,13 +1023,16 @@ The farmer is composited from **body frames + hat + pickaxe** so the progressive
 |------|------|
 | `hat.png` | Default hat (child sprite, pops off at Stage 2) |
 | `hat_crooked.png` | Brief pre-pop tilt |
-| `pickaxe.png` | Held tool; clatters away on kill |
+| `hat_frazzled.png` | Cooked finisher: soot-fried brim |
+| `pitchfork.png` | Held tool; wind-up then forward jab; clatters on kill |
+| `ice_overlay.png` | Freeze shell |
 | `panic_eyes.png` | Stage 2 overlay |
-| `skeleton_0` … `skeleton_3` | Zapper comic skeleton flash (cream / electric) |
+| `skeleton_0` … `skeleton_3` | Cream bones (legacy) |
+| `skeleton_blue_0` … `skeleton_blue_3` | Zapper cooked x-ray (electric blue) |
 | `skeleton_green_0` … `skeleton_green_3` | Disintegrator x-ray skeleton (cool lime-teal) |
 | `lightning_0` … `lightning_3` | Electricity crawl overlay |
 
-When swapping in real sheets, keep these node names on `farmer.tscn`: `Body`, `Hat`, `Pickaxe`, `Lightning`, `Skeleton`.
+When swapping in real sheets, keep these node names on `farmer.tscn`: `Body`, `Hat`, `Pitchfork`, `Lightning`, `Skeleton`, `Ice`.
 """,
         encoding="utf-8",
     )
@@ -907,6 +1046,8 @@ When swapping in real sheets, keep these node names on `farmer.tscn`: `Body`, `H
 | `muzzle.png` | 16×16 | Muzzle flash |
 
 Chain lightning is a `Line2D` effect, not a sprite sheet.
+
+Other weapons live under `art/weapons/probe/`, `disintegrator/`, `cryo/` (`drone.png` / `emitter.png` + `bolt_0.png`). Restyle the emitters later; they are placeholders on purpose.
 """,
         encoding="utf-8",
     )
@@ -939,6 +1080,9 @@ Pooled CPU particle textures + scorch mark.
 | `scorch.png` | Ground mark that fades |
 | `shadow.png` | Blob under characters |
 | `pop_bubble.png` | Kill pop backing |
+| `ice_burst.png` | Cryo shatter shards |
+| `ash.png` | Cooked poof |
+| `gem_small.png` / `gem_medium.png` / `gem_large.png` | In-run teal XP gems |
 
 Keep textures small; the pool reuses emitters so 50+ farmers stay readable.
 """,
@@ -951,6 +1095,7 @@ def main() -> None:
     gen_pebble()
     gen_farmer()
     gen_zapper()
+    gen_extra_weapons()
     gen_world()
     gen_vfx()
     gen_ui()

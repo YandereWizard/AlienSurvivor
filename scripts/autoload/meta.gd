@@ -1,0 +1,172 @@
+extends Node
+## Autoload `Meta` — persistent player level and three shop upgrades.
+
+signal changed
+
+const PATH := "user://meta.json"
+const VERSION := 1
+
+var catalog: MetaCatalog
+var level: int = 1
+var xp: float = 0.0
+var points: int = 0
+var ranks: Dictionary = {"max_health": 0, "pickup_radius": 0, "xp_value": 0}
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	catalog = load("res://data/meta/catalog.tres") as MetaCatalog
+	if catalog == null:
+		catalog = MetaCatalog.new()
+	load_meta()
+
+
+func xp_to_next(at_level: int = -1) -> float:
+	var lv := at_level if at_level > 0 else level
+	if lv >= catalog.max_level:
+		return 0.0
+	return catalog.xp_base * pow(float(lv), catalog.xp_per_level_scale)
+
+
+func grant_xp(amount: float) -> int:
+	if amount <= 0.0 or level >= catalog.max_level:
+		return 0
+	xp += amount
+	var gained := 0
+	while level < catalog.max_level and xp >= xp_to_next():
+		xp -= xp_to_next()
+		level += 1
+		points += 1
+		gained += 1
+	if level >= catalog.max_level:
+		xp = 0.0
+	save_meta()
+	changed.emit()
+	return gained
+
+
+func helmet_pips() -> int:
+	var base_hp := int(round(Tuning.data.player_max_hp))
+	return mini(catalog.helmet_pip_cap, base_hp + int(ranks.get("max_health", 0)))
+
+
+func pickup_mult() -> float:
+	return 1.0 + catalog.pickup_pct_per_rank * float(ranks.get("pickup_radius", 0))
+
+
+func xp_value_mult() -> float:
+	return 1.0 + catalog.xp_value_pct_per_rank * float(ranks.get("xp_value", 0))
+
+
+func max_rank(id: String) -> int:
+	match id:
+		"max_health":
+			return catalog.health_max_rank
+		"pickup_radius":
+			return catalog.pickup_max_rank
+		"xp_value":
+			return catalog.xp_value_max_rank
+	return 0
+
+
+func cost_for(id: String) -> int:
+	var r := int(ranks.get(id, 0))
+	var costs: Array[int] = []
+	match id:
+		"max_health":
+			costs = catalog.health_costs
+		"pickup_radius":
+			costs = catalog.pickup_costs
+		"xp_value":
+			costs = catalog.xp_value_costs
+	if r >= costs.size():
+		return 0
+	return int(costs[r])
+
+
+func can_buy(id: String) -> bool:
+	var r := int(ranks.get(id, 0))
+	return r < max_rank(id) and points >= cost_for(id) and cost_for(id) > 0
+
+
+func buy(id: String) -> bool:
+	if not can_buy(id):
+		return false
+	var c := cost_for(id)
+	points -= c
+	ranks[id] = int(ranks.get(id, 0)) + 1
+	save_meta()
+	changed.emit()
+	return true
+
+
+func refund_all() -> void:
+	var spent := 0
+	for id in ranks.keys():
+		var r := int(ranks[id])
+		var costs: Array[int] = catalog.health_costs
+		if id == "pickup_radius":
+			costs = catalog.pickup_costs
+		elif id == "xp_value":
+			costs = catalog.xp_value_costs
+		for i in r:
+			if i < costs.size():
+				spent += int(costs[i])
+		ranks[id] = 0
+	points += spent
+	save_meta()
+	changed.emit()
+
+
+func reset_all() -> void:
+	level = 1
+	xp = 0.0
+	points = 0
+	ranks = {"max_health": 0, "pickup_radius": 0, "xp_value": 0}
+	save_meta()
+	changed.emit()
+
+
+func run_meta_xp(kills: int, seconds: float) -> float:
+	return float(kills) * catalog.run_xp_per_kill + seconds * catalog.run_xp_per_second
+
+
+func load_meta() -> void:
+	if not FileAccess.file_exists(PATH):
+		save_meta()
+		return
+	var f := FileAccess.open(PATH, FileAccess.READ)
+	if f == null:
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var d: Dictionary = parsed
+	var ver := int(d.get("version", 1))
+	if ver > VERSION:
+		push_warning("meta.json newer than this build")
+	level = clampi(int(d.get("level", 1)), 1, catalog.max_level)
+	xp = float(d.get("xp", 0.0))
+	points = maxi(int(d.get("points", 0)), 0)
+	var r: Variant = d.get("ranks", {})
+	if typeof(r) == TYPE_DICTIONARY:
+		ranks["max_health"] = int(r.get("max_health", 0))
+		ranks["pickup_radius"] = int(r.get("pickup_radius", 0))
+		ranks["xp_value"] = int(r.get("xp_value", 0))
+
+
+func save_meta() -> void:
+	var payload := {
+		"version": VERSION,
+		"level": level,
+		"xp": xp,
+		"points": points,
+		"ranks": ranks.duplicate(),
+	}
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	if f == null:
+		push_warning("Could not write meta.json")
+		return
+	f.store_string(JSON.stringify(payload, "\t"))
+	f.close()

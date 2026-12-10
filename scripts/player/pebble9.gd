@@ -13,11 +13,15 @@ const FACE := {
 
 @onready var visual: Node2D = $Visual
 @onready var body: AnimatedSprite2D = $Visual/Body
-@onready var face: Sprite2D = $Visual/Face
-@onready var helmet: Sprite2D = $Visual/Helmet
+@onready var head_root: Node2D = $Visual/HeadRoot
+@onready var head: Sprite2D = $Visual/HeadRoot/Head
+@onready var face: Sprite2D = $Visual/HeadRoot/Face
+@onready var helmet_glass: Sprite2D = $Visual/HeadRoot/HelmetGlass
+@onready var helmet_crack: Sprite2D = $Visual/HeadRoot/HelmetCrack
 @onready var aura: Sprite2D = $Visual/Aura
 @onready var leak: CPUParticles2D = $Visual/Leak
 @onready var zapper: Zapper = $Zapper
+@onready var arsenal: Arsenal = $Arsenal
 @onready var shadow: Sprite2D = $Shadow
 
 var hp: float
@@ -32,7 +36,7 @@ var _aura_t: float = 0.0
 func _ready() -> void:
 	add_to_group("player")
 	Game.player = self
-	max_hp = Tuning.data.player_max_hp
+	max_hp = float(Meta.helmet_pips())
 	hp = max_hp
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	collision_layer = 1
@@ -43,14 +47,24 @@ func _ready() -> void:
 		"hurt": [2, 10.0],
 	})
 	body.play("idle")
+	if ResourceLoader.exists("res://art/characters/pebble9/head.png"):
+		head.texture = load("res://art/characters/pebble9/head.png") as Texture2D
+	if ResourceLoader.exists("res://art/characters/pebble9/helmet_glass.png"):
+		helmet_glass.texture = load("res://art/characters/pebble9/helmet_glass.png") as Texture2D
 	face.texture = load(FACE[&"cute"]) as Texture2D
 	_update_helmet()
 	_sync_mood()
+	rebuild_arsenal()
 	Game.notify_hp(hp, max_hp)
 	if not Game.kill_registered.is_connected(_on_combo):
 		Game.kill_registered.connect(_on_combo)
 	if not Game.run_stats_changed.is_connected(_sync_mood):
 		Game.run_stats_changed.connect(_sync_mood)
+
+
+func rebuild_arsenal() -> void:
+	if arsenal and arsenal.has_method("rebuild"):
+		arsenal.rebuild()
 
 
 func _physics_process(delta: float) -> void:
@@ -63,14 +77,20 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_clamp_to_arena()
 
+	_aura_t += delta
+	var bob := sin(_aura_t * 6.0) * (2.2 if input_vec.length_squared() > 0.04 else 1.4)
+	head_root.position.y = bob
+
 	if input_vec.length_squared() > 0.04:
 		if body.animation != "walk":
 			body.play("walk")
 		if absf(input_vec.x) > 0.1:
 			var flip := input_vec.x < 0.0
 			body.flip_h = flip
+			head.flip_h = flip
 			face.flip_h = flip
-			helmet.flip_h = flip
+			helmet_glass.flip_h = flip
+			helmet_crack.flip_h = flip
 			zapper.position.x = -10.0 if flip else 10.0
 	elif body.animation != "hurt":
 		if body.animation != "idle":
@@ -87,7 +107,6 @@ func _physics_process(delta: float) -> void:
 		if _hurt_flash <= 0.0 and body.animation == "hurt":
 			body.play("idle")
 
-	_aura_t += delta
 	if aura.visible:
 		var pulse := 1.0 + sin(_aura_t * 6.0) * 0.08
 		aura.scale = Vector2(pulse, pulse)
@@ -132,12 +151,19 @@ func heal(amount: float) -> void:
 
 
 func _update_helmet() -> void:
-	var pips := clampi(int(round(hp)), 0, 5)
-	var key := maxi(pips, 1)
-	var path := "res://art/characters/pebble9/helmet_crack_%d.png" % key
-	if ResourceLoader.exists(path):
-		helmet.texture = load(path) as Texture2D
-	helmet.visible = true
+	var pips := clampi(int(round(hp)), 0, int(round(max_hp)))
+	helmet_glass.visible = true
+	# Cracks sit on the glass, never on the face. Hide when undamaged.
+	if pips >= int(round(max_hp)):
+		helmet_crack.visible = false
+	else:
+		var key := clampi(pips, 1, 7)
+		var path := "res://art/characters/pebble9/helmet_crack_%d.png" % key
+		if ResourceLoader.exists(path):
+			helmet_crack.texture = load(path) as Texture2D
+			helmet_crack.visible = true
+		else:
+			helmet_crack.visible = false
 	if leak:
 		leak.emitting = _alive and pips == 1
 
@@ -160,6 +186,8 @@ func _die() -> void:
 	if leak:
 		leak.emitting = false
 	zapper.set_process(false)
+	if arsenal:
+		arsenal.set_physics_process(false)
 	AudioMgr.play(&"glass_crack", 0.02, 0.0)
 	died.emit()
 	Game.notify_death()

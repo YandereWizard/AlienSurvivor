@@ -1,19 +1,67 @@
-[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="WeaponData" load_steps=8 format=3]
 
-[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_weapon"]
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_level.gd" id="2_lv"]
+
+[sub_resource type="Resource" id="lv1"]
+script = ExtResource("2_lv")
+damage = 22.0
+fire_rate = 0.85
+attack_range = 260.0
+projectile_speed = 280.0
+extra = 0
+card_title = "Disintegrator"
+card_body = "Slow, heavy lime-teal blasts. Prefers the toughest farmer in range."
+
+[sub_resource type="Resource" id="lv2"]
+script = ExtResource("2_lv")
+damage = 28.0
+fire_rate = 0.95
+attack_range = 270.0
+projectile_speed = 300.0
+extra = 0
+card_title = "Disintegrator II"
+card_body = "Fatter packet of green."
+
+[sub_resource type="Resource" id="lv3"]
+script = ExtResource("2_lv")
+damage = 34.0
+fire_rate = 1.05
+attack_range = 280.0
+projectile_speed = 310.0
+extra = 0
+card_title = "Disintegrator III"
+card_body = "Heavier still. Green skeleton shock on the kill."
+
+[sub_resource type="Resource" id="lv4"]
+script = ExtResource("2_lv")
+damage = 42.0
+fire_rate = 1.15
+attack_range = 300.0
+projectile_speed = 320.0
+extra = 0
+card_title = "Disintegrator IV"
+card_body = "Deletes patience, then farmers."
+
+[sub_resource type="Resource" id="lv5"]
+script = ExtResource("2_lv")
+damage = 52.0
+fire_rate = 1.25
+attack_range = 320.0
+projectile_speed = 340.0
+extra = 0
+card_title = "Disintegrator V"
+card_body = "Peak melt. Evolution not this build."
 
 [resource]
-script = ExtResource("1_weapon")
+script = ExtResource("1_w")
 id = &"disintegrator"
 display_name = "Disintegrator"
-damage = 14.0
-fire_rate = 1.6
-attack_range = 240.0
-projectile_speed = 0.0
-projectile_scene = ""
-hold_sprite = ""
-chain_enabled = false
-chain_targets = 0
-chain_range = 0.0
-chain_falloff = 1.0
+blurb = "Fires from a floating emitter. Green skeleton-shock finale."
+projectile_scene = "res://scenes/entities/bolt.tscn"
+emitter_sprite = "res://art/weapons/disintegrator/emitter.png"
+icon = "res://art/weapons/disintegrator/emitter.png"
 kill_effect_id = &"disintegrate"
+evolution_id = &""
+max_level = 5
+levels = Array[WeaponLevel]([SubResource("lv1"), SubResource("lv2"), SubResource("lv3"), SubResource("lv4"), SubResource("lv5")])

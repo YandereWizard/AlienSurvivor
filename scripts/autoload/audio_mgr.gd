@@ -8,13 +8,22 @@ const SFX := {
 	&"electric_burst": "res://audio/sfx/electric_burst.wav",
 	&"farmer_yelp": "res://audio/sfx/farmer_yelp.wav",
 	&"farmer_grunt": "res://audio/sfx/farmer_grunt.wav",
-	&"pickaxe_swing": "res://audio/sfx/pickaxe_swing.wav",
+	&"pickaxe_swing": "res://audio/sfx/pitchfork_jab.wav",
+	&"pitchfork_jab": "res://audio/sfx/pitchfork_jab.wav",
 	&"player_hurt": "res://audio/sfx/player_hurt.wav",
 	&"ui_click": "res://audio/sfx/ui_click.wav",
 	&"kill_pop": "res://audio/sfx/kill_pop.wav",
 	&"title_sting": "res://audio/sfx/title_sting.wav",
 	&"glass_crack": "res://audio/sfx/glass_crack.wav",
 	&"disintegrate": "res://audio/sfx/disintegrate.wav",
+	&"cooked": "res://audio/sfx/cooked.wav",
+	&"ice_shatter": "res://audio/sfx/ice_shatter.wav",
+	&"freeze": "res://audio/sfx/freeze.wav",
+	&"level_up": "res://audio/sfx/level_up.wav",
+	&"xp_pickup": "res://audio/sfx/xp_pickup.wav",
+	&"meta_fill": "res://audio/sfx/meta_fill.wav",
+	&"cryo_shot": "res://audio/sfx/cryo_shot.wav",
+	&"probe_shot": "res://audio/sfx/probe_shot.wav",
 }
 
 var _streams: Dictionary = {}

@@ -2,6 +2,13 @@ class_name Bolt
 extends Area2D
 
 const SCENE_PATH := "res://scenes/entities/bolt.tscn"
+const BOLT_TEX := {
+	&"zapper": "res://art/weapons/zapper/bolt_0.png",
+	&"probe": "res://art/weapons/probe/bolt_0.png",
+	&"disintegrator": "res://art/weapons/disintegrator/bolt_0.png",
+	&"cryo": "res://art/weapons/cryo/bolt_0.png",
+}
+
 static var _scene: PackedScene
 static var _pool: Array[Bolt] = []
 
@@ -11,9 +18,14 @@ var _damage: float = 9.0
 var _life: float = 0.6
 var _target: Node2D
 var _spent: bool = false
+var _effect: StringName = &"cooked"
+var _slow: float = 0.0
+var _freeze: bool = false
+var _chained: bool = false
+var _kind: StringName = &"zapper"
 
 
-static func spawn(tree: SceneTree, origin: Vector2, target: Node2D, damage: float, speed: float) -> Bolt:
+static func spawn(tree: SceneTree, origin: Vector2, target: Node2D, damage: float, speed: float, opts: Dictionary = {}) -> Bolt:
 	if _scene == null:
 		_scene = load(SCENE_PATH) as PackedScene
 	var b: Bolt
@@ -28,7 +40,7 @@ static func spawn(tree: SceneTree, origin: Vector2, target: Node2D, damage: floa
 		if b.get_parent():
 			b.get_parent().remove_child(b)
 		parent.add_child(b)
-	b._activate(origin, target, damage, speed)
+	b._activate(origin, target, damage, speed, opts)
 	return b
 
 
@@ -37,22 +49,38 @@ func _ready() -> void:
 	monitorable = false
 	collision_layer = 8
 	collision_mask = 2
-	area_entered.connect(_on_area)
-	body_entered.connect(_on_body)
+	if not area_entered.is_connected(_on_area):
+		area_entered.connect(_on_area)
+	if not body_entered.is_connected(_on_body):
+		body_entered.connect(_on_body)
 
 
-func _activate(origin: Vector2, target: Node2D, damage: float, speed: float) -> void:
+func _activate(origin: Vector2, target: Node2D, damage: float, speed: float, opts: Dictionary = {}) -> void:
 	global_position = origin
 	_damage = damage
 	_speed = speed
-	_life = 0.55
+	_life = float(opts.get("life", 0.55))
 	_spent = false
 	_target = target
+	_kind = opts.get("kind", &"zapper")
+	_effect = opts.get("effect", WeaponCatalog.effect_of(_kind))
+	_slow = float(opts.get("slow", 0.0))
+	_freeze = bool(opts.get("freeze", false))
+	_chained = bool(opts.get("chained", false))
 	visible = true
 	monitoring = true
+	modulate = Color.WHITE
+	scale = Vector2.ONE * float(opts.get("scale", 1.0))
+	var spr := get_node_or_null("Sprite") as Sprite2D
+	if spr:
+		var tex_path: String = BOLT_TEX.get(_kind, BOLT_TEX[&"zapper"])
+		if ResourceLoader.exists(tex_path):
+			spr.texture = load(tex_path) as Texture2D
 	set_physics_process(true)
 	if target and is_instance_valid(target):
 		_dir = (target.global_position - origin).normalized()
+	if _dir == Vector2.ZERO:
+		_dir = Vector2.RIGHT
 	rotation = _dir.angle()
 
 
@@ -84,7 +112,10 @@ func _try_hit(node: Node) -> void:
 		return
 	_spent = true
 	if node.has_method("take_hit"):
-		node.take_hit(_damage, global_position, false)
+		node.take_hit(_damage, global_position, _chained, _effect, {
+			"slow": _slow,
+			"freeze": _freeze,
+		})
 	Vfx.sparks(global_position, 4)
 	_release()
 

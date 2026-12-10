@@ -6,18 +6,18 @@
 [resource]
 script = ExtResource("1_enemy")
 id = &"farmer"
-display_name = "Pickaxe Farmer"
+display_name = "Pitchfork Farmer"
 scene_path = "res://scenes/entities/farmer.tscn"
 frames_folder = "res://art/characters/farmer"
 max_hp = 72.0
 move_speed = 76.0
 limp_speed = 46.0
 attack_damage = 14.0
-attack_range = 44.0
-windup_time = 0.4
-swing_time = 0.22
+attack_range = 58.0
+windup_time = 0.42
+swing_time = 0.2
+xp_value = 3
 attack_cooldown = 0.9
 radius = 14.0
 separation_radius = 30.0
-xp_value = 1
 damage_profile = ExtResource("2_dmg")

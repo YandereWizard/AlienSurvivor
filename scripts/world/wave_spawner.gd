@@ -1,6 +1,6 @@
 class_name WaveSpawner
 extends Node
-## Spawns pickaxe farmers from just off-screen, ramping over a few minutes.
+## Spawns pitchfork farmers from just off-screen, ramping over a few minutes.
 
 var farmer_scene: PackedScene
 var farmer_data: EnemyData

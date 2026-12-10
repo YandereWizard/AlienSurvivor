@@ -22,10 +22,12 @@ extends Resource
 @export var farmer_speed: float = 76.0
 @export var farmer_limp_speed: float = 46.0
 @export var farmer_damage: float = 1.0
-@export var farmer_attack_range: float = 44.0
-@export var farmer_windup: float = 0.40
-@export var farmer_swing: float = 0.22
+@export var farmer_attack_range: float = 58.0
+@export var farmer_windup: float = 0.42
+@export var farmer_jab: float = 0.20
+@export var farmer_jab_reach: float = 20.0
 @export var farmer_attack_cooldown: float = 0.90
+@export var farmer_xp: float = 3.0
 @export var farmer_separation: float = 30.0
 @export var farmer_separation_force: float = 150.0
 @export var farmer_wobble: float = 0.18
@@ -42,9 +44,10 @@ extends Resource
 @export var stage2_hat_pop_delay: float = 0.18
 @export var stage3_skeleton_time: float = 0.35
 @export var stage3_burst_particles: int = 26
-@export var kill_finisher: String = "electric"
+@export var kill_finisher: String = "weapon"
 @export var disintegrate_flickers: int = 5
 @export var disintegrate_flicker_s: float = 0.07
+@export var cooked_time: float = 0.55
 
 @export_group("Juice")
 @export var hitstop_kill_ms: float = 58.0
@@ -72,3 +75,9 @@ extends Resource
 @export var max_alive: int = 56
 @export var spawn_margin: float = 56.0
 @export var arena_size: float = 2200.0
+
+@export_group("XP")
+@export var xp_base: float = 12.0
+@export var xp_exponent: float = 1.25
+@export var pickup_radius: float = 78.0
+@export var gem_magnet: float = 260.0

@@ -13,6 +13,7 @@ extends Node2D
 @onready var pause_menu: CanvasLayer = $PauseMenu
 @onready var death_screen: CanvasLayer = $DeathScreen
 @onready var debug_panel: CanvasLayer = $DebugPanel
+@onready var level_up: CanvasLayer = $LevelUp
 @onready var spawner: WaveSpawner = $WaveSpawner
 
 
@@ -29,13 +30,17 @@ func _ready() -> void:
 	pause_menu.visible = false
 	death_screen.visible = false
 	debug_panel.visible = false
+	level_up.visible = false
 	AudioMgr.start_music()
 	Game.player_died.connect(_on_died)
+	if not Game.level_up_queued.is_connected(_on_level_up):
+		Game.level_up_queued.connect(_on_level_up)
 
 
 func _exit_tree() -> void:
 	Vfx.unbind()
 	Bolt.clear_pool()
+	XpGem.clear_pool()
 	HitStop.cancel()
 	Game.player = null
 
@@ -46,6 +51,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if Game.is_dead:
+		return
+	if level_up.visible:
 		return
 	if event.is_action_pressed("pause"):
 		_toggle_pause()
@@ -61,6 +68,13 @@ func _toggle_pause() -> void:
 	if now:
 		HitStop.cancel()
 		Engine.time_scale = 1.0
+
+
+func _on_level_up() -> void:
+	if Game.is_dead or level_up.visible:
+		return
+	if level_up.has_method("offer"):
+		level_up.offer(Game.build_offers())
 
 
 func _on_died() -> void:

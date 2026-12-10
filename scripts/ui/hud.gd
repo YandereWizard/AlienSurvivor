@@ -9,9 +9,12 @@ const PIP_EMPTY := "res://art/ui/pip_helmet_empty.png"
 @onready var timer: Label = $Root/Timer
 @onready var combo: Label = $Root/Combo
 @onready var vignette: ColorRect = $Root/Vignette
+@onready var xp_bar: ProgressBar = $Root/XpBar
+@onready var xp_label: Label = $Root/XpLabel
 
 var _pip_icons: Array[TextureRect] = []
 var _vignette_mat: ShaderMaterial
+var _pip_count: int = 0
 
 
 func _ready() -> void:
@@ -19,13 +22,15 @@ func _ready() -> void:
 	Game.run_stats_changed.connect(_on_stats)
 	Game.kill_registered.connect(_on_kill)
 	Game.player_hurt.connect(_on_hurt)
+	Game.xp_changed.connect(_on_xp)
 	combo.modulate.a = 0.0
 	combo.pivot_offset = Vector2(100, 18)
-	_build_pips()
+	_build_pips(int(round(Meta.helmet_pips())))
 	_setup_vignette()
 	if Game.player:
 		_on_hp(Game.player.hp, Game.player.max_hp)
 	_on_stats()
+	_on_xp(Game.run_xp, Game.xp_to_next(), Game.run_level)
 
 
 func _process(_delta: float) -> void:
@@ -37,15 +42,16 @@ func _process(_delta: float) -> void:
 		combo.modulate.a = 1.0
 
 
-func _build_pips() -> void:
+func _build_pips(count: int) -> void:
 	for c in pips.get_children():
 		c.queue_free()
 	_pip_icons.clear()
+	_pip_count = maxi(count, 1)
 	var filled: Texture2D = load(PIP)
-	for i in 5:
+	for i in _pip_count:
 		var tr := TextureRect.new()
 		tr.texture = filled
-		tr.custom_minimum_size = Vector2(28, 28)
+		tr.custom_minimum_size = Vector2(24, 24)
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pips.add_child(tr)
 		_pip_icons.append(tr)
@@ -60,13 +66,21 @@ func _setup_vignette() -> void:
 
 
 func _on_hp(current: float, maximum: float) -> void:
-	var filled_n := clampi(int(round(current)), 0, 5)
+	var max_pips := clampi(int(round(maximum)), 1, 8)
+	if max_pips != _pip_count:
+		_build_pips(max_pips)
+	var filled_n := clampi(int(round(current)), 0, max_pips)
 	var empty_tex: Texture2D = load(PIP_EMPTY)
 	var full_tex: Texture2D = load(PIP)
 	for i in _pip_icons.size():
 		_pip_icons[i].texture = full_tex if i < filled_n else empty_tex
 		_pip_icons[i].modulate = Color.WHITE if i < filled_n else Color(1, 1, 1, 0.45)
-	var _unused := maximum
+
+
+func _on_xp(current: float, needed: float, run_level: int) -> void:
+	xp_bar.max_value = maxf(needed, 1.0)
+	xp_bar.value = current
+	xp_label.text = "LV %d" % run_level
 
 
 func _on_stats() -> void:

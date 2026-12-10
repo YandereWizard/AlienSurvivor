@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_level.gd" id="2_lv"]
+
+[sub_resource type="Resource" id="lv1"]
+script = ExtResource("2_lv")
+damage = 6.0
+fire_rate = 1.6
+attack_range = 210.0
+projectile_speed = 420.0
+extra = 1
+card_title = "Probe Drone"
+card_body = "One purple buddy orbits Pebble and pokes nearby farmers."
+
+[sub_resource type="Resource" id="lv2"]
+script = ExtResource("2_lv")
+damage = 7.0
+fire_rate = 1.9
+attack_range = 220.0
+projectile_speed = 440.0
+extra = 2
+card_title = "Probe Drone II"
+card_body = "Second drone joins the orbit."
+
+[sub_resource type="Resource" id="lv3"]
+script = ExtResource("2_lv")
+damage = 8.0
+fire_rate = 2.3
+attack_range = 230.0
+projectile_speed = 460.0
+extra = 2
+card_title = "Probe Drone III"
+card_body = "Same two drones, twitchier trigger fingers."
+
+[sub_resource type="Resource" id="lv4"]
+script = ExtResource("2_lv")
+damage = 9.0
+fire_rate = 2.5
+attack_range = 240.0
+projectile_speed = 480.0
+extra = 3
+card_title = "Probe Drone IV"
+card_body = "A third drone. The swarm is adorable."
+
+[sub_resource type="Resource" id="lv5"]
+script = ExtResource("2_lv")
+damage = 11.0
+fire_rate = 2.8
+attack_range = 250.0
+projectile_speed = 500.0
+extra = 4
+card_title = "Probe Drone V"
+card_body = "Four probes. Evolution still a doodle in the margin."
+
+[resource]
+script = ExtResource("1_w")
+id = &"probe"
+display_name = "Probe Drone"
+blurb = "Purple orbiting pals. Not a handheld."
+projectile_scene = "res://scenes/entities/bolt.tscn"
+emitter_sprite = "res://art/weapons/probe/drone.png"
+icon = "res://art/weapons/probe/drone.png"
+kill_effect_id = &"electric"
+evolution_id = &""
+max_level = 5
+levels = Array[WeaponLevel]([SubResource("lv1"), SubResource("lv2"), SubResource("lv3"), SubResource("lv4"), SubResource("lv5")])

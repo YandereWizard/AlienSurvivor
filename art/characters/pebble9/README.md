@@ -16,21 +16,21 @@ Replace these placeholder PNGs with final art. Keep filenames, sizes, and origin
 
 `portrait.png` is a 128×128 title-screen still (optional).
 
-Body frames are **faceless** (head + suit only). Overlay sprites:
+Body frames are the **suit only** (no head, no glass). Overlay sprites, bottom to top:
 
 | File | Role |
 |------|------|
+| `head.png` | Alien head inside the helmet (face sits on this) |
 | `face_cute.png` | Default mood |
 | `face_mischief.png` | Combo ~10 |
 | `face_smug.png` | Combo ~25 |
 | `face_evil.png` | Combo ~50+ |
-| `helmet_crack_5.png` | Pristine glass bubble |
-| `helmet_crack_4.png` | Chip |
-| `helmet_crack_3.png` | Crack line |
-| `helmet_crack_2.png` | Spiderweb |
-| `helmet_crack_1.png` | Shattered, missing shard |
+| `helmet_glass.png` | Clear glass ball. Crack overlay sits **on the glass**, never on the face |
+| `helmet_crack_7.png` … `helmet_crack_1.png` | Crack-only overlays keyed by remaining pips (hide when undamaged) |
 | `aura.png` | Faint evil-combo aura |
 
-The Zapper is a **separate** sprite parented to the hand (`art/weapons/zapper/zapper.png`) and rotates toward the current target. Do not bake the gun into walk cycles if you can avoid it.
+Scene nodes: `Body`, `HeadRoot/Head`, `HeadRoot/Face`, `HeadRoot/HelmetGlass`, `HeadRoot/HelmetCrack`.
+
+The Zapper is a **separate** sprite parented to the hand (`art/weapons/zapper/zapper.png`) and rotates toward the current target. Probe / Disintegrator / Cryo fire from floating emitters, not this gun.
 
 Optional future rows (not required for this prototype): `win`, `death`.

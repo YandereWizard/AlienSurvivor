@@ -14,6 +14,11 @@ const SLIDERS := [
 	["Farmer Speed", "farmer_speed", 20.0, 220.0, 1.0],
 	["Farmer Limp Speed", "farmer_limp_speed", 10.0, 180.0, 1.0],
 	["Farmer Damage", "farmer_damage", 0.0, 5.0, 1.0],
+	["Jab reach", "farmer_jab_reach", 8.0, 40.0, 1.0],
+	["Farmer XP", "farmer_xp", 1.0, 20.0, 1.0],
+	["XP base", "xp_base", 4.0, 40.0, 1.0],
+	["XP exponent", "xp_exponent", 1.0, 2.0, 0.05],
+	["Pickup radius", "pickup_radius", 20.0, 200.0, 1.0],
 	["Stage 2 HP %", "stage2_hp_ratio", 0.2, 0.9, 0.01],
 	["Hit-stop Kill ms", "hitstop_kill_ms", 0.0, 160.0, 1.0],
 	["Hit-stop Big ms", "hitstop_big_hit_ms", 0.0, 160.0, 1.0],
@@ -26,6 +31,7 @@ const SLIDERS := [
 	["Stage2 Smoke", "stage2_smoke", 0.0, 20.0, 1.0],
 	["Stage3 Burst", "stage3_burst_particles", 0.0, 60.0, 1.0],
 	["Skeleton Time", "stage3_skeleton_time", 0.1, 1.2, 0.01],
+	["Cooked time", "cooked_time", 0.2, 1.4, 0.05],
 	["Disintegrate flickers", "disintegrate_flickers", 2.0, 10.0, 1.0],
 	["Combo window s", "combo_window", 0.4, 5.0, 0.05],
 	["Combo decay s", "combo_decay_interval", 0.1, 1.5, 0.05],
@@ -56,7 +62,7 @@ func _build() -> void:
 	list.add_child(title)
 
 	_add_check("God Mode", Game.god_mode, func(v: bool) -> void: Game.god_mode = v)
-	_add_check("Chain Lightning", Tuning.data.zapper_chain_enabled, func(v: bool) -> void: Tuning.data.zapper_chain_enabled = v)
+	_add_check("Force chain lightning", Tuning.data.zapper_chain_enabled, func(v: bool) -> void: Tuning.data.zapper_chain_enabled = v)
 	_add_check("Damage Numbers", Tuning.data.damage_numbers, func(v: bool) -> void:
 		Tuning.data.damage_numbers = v
 		Game.damage_numbers = v
@@ -74,6 +80,15 @@ func _build() -> void:
 	))
 	list.add_child(row)
 
+	var meta_row := HBoxContainer.new()
+	meta_row.add_child(_btn("Grant meta XP", func() -> void:
+		Meta.grant_xp(80.0)
+	))
+	meta_row.add_child(_btn("Reset meta", func() -> void:
+		Meta.reset_all()
+	))
+	list.add_child(meta_row)
+
 	for spec in SLIDERS:
 		_add_slider(String(spec[0]), String(spec[1]), float(spec[2]), float(spec[3]), float(spec[4]))
 
@@ -81,14 +96,37 @@ func _build() -> void:
 func _add_finisher_row() -> void:
 	var box := VBoxContainer.new()
 	var lab := Label.new()
-	lab.text = "Kill finisher"
+	lab.text = "Kill finisher override"
 	lab.add_theme_color_override("font_color", Color("AFCEDB"))
 	var opt := OptionButton.new()
-	opt.add_item("Zapper electric burst", 0)
-	opt.add_item("Disintegrator skeleton shock", 1)
-	opt.select(1 if Tuning.data.kill_finisher == "disintegrate" else 0)
+	opt.add_item("Weapon default", 0)
+	opt.add_item("Zapper cooked (blue x-ray)", 1)
+	opt.add_item("Disintegrator green shock", 2)
+	opt.add_item("Cryo ice shatter", 3)
+	opt.add_item("Simple electric", 4)
+	match Tuning.data.kill_finisher:
+		"cooked":
+			opt.select(1)
+		"disintegrate":
+			opt.select(2)
+		"ice":
+			opt.select(3)
+		"electric":
+			opt.select(4)
+		_:
+			opt.select(0)
 	opt.item_selected.connect(func(idx: int) -> void:
-		Tuning.data.kill_finisher = "disintegrate" if idx == 1 else "electric"
+		match idx:
+			1:
+				Tuning.data.kill_finisher = "cooked"
+			2:
+				Tuning.data.kill_finisher = "disintegrate"
+			3:
+				Tuning.data.kill_finisher = "ice"
+			4:
+				Tuning.data.kill_finisher = "electric"
+			_:
+				Tuning.data.kill_finisher = "weapon"
 	)
 	box.add_child(lab)
 	box.add_child(opt)

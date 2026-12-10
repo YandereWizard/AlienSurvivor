@@ -6,12 +6,16 @@ const SMOKE_TEX := "res://art/vfx/smoke.png"
 const BURST_TEX := "res://art/vfx/burst.png"
 const SCORCH_TEX := "res://art/vfx/scorch.png"
 const GREEN_TEX := "res://art/vfx/green_burst.png"
+const ICE_TEX := "res://art/vfx/ice_burst.png"
+const ASH_TEX := "res://art/vfx/ash.png"
 
 var _layer: Node2D
 var _spark_pool: Array[CPUParticles2D] = []
 var _smoke_pool: Array[CPUParticles2D] = []
 var _burst_pool: Array[CPUParticles2D] = []
 var _green_pool: Array[CPUParticles2D] = []
+var _ice_pool: Array[CPUParticles2D] = []
+var _ash_pool: Array[CPUParticles2D] = []
 var _scorch_pool: Array[Sprite2D] = []
 var _number_pool: Array[Node2D] = []
 var _pop_pool: Array[Node2D] = []
@@ -30,6 +34,8 @@ func bind_world(layer: Node2D) -> void:
 	_smoke_pool.clear()
 	_burst_pool.clear()
 	_green_pool.clear()
+	_ice_pool.clear()
+	_ash_pool.clear()
 	_scorch_pool.clear()
 	_number_pool.clear()
 	_pop_pool.clear()
@@ -39,6 +45,8 @@ func bind_world(layer: Node2D) -> void:
 		_smoke_pool.append(_make_particles(SMOKE_TEX, 10, 36.0, 0.55, Color("8879C4")))
 		_burst_pool.append(_make_particles(BURST_TEX, 28, 110.0, 0.35, Color("51BFB4")))
 		_green_pool.append(_make_particles(GREEN_TEX, 32, 90.0, 0.5, Color("5CE0A8")))
+		_ice_pool.append(_make_particles(ICE_TEX if ResourceLoader.exists(ICE_TEX) else SPARK_TEX, 28, 100.0, 0.4, Color("8CE8FF")))
+		_ash_pool.append(_make_particles(ASH_TEX if ResourceLoader.exists(ASH_TEX) else SMOKE_TEX, 22, 70.0, 0.55, Color("25354C")))
 	for i in 20:
 		_scorch_pool.append(_make_scorch())
 	for i in 24:
@@ -55,6 +63,8 @@ func unbind() -> void:
 	_smoke_pool.clear()
 	_burst_pool.clear()
 	_green_pool.clear()
+	_ice_pool.clear()
+	_ash_pool.clear()
 	_scorch_pool.clear()
 	_number_pool.clear()
 	_pop_pool.clear()
@@ -91,6 +101,15 @@ func electric_burst(at: Vector2, count: int = 24) -> void:
 
 func green_crumble(at: Vector2, count: int = 32) -> void:
 	_burst(_green_pool, at, count)
+
+
+func ice_burst(at: Vector2, count: int = 24) -> void:
+	_burst(_ice_pool, at, count)
+
+
+func ash_burst(at: Vector2, count: int = 20) -> void:
+	_burst(_ash_pool, at, count)
+	scorch(at)
 
 
 func scorch(at: Vector2) -> void:

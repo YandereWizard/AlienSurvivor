@@ -6,99 +6,113 @@ This is not a content checklist. If the zap is wrong, nothing else counts.
 
 ## Setup (30 seconds)
 
-- [ ] Title shows **PEBBLE-9 / THE ADORABLE INVADER**, Start / Settings / Quit.
-- [ ] Settings sliders move Master / SFX / Music (you should hear SFX vs the farm hum independently).
-- [ ] Start drops you on a farm with open space, dirt paths, a few hay bales / fences you can walk through.
-- [ ] WASD, arrows, and a gamepad left stick all move Pebble-9. The Zapper is visible in his hand.
-- [ ] HUD shows **five helmet pips**, not a 100-HP bar. Pebble wears a **clear glass bubble helmet**. Cute face (big soft eyes).
+- [ ] Title shows **PEBBLE-9 / THE ADORABLE INVADER**, Start / **Upgrades** / Settings / Quit.
+- [ ] Title shows **player level** and **upgrade points**.
+- [ ] Settings sliders move Master / SFX / Music.
+- [ ] Start drops you on a farm with open space, dirt paths, hay / fences you can walk through.
+- [ ] WASD, arrows, and a gamepad left stick all move Pebble-9. The **Zapper is the only gun in his hand**. Tiny floating emitters appear when you pick Probe / Disintegrator / Cryo.
+- [ ] HUD shows **helmet pips** (five unless you bought Max Health) and a **teal XP bar**. Pebble has an **alien head inside a glass ball**. Cute face. Cracks sit on the **glass**, not the face.
 
 ## Helmet & HP (let one farmer bonk you)
 
-Turn **God Mode off**. Eat a pickaxe (wind-up is readable). Then F1 god mode to inspect.
+Turn **God Mode off**. Eat a **pitchfork** (wind-up, then a forward jab — a bit more reach than a swing). Then F1 god mode to inspect.
 
 - [ ] Each hit knocks **exactly one pip**. i-frames **blink**.
-- [ ] **Glass-crack** SFX + a **brief red vignette** on the edges, not a full-screen red flash.
-- [ ] Helmet art tracks HP: 5 pristine, 4 a chip, 3 a crack line, 2 spiderweb, 1 shattered with a missing shard and a little **air-leak puff**.
-- [ ] You can still read Pebble-9's silhouette under the glass.
+- [ ] **Glass-crack** SFX + a **brief red vignette**.
+- [ ] Helmet **glass** stays a separate bubble. **Crack overlay** appears on the glass as pips drop. At 1 pip, a little **air-leak puff**.
+- [ ] You can still read Pebble-9's face under the glass.
 
 ## Combo faces
 
 Stay in a pack (or F1 spawn wave) and keep zapping.
 
-- [ ] Combo counter **punches** (scale pop) each time it ticks up. Window ~2s, then it **decays** when idle (does not vanish in one snap unless it counts down).
-- [ ] **Cute** default → **Mischievous** around 10 → **Smug** around 25 → **Evil** at 50+ (narrow glowing eyes, wicked grin, faint purple/coral aura).
-- [ ] Thresholds are F1 sliders if the beats feel early/late.
+- [ ] Combo counter **punches** each tick-up. Window ~2s, then it **decays**.
+- [ ] **Cute** → **Mischievous** ~10 → **Smug** ~25 → **Evil** 50+ (aura).
+- [ ] Thresholds are F1 sliders.
 
 ## The one-farmer lab (F1)
 
-Press **F1**. Hit **Spawn 1 Farmer**. Turn **God Mode** on so you can stare.
+Press **F1**. Hit **Spawn 1 Farmer**. God Mode on.
 
-Stand still and let the Zapper work. Watch **one** farmer die. Then spawn another. Do this until you can narrate the three beats without looking at this sheet.
+Stand still and let the Zapper work. Watch **one** farmer die. Then spawn another.
 
-### Stage 1 (first third of the HP bar)
+### Stage 1
 
-- [ ] Each bolt is a bright teal / electric-blue tick, not a muddy spark. **Player shots stay cool-colored.**
-- [ ] White flash is **one frame-ish**, not a strobe.
-- [ ] Body **squashes / recoils** then recovers into the goofy run wobble.
-- [ ] Hit sound is a crisp tick, not a meat slap.
+- [ ] Bolts are bright teal / electric-blue. **Player shots stay cool-colored.**
+- [ ] White flash is **one frame-ish**. Squash / recoil, then the goofy run.
 - [ ] Sparks are a handful, not a blizzard.
 
 ### Stage 2 (hat pop)
 
-- [ ] You can **see the moment** he crosses the threshold (default ~66%).
-- [ ] Hat goes **crooked**, then **pops off**, tumbles, lands. It is a physical joke, not a disappear.
-- [ ] He **limps**, wobbles harder, looks panicked. Smoke, tint, yelp.
-- [ ] A short freeze + tiny shake sell the "oh no" without a camera tantrum.
+- [ ] You can **see the moment** he crosses ~66%.
+- [ ] Hat goes **crooked**, then **pops off**, tumbles, lands.
+- [ ] He **limps**, wobbles, smokes, yelps. Short freeze + tiny shake.
 
-### Stage 3A — Zapper electric (default finisher)
+### Melee tell
 
-F1 **Kill finisher** = Zapper electric burst.
+- [ ] Wind-up pulls the **pitchfork back**. Then a **forward jab / thrust** with slightly longer reach than a pickaxe swing. Readable, dodgeable.
 
-- [ ] Lightning crawls the body (cool teal / blue).
-- [ ] Comic **skeleton flash** for about a third of a second — twitchy, not horror.
-- [ ] Burst of blue particles + a **scorch** on the grass that fades.
-- [ ] Pickaxe (and hat if it was still on) **clatter away**.
-- [ ] You feel a **hit-stop** (blink-long, ~50ms) then the world continues.
-- [ ] Combo pip. No gore, no red mist, no body parts.
+### Stage 3A — Zapper cooked (default)
 
-### Stage 3B — Disintegrator skeleton shock
+F1 **Kill finisher override** = Weapon default (or Zapper cooked).
 
-F1 **Kill finisher** = Disintegrator skeleton shock. Spawn 1. Kill him.
+- [ ] Electricity crawls him.
+- [ ] He **flickers** body ↔ **electric-blue cartoon skeleton**.
+- [ ] Then he's **comically charred**: soot-dark, smoke wisps, frazzled hat, dazed wobble.
+- [ ] He topples / poofs into **blue sparks and ash**. Pitchfork clatters. No gore.
 
-- [ ] Body **x-rays** several times against a goofy **bright green** cartoon skeleton.
-- [ ] Then he **crumbles into green particles** (cool lime-teal, not warm yellow).
-- [ ] Still cartoon. Still no gore. You can A/B this against 3A in under a minute.
-- [ ] Full Disintegrator *gun* is not in this build — only the finale.
+### Stage 3B — Disintegrator
 
-If any beat is mushy, open F1 and move: fire rate, damage, Stage 2 HP %, hit-stop ms, knockback, shake max, particle counts, skeleton time, flicker count. The sliders are the lab.
+F1 override = Disintegrator green shock. Spawn 1. Kill him.
 
-## Chain (optional, still this prototype)
+- [ ] Body **x-rays** against a **bright green** cartoon skeleton.
+- [ ] Then he **crumbles into green particles**. Still cartoon.
 
-- [ ] F1 → **Chain Lightning**. Spawn a clump. Bolts hop 2 extra farmers with a visible teal arc.
-- [ ] Chain is readable; it does not turn the screen into spaghetti.
-- [ ] Storm Lord (full-screen thunder evolution) is **not** here and should not be missed yet.
+### Stage 3C — Cryo shatter
+
+Grab Cryo (level-up card) or F1 override = Cryo ice shatter. At Cryo **level 3+** shots freeze; the **next hit** shatters.
+
+- [ ] Slowed farmers shuffle. Frozen ones wear an ice shell.
+- [ ] Shatter is cyan shards / comic cubes, not gore.
+
+## In-run XP & level-up
+
+- [ ] Farmers drop **teal gems** (small / medium / large). They **magnet** in when you get close.
+- [ ] HUD XP bar fills. On level-up the game **pauses**, a **flash + sting**, and **3 cards**: new weapon or a weapon upgrade.
+- [ ] Picking Probe shows **purple drones orbiting** Pebble, auto-firing.
+- [ ] Disintegrator: slow fat **green** blasts from a floating emitter, prefers the **toughest** farmer in range.
+- [ ] Cryo: cyan shots from the other emitter.
+- [ ] Zapper still the only handheld. Chain lightning starts at **Zapper 3** (F1 can force extra hops).
+- [ ] XP curve is F1-tunable (`XP base`, `XP exponent`).
+
+## Meta (persists in `user://meta.json`)
+
+- [ ] Die: summary shows time / zaps / combo **and meta XP** with an **animated fill**.
+- [ ] Title **Upgrades**: only **Max Health**, **Pickup Radius**, **XP Value**. Costs and ranks feel data-driven. **Refund** and **Reset** work.
+- [ ] Max Health adds **one helmet pip per rank**, never more than **8**.
+- [ ] F1 **Grant meta XP** / **Reset meta** (title F1 strip or in-run panel).
 
 ## Density (only after the solo kill sings)
 
-- [ ] Play ~2–3 minutes without F1. Waves come from **off-screen** and ramp toward dozens.
-- [ ] Farmers **do not stack** into a single mega-sprite.
-- [ ] With 50+ on screen, you can still **find Pebble-9** (helmet helps). Effects do not bury his silhouette.
-- [ ] Melee has a **wind-up** you can dodge. Farmer hits take **one pip**.
-- [ ] Death screen: time, zap count, best combo, Retry / Title.
+- [ ] Play ~2–3 minutes. Waves from off-screen. Farmers do not stack into a mega-sprite.
+- [ ] With 50+ on screen you can still **find Pebble-9**.
+- [ ] Melee wind-up is dodgeable. Hits take **one pip**.
+- [ ] Death screen: Retry / Title.
 
-## Fail conditions (write these down)
+## Fail conditions
 
 1. Stage 2 is invisible (hat never pops, limp reads as the same run).
-2. Stage 3 is either too busy (can't see Pebble-9) or too dry (no skeleton / no burst / no stop).
-3. Hit-stop or shake is nauseating, or so long the gun feels stuck.
-4. Farmers blob; the pickaxe swing has no tell.
-5. It feels mean instead of cartoon (gore, horror skeleton, meat sounds).
-6. Helmet cracks are unreadable, or HP feels like a big number instead of five hits.
-7. Combo face never changes, or evil aura hides Pebble-9.
-8. Disintegrator finale reads as the same as the Zapper, or uses warm/enemy colors.
+2. Stage 3 is too busy or too dry (no skeleton / no cook / no burst).
+3. Zapper cooked and Disintegrator green read as the same trick, or use warm colors.
+4. Pitchfork has no wind-up; jab has no extra reach.
+5. Helmet cracks paint the **face** instead of the **glass**.
+6. Level-up is a quiet tooltip instead of a pause + 3 juicy cards.
+7. Gems don't magnet, or the XP bar is missing.
+8. It feels mean instead of cartoon (gore, horror skeleton, meat sounds).
+9. Meta forgets you after a restart (file not in `user://meta.json`).
 
 ## Notes
 
-Time: ________   Kills: ________   Best combo: ________   Finisher preferred: electric / shock
+Time: ________   Kills: ________   Best combo: ________   Finisher preferred: cooked / green / ice
 
 The one sentence I would tell the next build: ________________________________
