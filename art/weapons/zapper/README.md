@@ -1,11 +1,5 @@
-# Zapper sprite drop-in
+# Zapper
 
-| File | Size | Notes |
-|------|------|-------|
-| `zapper.png` | 32×20 | Held pistol. Origin at grip; barrel points +X |
-| `bolt_0` … `bolt_2` | 20×10 | Projectile frames, teal / electric-blue |
-| `muzzle.png` | 16×16 | Muzzle flash |
+Redesign pack: tesla-bulb ray gun. See `SPRITES.md` in this folder for pivot, muzzle table, fps and additive blend.
 
-Chain lightning is a `Line2D` effect, not a sprite sheet.
-
-Other weapons live under `art/weapons/probe/`, `disintegrator/`, `cryo/` (`drone.png` / `emitter.png` + `bolt_0.png`). Restyle the emitters later; they are placeholders on purpose.
+Held sprites are 128×128 at 2x, pivot (64, 64) at the grip. Scale the node ~0.69 so the gun reads ~48px. `bolt_0..2` remain the projectile frames.

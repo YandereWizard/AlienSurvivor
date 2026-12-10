@@ -19,9 +19,13 @@ var _ash_pool: Array[CPUParticles2D] = []
 var _scorch_pool: Array[Sprite2D] = []
 var _number_pool: Array[Node2D] = []
 var _pop_pool: Array[Node2D] = []
-var _arc_pool: Array[Line2D] = []
+const LightningBolt := preload("res://scripts/vfx/lightning_arc.gd")
+var _arc_pool: Array = []
 var _boom_pool: Array[AnimatedSprite2D] = []
 var _boom_frames: SpriteFrames
+var _impact_frames: SpriteFrames
+var _fork_frames: SpriteFrames
+var _add_mat: CanvasItemMaterial
 var _shake: float = 0.0
 var camera: Camera2D
 
@@ -55,7 +59,7 @@ func bind_world(layer: Node2D) -> void:
 		_number_pool.append(_make_label(16))
 		_pop_pool.append(_make_label(20))
 	for i in 12:
-		_arc_pool.append(_make_arc())
+		_arc_pool.append(_make_lightning())
 	_boom_frames = FrameSheets.from_folder("res://art/vfx/explosion", {"boom": [11, 16.0]}, {"boom": false})
 	for i in 10:
 		_boom_pool.append(_make_boom())
@@ -227,24 +231,78 @@ func kill_pop(at: Vector2, combo: int) -> void:
 	AudioMgr.play(&"kill_pop", 0.06, -6.0)
 
 
-func chain_arc(from: Vector2, to: Vector2) -> void:
+func chain_arc(from: Vector2, to: Vector2, opts: Dictionary = {}) -> void:
 	if _layer == null:
 		return
-	var line := _take(_arc_pool) as Line2D
-	if line == null:
+	var arc = _take(_arc_pool)
+	if arc == null:
+		arc = _make_lightning()
+	if arc.get_parent() != _layer:
+		if arc.get_parent():
+			arc.get_parent().remove_child(arc)
+		_layer.add_child(arc)
+	arc.fire(from, to, opts)
+
+
+func zap_impact(at: Vector2) -> void:
+	if _layer == null:
 		return
-	line.visible = true
-	var mid := (from + to) * 0.5 + Vector2(randf_range(-10, 10), randf_range(-10, 10))
-	line.points = PackedVector2Array([from, mid, to])
-	line.default_color = Color("51BFB4")
-	line.width = 2.5
-	var tw := line.create_tween()
-	tw.tween_property(line, "modulate:a", 0.0, 0.12)
-	tw.tween_callback(func() -> void:
-		line.visible = false
-		line.modulate.a = 1.0
-		_arc_pool.append(line)
-	)
+	_ensure_zap_fx()
+	var s := AnimatedSprite2D.new()
+	s.sprite_frames = _impact_frames
+	s.material = _add_mat
+	s.centered = true
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	s.z_index = 16
+	s.rotation = randf() * TAU
+	s.scale = Vector2(1.35, 1.35)
+	_layer.add_child(s)
+	s.global_position = at
+	s.play("hit")
+	var tw := s.create_tween()
+	tw.tween_property(s, "scale", Vector2.ONE, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	get_tree().create_timer(0.3).timeout.connect(func() -> void:
+		if is_instance_valid(s):
+			s.queue_free()
+	, CONNECT_ONE_SHOT)
+
+
+func chain_fork(from: Vector2, to: Vector2) -> void:
+	if _layer == null:
+		return
+	_ensure_zap_fx()
+	var s := AnimatedSprite2D.new()
+	s.sprite_frames = _fork_frames
+	s.material = _add_mat
+	s.centered = true
+	# Pack pivot is the root node at (14, 48) on a 144×96 canvas.
+	s.offset = Vector2(58.0, 0.0)
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	s.z_index = 15
+	_layer.add_child(s)
+	s.global_position = from
+	s.rotation = (to - from).angle()
+	var dist := from.distance_to(to)
+	s.scale = Vector2(clampf(dist / 130.0, 0.55, 1.6), 1.0)
+	s.play("fork")
+	get_tree().create_timer(0.22).timeout.connect(func() -> void:
+		if is_instance_valid(s):
+			s.queue_free()
+	, CONNECT_ONE_SHOT)
+
+
+func _ensure_zap_fx() -> void:
+	if _add_mat == null:
+		_add_mat = CanvasItemMaterial.new()
+		_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	if _impact_frames == null:
+		_impact_frames = FrameSheets.from_folder("res://art/weapons/zapper", {
+			"hit": [5, 20.0, "impact_spark"],
+		}, {"hit": false})
+	if _fork_frames == null:
+		_fork_frames = FrameSheets.from_folder("res://art/weapons/zapper", {
+			"fork": [3, 15.0, "chain_fork"],
+		}, {"fork": false})
 
 
 func _burst(pool: Array, at: Vector2, count: int) -> void:
@@ -322,17 +380,16 @@ func _make_label(size: int) -> Node2D:
 	return holder
 
 
-func _make_arc() -> Line2D:
-	var l := Line2D.new()
-	l.width = 2.5
-	l.default_color = Color("51BFB4")
-	l.antialiased = true
-	l.visible = false
-	l.z_index = 12
-	l.joint_mode = Line2D.LINE_JOINT_ROUND
+func _make_lightning() -> Node:
+	var a := LightningBolt.new()
+	a.visible = false
+	a.bind_done(func(n) -> void:
+		if is_instance_valid(n):
+			_arc_pool.append(n)
+	)
 	if _layer:
-		_layer.add_child(l)
-	return l
+		_layer.add_child(a)
+	return a
 
 
 func _take(pool: Array) -> Node:

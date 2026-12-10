@@ -39,7 +39,7 @@ const SLIDERS := [
 	["Mood Smug at", "combo_smug", 5.0, 80.0, 1.0],
 	["Mood Evil at", "combo_evil", 10.0, 120.0, 1.0],
 	["Max Alive", "max_alive", 1.0, 80.0, 1.0],
-	["Level timer s", "wave_ramp_seconds", 20.0, 400.0, 1.0],
+	["Level timer s", "wave_ramp_seconds", 20.0, 800.0, 1.0],
 	["Boss HP / bar", "boss_hp_per_bar", 80.0, 1200.0, 10.0],
 	["Boss telegraph", "boss_telegraph", 0.3, 1.6, 0.05],
 ]

@@ -236,8 +236,13 @@ func _run() -> void:
 	var l3 := LevelCatalog.get_data(&"level_3")
 	_check(errors, l1 != null and l1.boss_bars == 1 and l1.mix_ids.has(&"farmer"), "level 1 pitchfork + 1 bar")
 	_check(errors, l1.arena_size >= 11000.0 and l1.music_id == &"level_1", "level 1 huge map + DFS music")
+	_check(errors, l1.duration >= 480.0 and l1.wave_times().size() == 1, "L1 ~8–10 min + 1 big wave")
+	_check(errors, is_equal_approx(l1.wave_times()[0], 270.0), "L1 wave at 4:30")
 	_check(errors, l2 != null and l2.boss_bars == 2 and l2.mix_ids.has(&"rifle"), "level 2 armed + 2 bars")
+	_check(errors, l2.duration >= 540.0 and l2.wave_times().size() == 2, "L2 scaled duration + 2 big waves")
 	_check(errors, l3 != null and l3.boss_bars == 3 and l3.show_police_cars, "level 3 police + 3 bars")
+	_check(errors, l3.duration >= 600.0 and l3.wave_times().size() == 3, "L3 scaled duration + 3 big waves")
+	_check(errors, l1.max_alive >= 50 and l3.max_alive >= l2.max_alive, "alive caps scale with level")
 	Meta.reset_all()
 	_check(errors, Meta.is_level_unlocked(1) and not Meta.is_level_unlocked(2), "level 2 locked at start")
 	Meta.unlock_next(&"level_1")
@@ -267,14 +272,33 @@ func _run() -> void:
 	boss.hp_per_bar = 50.0
 	boss.hp = 50.0
 	boss.bar_index = 0
+	boss.take_hit(9.0, Vector2.LEFT)
+	_check(errors, boss.hp > 0.0 and boss.visible and boss.body.visible and not boss._dying, "Ol' Betsy survives first zap")
 	boss.take_hit(50.0, Vector2.LEFT)
 	_check(errors, boss.bar_index == 1 and boss.hp > 0.0 and not boss._dying, "boss bar 1→2 phase shift")
 	boss.queue_free()
 
 	var cow := (load("res://scenes/entities/cow.tscn") as PackedScene).instantiate() as Cow
 	world.add_child(cow)
+	cow.take_hit(9.0, Vector2.LEFT)
+	_check(errors, not cow._dead and cow.hp > 40.0, "cow survives first zapper hit")
 	cow.take_hit(99.0, Vector2.LEFT)
 	_check(errors, cow._dead, "cow poofs without gore")
+
+	var ring = (load("res://scripts/world/boss_arena.gd") as GDScript).new()
+	world.add_child(ring)
+	ring.raise_around(Vector2.ZERO)
+	_check(errors, ring.is_up() and ring.get_child_count() > 8, "boss arena fence ring raises")
+	var wall := ring.get_child(0) as CollisionObject2D
+	_check(errors, wall != null and wall.collision_layer == 4, "arena walls use world collision")
+	ring.drop()
+
+	_check(errors, zapper.muzzle_flash != "" and zapper.idle_count >= 4 and zapper.fire_count >= 5, "zapper idle+fire frames wired")
+	_check(errors, is_equal_approx(zapper.hold_scale, 0.69) and zapper.arc_texture.find("arc_strip") >= 0, "zapper 0.69 scale + arc strip")
+	_check(errors, Tuning.data.cow_max_hp >= 48.0, "cow HP takes several zapper hits")
+	_check(errors, AudioMgr.SFX.has(&"farm_alarm") and AudioMgr.SFX.has(&"fence_thunk"), "wave alarm + fence thunk sfx")
+	var hud_src := FileAccess.get_file_as_string("res://scripts/ui/hud.gd")
+	_check(errors, hud_src.find("Game.time_string()") >= 0 and hud_src.find("WAVE INCOMING") >= 0, "count-up timer + wave alert HUD")
 
 	var farm := FarmMap.new()
 	world.add_child(farm)

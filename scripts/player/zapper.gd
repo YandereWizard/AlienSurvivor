@@ -1,6 +1,18 @@
 class_name Zapper
 extends Node2D
-## Handheld gun. Default: nearest farmer plus 1 chain hop (hits 2).
+## Tesla-bulb zapper. Pivot at the grip; visuals from the weapon pack / WeaponData.
+
+const FOLDER := "res://art/weapons/zapper"
+const IDLE_MUZZLE := Vector2(53.6, -16.5)
+const FIRE_MUZZLE := [
+	Vector2(55.1, -15.2),
+	Vector2(49.1, -18.8),
+	Vector2(46.3, -20.3),
+	Vector2(50.2, -18.4),
+	Vector2(52.7, -17.0),
+]
+const BULB := Vector2(12.0, -22.0)
+const HOLD_SCALE := 0.69
 
 @onready var sprite: Sprite2D = $Sprite
 @onready var muzzle: Marker2D = $Muzzle
@@ -8,17 +20,115 @@ extends Node2D
 
 var _cooldown: float = 0.0
 var _target: Node2D
+var _data: WeaponData
+var _hold_anim: AnimatedSprite2D
+var _flash_anim: AnimatedSprite2D
+var _bulb: Sprite2D
+var _light: PointLight2D
+var _firing: bool = false
+var _shot_done: bool = false
+var _pending: WeaponRuntime
+var _kick: float = 0.0
+var _flip: bool = false
+var _add_mat: CanvasItemMaterial
+var _idle_t: float = 0.0
 
 
 func _ready() -> void:
 	flash.visible = false
-	var gun := "res://art/characters/pebble9/zapper.png"
-	if not ResourceLoader.exists(gun):
-		gun = "res://art/weapons/zapper/zapper.png"
+	_add_mat = CanvasItemMaterial.new()
+	_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_apply_visuals()
+
+
+func _apply_visuals() -> void:
+	_data = WeaponCatalog.get_data(&"zapper")
+	var gun := "%s/zapper.png" % FOLDER
+	if _data and _data.hold_sprite != "" and ResourceLoader.exists(_data.hold_sprite):
+		gun = _data.hold_sprite
+	elif not ResourceLoader.exists(gun):
+		gun = "res://art/characters/pebble9/zapper.png"
 	sprite.texture = load(gun)
 	sprite.centered = true
-	# 128x128, pivot (64,64) = center. Muzzle tip (100, 49) → (36, -15).
-	muzzle.position = Vector2(36, -15)
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	muzzle.position = _muzzle_for("idle", 0)
+	scale = Vector2(HOLD_SCALE, HOLD_SCALE)
+	if _data and _data.hold_scale > 0.1:
+		scale = Vector2(_data.hold_scale, _data.hold_scale)
+	_build_hold_anim()
+	_build_flash_anim()
+	_build_bulb()
+
+
+func _build_hold_anim() -> void:
+	var folder := FOLDER
+	if _data and _data.idle_frames_folder != "":
+		folder = _data.idle_frames_folder
+	if not ResourceLoader.exists("%s/idle_0.png" % folder):
+		return
+	_hold_anim = AnimatedSprite2D.new()
+	_hold_anim.name = "HoldAnim"
+	_hold_anim.centered = true
+	_hold_anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var idle_n := _data.idle_count if _data and _data.idle_count > 0 else 4
+	var fire_n := _data.fire_count if _data and _data.fire_count > 0 else 5
+	var idle_fps := _data.idle_fps if _data else 8.0
+	var fire_fps := _data.fire_fps if _data else 20.0
+	_hold_anim.sprite_frames = FrameSheets.from_folder(folder, {
+		"idle": [idle_n, idle_fps, "idle"],
+		"fire": [fire_n, fire_fps, "fire"],
+	}, {"fire": false})
+	add_child(_hold_anim)
+	sprite.visible = false
+	_hold_anim.play("idle")
+	if not _hold_anim.frame_changed.is_connected(_on_hold_frame):
+		_hold_anim.frame_changed.connect(_on_hold_frame)
+	if not _hold_anim.animation_finished.is_connected(_on_hold_finished):
+		_hold_anim.animation_finished.connect(_on_hold_finished)
+
+
+func _build_flash_anim() -> void:
+	var n := _data.muzzle_flash_count if _data else 4
+	if not ResourceLoader.exists("%s/muzzle_flash_0.png" % FOLDER):
+		if _data and _data.muzzle_flash != "" and ResourceLoader.exists(_data.muzzle_flash):
+			flash.texture = load(_data.muzzle_flash) as Texture2D
+			flash.material = _add_mat
+		return
+	_flash_anim = AnimatedSprite2D.new()
+	_flash_anim.name = "FlashAnim"
+	_flash_anim.centered = true
+	_flash_anim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_flash_anim.material = _add_mat
+	_flash_anim.sprite_frames = FrameSheets.from_folder(FOLDER, {
+		"flash": [n, _data.muzzle_flash_fps if _data else 24.0, "muzzle_flash"],
+	}, {"flash": false})
+	_flash_anim.visible = false
+	muzzle.add_child(_flash_anim)
+	flash.visible = false
+	if not _flash_anim.animation_finished.is_connected(_on_flash_finished):
+		_flash_anim.animation_finished.connect(_on_flash_finished)
+
+
+func _build_bulb() -> void:
+	_bulb = Sprite2D.new()
+	_bulb.name = "BulbBloom"
+	if ResourceLoader.exists("%s/muzzle_flash_0.png" % FOLDER):
+		_bulb.texture = load("%s/muzzle_flash_0.png" % FOLDER) as Texture2D
+	elif flash.texture:
+		_bulb.texture = flash.texture
+	_bulb.centered = true
+	_bulb.position = BULB
+	_bulb.scale = Vector2(0.28, 0.28)
+	_bulb.modulate = Color(0.55, 0.95, 1.0, 0.45)
+	_bulb.material = _add_mat
+	_bulb.z_index = 2
+	add_child(_bulb)
+	_light = PointLight2D.new()
+	_light.position = BULB
+	_light.color = Color(0.45, 0.9, 1.0)
+	_light.energy = 0.55
+	_light.texture_scale = 0.32
+	add_child(_light)
 
 
 func _physics_process(delta: float) -> void:
@@ -28,37 +138,188 @@ func _physics_process(delta: float) -> void:
 	visible = true
 	var st := WeaponCatalog.resolve(&"zapper")
 	_target = _find_nearest(global_position, st.attack_range)
+	var aim_ang := 0.0
 	if _target and is_instance_valid(_target):
-		var aim := _target.global_position - global_position
-		rotation = lerp_angle(rotation, aim.angle(), 0.35)
+		aim_ang = (_target.global_position - global_position).angle()
+		rotation = lerp_angle(rotation, aim_ang + _kick, 0.42)
 	else:
-		rotation = lerp_angle(rotation, 0.0 if get_parent().scale.x >= 0.0 else PI, 0.15)
+		var rest := 0.0 if get_parent().scale.x >= 0.0 else PI
+		rotation = lerp_angle(rotation, rest + _kick, 0.18)
+	_kick = move_toward(_kick, 0.0, delta * 7.5)
 
-	# 2x art is scaled on the node; flip_v for left aim so we don't undo that scale.
-	sprite.flip_v = absf(wrapf(rotation, -PI, PI)) >= PI * 0.5
+	_flip = absf(wrapf(rotation, -PI, PI)) >= PI * 0.5
+	sprite.flip_v = _flip
+	if _hold_anim:
+		_hold_anim.flip_v = _flip
+		if not _firing and _hold_anim.animation != "idle":
+			_hold_anim.play("idle")
+	_sync_muzzle()
+	_pulse_bulb(delta)
 
 	_cooldown = maxf(_cooldown - delta, 0.0)
-	if _target and _cooldown <= 0.0:
-		_fire(st)
+	if _target and _cooldown <= 0.0 and not _firing:
+		_begin_fire(st)
 
 
-func _fire(st: WeaponRuntime) -> void:
+func _begin_fire(st: WeaponRuntime) -> void:
 	_cooldown = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
-	AudioMgr.play(&"zap_shot", 0.1, -4.0)
-	flash.visible = true
-	flash.modulate.a = 1.0
-	var tw := flash.create_tween()
-	tw.tween_property(flash, "modulate:a", 0.0, 0.06)
-	var hide_flash := func() -> void:
-		flash.visible = false
-	tw.tween_callback(hide_flash)
+	_pending = st
+	_shot_done = false
+	_firing = true
+	if _hold_anim and _hold_anim.sprite_frames and _hold_anim.sprite_frames.has_animation("fire"):
+		_hold_anim.play("fire")
+		_hold_anim.frame = 0
+		# fire_0 is the anticipation beat; the shot commits on fire_1.
+		get_tree().create_timer(0.3, true, false, true).timeout.connect(func() -> void:
+			if _firing:
+				if not _shot_done:
+					_commit_shot()
+				_firing = false
+				if is_instance_valid(_hold_anim):
+					_hold_anim.play("idle")
+		, CONNECT_ONE_SHOT)
+	else:
+		_commit_shot()
+		_firing = false
 
+
+func _on_hold_frame() -> void:
+	if not _firing or _hold_anim == null:
+		return
+	_sync_muzzle()
+	if _hold_anim.animation == "fire" and _hold_anim.frame == 1 and not _shot_done:
+		_commit_shot()
+
+
+func _on_hold_finished() -> void:
+	if _hold_anim and _hold_anim.animation == "fire":
+		if not _shot_done:
+			_commit_shot()
+		_firing = false
+		_hold_anim.play("idle")
+
+
+func _commit_shot() -> void:
+	if _shot_done:
+		return
+	_shot_done = true
+	var st := _pending if _pending else WeaponCatalog.resolve(&"zapper")
+	AudioMgr.play(&"zap_shot", 0.1, -4.0)
+	_kick = 0.22 if not _flip else -0.22
+	_play_muzzle_flash()
+	_flare_bulb()
 	var origin := muzzle.global_position
 	var first := _target
+	var hop: Node2D = null
+	if first and st.chain_hops > 0:
+		hop = _find_nearest(first.global_position, Tuning.data.zapper_chain_range, [first])
+	if first:
+		var opts := {
+			"texture": _arc_tex(),
+			"arc_frames": _arc_frames(),
+			"life": 0.14,
+		}
+		if hop:
+			opts["fork_to"] = hop.global_position
+		Vfx.chain_arc(origin, first.global_position, opts)
 	_spawn_bolt(origin, first, st)
-
+	if hop:
+		Vfx.chain_fork(first.global_position, hop.global_position)
 	if st.chain_hops > 0 and first:
 		_chain_from(first, st)
+
+
+func _play_muzzle_flash() -> void:
+	if _flash_anim:
+		_flash_anim.visible = true
+		_flash_anim.modulate = Color(1, 1, 1, 1)
+		_flash_anim.scale = Vector2(1.15, 1.15)
+		_flash_anim.play("flash")
+		var tw := _flash_anim.create_tween()
+		tw.tween_property(_flash_anim, "scale", Vector2.ONE, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		return
+	flash.visible = true
+	flash.material = _add_mat
+	flash.modulate.a = 1.0
+	var tw := flash.create_tween()
+	tw.tween_property(flash, "modulate:a", 0.0, 0.08)
+	tw.tween_callback(func() -> void:
+		flash.visible = false
+	)
+
+
+func _on_flash_finished() -> void:
+	if _flash_anim:
+		_flash_anim.visible = false
+
+
+func _flare_bulb() -> void:
+	if _bulb:
+		_bulb.modulate.a = 1.0
+		_bulb.scale = Vector2(0.55, 0.55)
+		var tw := _bulb.create_tween()
+		tw.tween_property(_bulb, "scale", Vector2(0.28, 0.28), 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(_bulb, "modulate:a", 0.45, 0.18)
+	if _light:
+		_light.energy = 1.35
+		var ltw := _light.create_tween()
+		ltw.tween_property(_light, "energy", 0.55, 0.2)
+
+
+func _pulse_bulb(delta: float) -> void:
+	if _firing or _bulb == null:
+		return
+	_idle_t += delta
+	var u := 0.5 + 0.5 * sin(_idle_t * TAU * 2.0)
+	_bulb.modulate.a = lerpf(0.28, 0.55, u)
+	_bulb.scale = Vector2.ONE * lerpf(0.24, 0.32, u)
+	if _light:
+		_light.energy = lerpf(0.4, 0.7, u)
+
+
+func _sync_muzzle() -> void:
+	var anim := "idle"
+	var frame := 0
+	if _hold_anim:
+		anim = _hold_anim.animation
+		frame = _hold_anim.frame
+	var local := _muzzle_for(anim, frame)
+	if _flip:
+		local.y *= -1.0
+	muzzle.position = local
+	if _bulb:
+		var b := BULB
+		if _flip:
+			b.y *= -1.0
+		_bulb.position = b
+		if _light:
+			_light.position = b
+
+
+func _muzzle_for(anim: String, frame: int) -> Vector2:
+	if anim == "fire" and frame >= 0 and frame < FIRE_MUZZLE.size():
+		return FIRE_MUZZLE[frame]
+	if _data:
+		return _data.muzzle_offset
+	return IDLE_MUZZLE
+
+
+func _arc_tex() -> Texture2D:
+	if _data and _data.arc_texture != "" and ResourceLoader.exists(_data.arc_texture):
+		return load(_data.arc_texture) as Texture2D
+	if ResourceLoader.exists("%s/arc_strip.png" % FOLDER):
+		return load("%s/arc_strip.png" % FOLDER) as Texture2D
+	return null
+
+
+func _arc_frames() -> Array:
+	var out: Array = []
+	var n := _data.arc_count if _data else 4
+	for i in n:
+		var p := "%s/arc_%d.png" % [FOLDER, i]
+		if ResourceLoader.exists(p):
+			out.append(load(p) as Texture2D)
+	return out
 
 
 func _chain_from(first: Node2D, st: WeaponRuntime) -> void:
@@ -76,11 +337,17 @@ func _chain_from(first: Node2D, st: WeaponRuntime) -> void:
 		current = nxt
 		var hop := func() -> void:
 			if is_instance_valid(to):
-				Vfx.chain_arc(from_pos, to.global_position)
+				Vfx.chain_arc(from_pos, to.global_position, {
+					"texture": _arc_tex(),
+					"arc_frames": _arc_frames(),
+					"life": 0.12,
+				})
+				Vfx.chain_fork(from_pos, to.global_position)
 				AudioMgr.play(&"zap_chain", 0.08, -8.0)
+				Vfx.zap_impact(to.global_position)
 				if to.has_method("take_hit"):
 					to.take_hit(dmg, from_pos, true, &"cooked", _status(st))
-		get_tree().create_timer(0.04 * float(i + 1), true, false, true).timeout.connect(hop, CONNECT_ONE_SHOT)
+		get_tree().create_timer(0.045 * float(i + 1), true, false, true).timeout.connect(hop, CONNECT_ONE_SHOT)
 
 
 func _spawn_bolt(origin: Vector2, target: Node2D, st: WeaponRuntime) -> void:
@@ -91,6 +358,8 @@ func _spawn_bolt(origin: Vector2, target: Node2D, st: WeaponRuntime) -> void:
 	})
 	if bolt:
 		bolt.z_index = 6
+	if target:
+		Vfx.zap_impact(target.global_position)
 
 
 func _status(st: WeaponRuntime) -> Dictionary:

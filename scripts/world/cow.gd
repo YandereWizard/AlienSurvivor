@@ -17,10 +17,11 @@ var _timer: float = 1.0
 var _dir: Vector2 = Vector2.RIGHT
 var _moo_cd: float = 3.0
 var _dead: bool = false
-var hp: float = 18.0
+var hp: float = 64.0
 var _abduct_hold: float = 0.0
 var _beam: Line2D
 var _lift: float = 0.0
+var _flash: float = 0.0
 
 
 func _ready() -> void:
@@ -40,6 +41,7 @@ func _ready() -> void:
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	FrameSheets.apply_feet(sprite, CANVAS, ANCHOR)
 	sprite.play("idle")
+	hp = Tuning.data.cow_max_hp
 	_timer = randf_range(0.6, 2.2)
 	_dir = Vector2.RIGHT.rotated(randf() * TAU)
 	_moo_cd = randf_range(2.0, 8.0)
@@ -65,6 +67,10 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
+	if _flash > 0.0:
+		_flash = maxf(_flash - delta, 0.0)
+		var u := _flash / 0.12
+		sprite.modulate = Color(1.0 + 0.7 * u, 1.0 + 0.35 * u, 1.0 + 0.15 * u, 1.0)
 	_timer -= delta
 	_moo_cd -= delta
 	if _moo_cd <= 0.0:
@@ -125,7 +131,12 @@ func _push_from_enemies(_delta: float) -> void:
 func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: StringName = &"", _status: Dictionary = {}) -> void:
 	if _dead:
 		return
+	# Cows ignore execute/cooked one-shots; they just take the numeric damage.
 	hp -= amount
+	_flash = 0.12
+	sprite.modulate = Color(1.75, 1.4, 1.15, 1.0)
+	Vfx.damage_number(global_position + Vector2(0, -22), amount, false)
+	Vfx.sparks(global_position + Vector2(0, -10), 3)
 	velocity += (global_position - from).normalized() * 40.0
 	if hp <= 0.0:
 		_poof()
@@ -146,7 +157,10 @@ func _poof() -> void:
 		chance = Game.current_level.cow_health_drop_chance
 	if randf() < chance:
 		HealthPip.spawn(get_tree(), global_position)
-	queue_free()
+	sprite.modulate = Color(1, 1, 1, 0.7)
+	var tw := create_tween()
+	tw.tween_property(sprite, "modulate:a", 0.0, 0.16)
+	tw.tween_callback(queue_free)
 
 
 func _try_abduct(delta: float) -> void:

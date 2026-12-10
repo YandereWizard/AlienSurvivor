@@ -32,6 +32,8 @@ var _dying: bool = false
 var _hub_off: bool = false
 var _exhaust_off: bool = false
 var _cycle: int = 0
+var _flash: float = 0.0
+var _look_name: StringName = &""
 
 
 func _ready() -> void:
@@ -82,7 +84,11 @@ func is_stunned() -> bool:
 func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: StringName = &"", _status: Dictionary = {}) -> void:
 	if _dying:
 		return
+	visible = true
+	body.visible = true
 	hp = maxf(hp - amount, 0.0)
+	_flash = 0.11
+	body.modulate = Color(1.7, 1.45, 1.2)
 	Vfx.damage_number(global_position + Vector2(0, -28), amount, true)
 	Vfx.sparks(global_position, 4)
 	Vfx.explosion(global_position + Vector2(randf_range(-12, 12), randf_range(-8, 4)), 0.7)
@@ -129,9 +135,16 @@ func _look_anim() -> StringName:
 
 
 func _play_look() -> void:
+	if _dying:
+		return
+	body.visible = true
 	var anim := _look_anim()
-	if body.sprite_frames and body.sprite_frames.has_animation(anim):
-		body.play(anim)
+	if String(body.animation) != String(anim) or not body.is_playing():
+		_look_name = anim
+		if body.sprite_frames and body.sprite_frames.has_animation(anim):
+			body.play(anim)
+	if _flash > 0.0:
+		return
 	if bar_index >= 2:
 		body.modulate = Color(1.18, 0.72, 0.62)
 	elif bar_index >= 1:
@@ -166,6 +179,10 @@ func _fling(path: String, local: Vector2, impulse: float) -> void:
 func _physics_process(delta: float) -> void:
 	if _dying:
 		return
+	if _flash > 0.0:
+		_flash = maxf(_flash - delta, 0.0)
+		if _flash <= 0.0:
+			_play_look()
 	_cd = maxf(_cd - delta, 0.0)
 	_phase_t = maxf(_phase_t - delta, 0.0)
 	match phase:
@@ -231,9 +248,7 @@ func _physics_process(delta: float) -> void:
 				_cd = 0.25
 				_double = true
 	move_and_slide()
-	var half := Tuning.data.arena_size * 0.5 - 40.0
-	global_position.x = clampf(global_position.x, -half, half)
-	global_position.y = clampf(global_position.y, -half, half)
+	_bounce_walls()
 	_face_dir()
 
 
@@ -341,8 +356,45 @@ func _plow() -> void:
 
 
 func _near_edge() -> bool:
+	var arena = Game.boss_arena
+	if arena and arena.has_method("is_up") and arena.is_up():
+		return arena.near_wall(global_position, 80.0)
 	var half := Tuning.data.arena_size * 0.5 - 80.0
 	return absf(global_position.x) > half or absf(global_position.y) > half
+
+
+func _bounce_walls() -> void:
+	var arena = Game.boss_arena
+	var hit := false
+	if arena and arena.has_method("is_up") and arena.is_up():
+		var before := global_position
+		global_position = arena.clamp_point(global_position, 72.0)
+		if global_position.distance_squared_to(before) > 0.5:
+			hit = true
+			_dir = arena.bounce_dir(global_position, _dir)
+	else:
+		var half := Tuning.data.arena_size * 0.5 - 40.0
+		if absf(global_position.x) > half:
+			global_position.x = clampf(global_position.x, -half, half)
+			_dir.x *= -1.0
+			hit = true
+		if absf(global_position.y) > half:
+			global_position.y = clampf(global_position.y, -half, half)
+			_dir.y *= -1.0
+			hit = true
+	if get_slide_collision_count() > 0:
+		for i in get_slide_collision_count():
+			var col := get_slide_collision(i)
+			if col == null:
+				continue
+			var n := col.get_normal()
+			if absf(n.x) > absf(n.y):
+				_dir.x = absf(_dir.x) if n.x > 0.0 else -absf(_dir.x)
+			else:
+				_dir.y = absf(_dir.y) if n.y > 0.0 else -absf(_dir.y)
+			hit = true
+	if hit and phase == Phase.CHARGE:
+		_begin_skid()
 
 
 func _defeat(_from: Vector2) -> void:
@@ -359,6 +411,8 @@ func _defeat(_from: Vector2) -> void:
 	_fling(EXHAUST, Vector2(-24, -6), 240.0)
 	_fling(DRIVER, Vector2(10, -16), 340.0)
 	Game.register_kill()
+	if Game.boss_arena and Game.boss_arena.has_method("drop"):
+		Game.boss_arena.drop()
 	visible = false
 	Game.notify_victory()
 	queue_free()

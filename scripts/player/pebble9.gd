@@ -73,7 +73,7 @@ func _ready() -> void:
 	helmet_glass.z_index = 2
 	helmet_crack.z_index = 3
 	zapper.position = ZAPPER_HOLD * ART_SCALE
-	zapper.scale = Vector2(ART_SCALE, ART_SCALE)
+	# Held 2x gun is scaled ~0.69 so it reads ~48px (SPRITES.md). Don't use ART_SCALE 0.5.
 	if leak:
 		leak.position = Vector2(8, -62)
 	_update_helmet()

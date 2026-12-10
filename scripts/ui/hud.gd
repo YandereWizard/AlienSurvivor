@@ -22,6 +22,15 @@ var _buff_row: HBoxContainer
 var _buff_chips: Dictionary = {}
 var _xp_tw: Tween
 var _boss_tw: Tween
+var _track: Control
+var _track_fill: ColorRect
+var _track_ticks: Control
+var _tractor: TextureRect
+var _wave_label: Label
+var _wave_vignette: ColorRect
+var _wave_vignette_mat: ShaderMaterial
+var _wave_arrows: Array[TextureRect] = []
+var _wave_pulse: Tween
 
 
 func _ready() -> void:
@@ -51,17 +60,16 @@ func _ready() -> void:
 	$Root.add_child(_buff_row)
 	if not Game.buffs_changed.is_connected(_refresh_buffs):
 		Game.buffs_changed.connect(_refresh_buffs)
+	if not Game.wave_incoming.is_connected(_on_wave_incoming):
+		Game.wave_incoming.connect(_on_wave_incoming)
+	_build_progress()
+	_build_wave_alert()
 
 
 func _process(_delta: float) -> void:
 	if Game.is_run_active or Game.is_dead or Game.run_cleared:
-		var lv := Game.current_level
-		if lv and Game.is_run_active and not boss_root.visible:
-			var left := maxf(lv.duration - Game.run_time, 0.0)
-			var t := int(left)
-			timer.text = "%02d:%02d" % [t / 60, t % 60]
-		else:
-			timer.text = Game.time_string()
+		timer.text = Game.time_string()
+	_update_progress()
 	kills.text = "ZAPPED %d" % Game.kills
 	if Game.combo > 0:
 		combo.text = "x%d" % Game.combo
@@ -208,9 +216,193 @@ func _apply_bar(bar: ProgressBar, fill: Color, back: Color, radius: float) -> vo
 	bar.add_theme_stylebox_override("fill", fg)
 
 
+func _build_progress() -> void:
+	_track = Control.new()
+	_track.name = "LevelTrack"
+	_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_track.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_track.offset_left = -110.0
+	_track.offset_right = 110.0
+	_track.offset_top = 50.0
+	_track.offset_bottom = 56.0
+	$Root.add_child(_track)
+	var bg := ColorRect.new()
+	bg.color = Color("1A2433")
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_track.add_child(bg)
+	_track_fill = ColorRect.new()
+	_track_fill.color = Color("51BFB4")
+	_track_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_track_fill.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	_track_fill.offset_right = 2.0
+	_track.add_child(_track_fill)
+	_track_ticks = Control.new()
+	_track_ticks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_track_ticks.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_track.add_child(_track_ticks)
+	_tractor = TextureRect.new()
+	_tractor.texture = load("res://art/world/tractor_prop.png") as Texture2D
+	_tractor.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_tractor.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_tractor.custom_minimum_size = Vector2(18, 16)
+	_tractor.size = Vector2(18, 16)
+	_tractor.position = Vector2(212, -6)
+	_tractor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_track.add_child(_tractor)
+	_rebuild_ticks()
+
+
+func _rebuild_ticks() -> void:
+	if _track_ticks == null:
+		return
+	for c in _track_ticks.get_children():
+		c.queue_free()
+	var lv := Game.current_level
+	if lv == null:
+		return
+	var dur := maxf(lv.duration, 1.0)
+	for t in lv.wave_times():
+		var u := clampf(float(t) / dur, 0.0, 1.0)
+		var tick := ColorRect.new()
+		tick.color = Color("AFCEDB")
+		tick.size = Vector2(2, 8)
+		tick.position = Vector2(u * 220.0 - 1.0, -1.0)
+		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_track_ticks.add_child(tick)
+
+
+func _update_progress() -> void:
+	if _track == null:
+		return
+	var show := Game.is_run_active and not boss_root.visible
+	_track.visible = show
+	timer.visible = show or Game.is_dead or Game.run_cleared
+	var lv := Game.current_level
+	if lv == null or _track_fill == null:
+		return
+	var u := clampf(Game.run_time / maxf(lv.duration, 1.0), 0.0, 1.0)
+	_track_fill.offset_right = 2.0 + u * 218.0
+
+
+func _build_wave_alert() -> void:
+	_wave_vignette = ColorRect.new()
+	_wave_vignette.name = "WaveVignette"
+	_wave_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_wave_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wave_vignette.color = Color(1, 1, 1, 0)
+	_wave_vignette_mat = ShaderMaterial.new()
+	_wave_vignette_mat.shader = load("res://shaders/vignette.gdshader") as Shader
+	_wave_vignette_mat.set_shader_parameter("intensity", 0.0)
+	_wave_vignette_mat.set_shader_parameter("tint", Color(0.86, 0.18, 0.14, 1.0))
+	_wave_vignette.material = _wave_vignette_mat
+	$Root.add_child(_wave_vignette)
+	$Root.move_child(_wave_vignette, 1)
+	_wave_label = Label.new()
+	_wave_label.name = "WaveIncoming"
+	_wave_label.text = "WAVE INCOMING!"
+	_wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_wave_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_wave_label.offset_left = -220.0
+	_wave_label.offset_right = 220.0
+	_wave_label.offset_top = 62.0
+	_wave_label.offset_bottom = 102.0
+	_wave_label.add_theme_font_size_override("font_size", 32)
+	_wave_label.add_theme_color_override("font_color", Color("EF765E"))
+	_wave_label.add_theme_color_override("font_outline_color", Color("25354C"))
+	_wave_label.add_theme_constant_override("outline_size", 8)
+	_wave_label.modulate.a = 0.0
+	_wave_label.pivot_offset = Vector2(220, 20)
+	_wave_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$Root.add_child(_wave_label)
+	var arrow_tex: Texture2D = load("res://art/vfx/charge_arrow.png") as Texture2D if ResourceLoader.exists("res://art/vfx/charge_arrow.png") else null
+	var specs := [
+		[Vector2(18, 320), 0.0],
+		[Vector2(1210, 320), PI],
+		[Vector2(620, 18), PI * 0.5],
+		[Vector2(620, 660), -PI * 0.5],
+	]
+	for s in specs:
+		var ar := TextureRect.new()
+		ar.texture = arrow_tex
+		ar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ar.custom_minimum_size = Vector2(56, 40)
+		ar.size = Vector2(56, 40)
+		ar.position = s[0]
+		ar.pivot_offset = Vector2(28, 20)
+		ar.rotation = s[1]
+		ar.modulate = Color("EF765E")
+		ar.modulate.a = 0.0
+		ar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		$Root.add_child(ar)
+		_wave_arrows.append(ar)
+
+
+func _on_wave_incoming(sides: PackedInt32Array, eta: float) -> void:
+	if _wave_label == null:
+		return
+	_wave_label.modulate.a = 1.0
+	_wave_label.offset_top = 18.0
+	_wave_label.offset_bottom = 58.0
+	_wave_label.scale = Vector2(1.28, 1.28)
+	var tw := _wave_label.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(_wave_label, "offset_top", 62.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_wave_label, "offset_bottom", 102.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_wave_label, "scale", Vector2.ONE, 0.24)
+	var pulse := _wave_label.create_tween()
+	pulse.set_loops(maxi(int(eta / 0.45), 3))
+	pulse.tween_property(_wave_label, "modulate:a", 0.45, 0.22)
+	pulse.tween_property(_wave_label, "modulate:a", 1.0, 0.22)
+	pulse.finished.connect(func() -> void:
+		if is_instance_valid(_wave_label):
+			var fade := _wave_label.create_tween()
+			fade.tween_property(_wave_label, "modulate:a", 0.0, 0.25)
+	)
+	for i in _wave_arrows.size():
+		var ar := _wave_arrows[i]
+		var on := false
+		for s in sides:
+			if int(s) == i:
+				on = true
+				break
+		ar.modulate.a = 0.95 if on else 0.0
+		if on:
+			var atw := ar.create_tween()
+			atw.set_loops(maxi(int(eta / 0.4), 3))
+			atw.tween_property(ar, "modulate:a", 0.25, 0.2)
+			atw.tween_property(ar, "modulate:a", 0.95, 0.2)
+			atw.finished.connect(func() -> void:
+				if is_instance_valid(ar):
+					ar.modulate.a = 0.0
+			)
+	_pulse_wave_vignette(eta)
+
+
+func _pulse_wave_vignette(eta: float) -> void:
+	if _wave_vignette_mat == null:
+		return
+	if _wave_pulse and _wave_pulse.is_valid():
+		_wave_pulse.kill()
+	_wave_pulse = create_tween()
+	_wave_pulse.set_loops(maxi(int(eta / 0.5), 3))
+	_wave_pulse.tween_method(_set_wave_vignette, 0.15, 0.95, 0.22)
+	_wave_pulse.tween_method(_set_wave_vignette, 0.95, 0.2, 0.28)
+	_wave_pulse.finished.connect(func() -> void:
+		_set_wave_vignette(0.0)
+	)
+
+
+func _set_wave_vignette(v: float) -> void:
+	if _wave_vignette_mat:
+		_wave_vignette_mat.set_shader_parameter("intensity", v)
+
+
 func _on_boss(current: float, per_bar: float, bar_index: int, bars: int) -> void:
 	boss_root.visible = true
 	timer.visible = false
+	if _track:
+		_track.visible = false
 	boss_bar.max_value = maxf(per_bar, 1.0)
 	if _boss_tw and _boss_tw.is_valid():
 		_boss_tw.kill()

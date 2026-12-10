@@ -73,12 +73,13 @@ extends Resource
 @export var wave_start_count: int = 4
 @export var wave_interval_start: float = 6.0
 @export var wave_interval_min: float = 1.55
-@export var wave_ramp_seconds: float = 180.0
+@export var wave_ramp_seconds: float = 480.0
 @export var max_alive: int = 56
 @export var spawn_margin: float = 56.0
 @export var arena_size: float = 12000.0
 @export var boss_hp_per_bar: float = 420.0
 @export var boss_telegraph: float = 0.8
+@export var cow_max_hp: float = 64.0
 
 @export_group("XP")
 @export var xp_base: float = 12.0

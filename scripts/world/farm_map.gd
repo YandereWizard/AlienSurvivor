@@ -387,6 +387,12 @@ func corn_spawn(rng: RandomNumberGenerator) -> Vector2:
 	return corn_fields[rng.randi_range(0, corn_fields.size() - 1)].random_point(rng)
 
 
+func clear_corn_in_rect(area: Rect2) -> void:
+	for f in corn_fields:
+		if f:
+			f.clear_in_rect(area)
+
+
 func plow_at(at: Vector2, radius: float) -> void:
 	var r2 := radius * radius
 	for n in get_tree().get_nodes_in_group("plowable"):

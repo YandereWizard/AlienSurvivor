@@ -91,6 +91,17 @@ func contains_point(p: Vector2) -> bool:
 	return rect.has_point(p)
 
 
+func clear_in_rect(area: Rect2) -> void:
+	if area.encloses(rect) or (area.intersects(rect) and area.intersection(rect).get_area() > rect.get_area() * 0.55):
+		visible = false
+		return
+	if not area.intersects(rect):
+		return
+	for c in get_children():
+		if c is Node2D and area.has_point((c as Node2D).global_position):
+			(c as CanvasItem).visible = false
+
+
 func random_point(rng: RandomNumberGenerator) -> Vector2:
 	return Vector2(
 		rng.randf_range(rect.position.x + 16.0, rect.end.x - 16.0),

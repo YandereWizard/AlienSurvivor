@@ -11,6 +11,8 @@ signal level_up_queued
 signal boss_hp_changed(current: float, per_bar: float, bar_index: int, bars: int)
 signal boss_spawned(boss: Node)
 signal boss_phase(bar_index: int, bars: int)
+signal wave_incoming(sides: PackedInt32Array, eta: float)
+signal wave_surge
 signal run_won
 signal buffs_changed
 
@@ -33,6 +35,7 @@ var combo: int = 0
 var combo_timer: float = 0.0
 var player: Node2D
 var arena: Node2D
+var boss_arena: Node2D
 var is_run_active: bool = false
 var is_dead: bool = false
 var run_cleared: bool = false
@@ -95,6 +98,7 @@ func start_run(level_id: StringName = &"") -> void:
 	is_run_active = true
 	god_mode = false
 	player = null
+	boss_arena = null
 	run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
 	run_xp = 0.0
 	run_level = 1
@@ -112,6 +116,7 @@ func go_title() -> void:
 	is_dead = false
 	run_cleared = false
 	player = null
+	boss_arena = null
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	get_tree().change_scene_to_file(TITLE_SCENE)

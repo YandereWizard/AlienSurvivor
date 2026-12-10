@@ -3,8 +3,8 @@
 [ext_resource type="Script" path="res://scripts/player/pebble9.gd" id="1_pebble"]
 [ext_resource type="Script" path="res://scripts/player/zapper.gd" id="2_zapper"]
 [ext_resource type="Texture2D" path="res://art/vfx/shadow.png" id="3_shadow"]
-[ext_resource type="Texture2D" path="res://art/characters/pebble9/zapper.png" id="4_gun"]
-[ext_resource type="Texture2D" path="res://art/weapons/zapper/muzzle.png" id="5_muzzle"]
+[ext_resource type="Texture2D" path="res://art/weapons/zapper/zapper.png" id="4_gun"]
+[ext_resource type="Texture2D" path="res://art/weapons/zapper/muzzle_flash_1.png" id="5_muzzle"]
 [ext_resource type="Texture2D" path="res://art/characters/pebble9/face_cute.png" id="6_face"]
 [ext_resource type="Texture2D" path="res://art/characters/pebble9/helmet_glass.png" id="7_glass"]
 [ext_resource type="Texture2D" path="res://art/characters/pebble9/aura.png" id="8_aura"]
@@ -78,7 +78,7 @@ script = ExtResource("2_zapper")
 texture = ExtResource("4_gun")
 
 [node name="Muzzle" type="Marker2D" parent="Zapper"]
-position = Vector2(36, -15)
+position = Vector2(53.6, -16.5)
 
 [node name="Flash" type="Sprite2D" parent="Zapper/Muzzle"]
 visible = false

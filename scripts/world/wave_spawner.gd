@@ -13,6 +13,7 @@ const ENEMY_PATHS := {
 }
 const FARMER_SCENE := "res://scenes/entities/farmer.tscn"
 const BOSS_SCENE := "res://scenes/entities/tractor_boss.tscn"
+const BossRing := preload("res://scripts/world/boss_arena.gd")
 
 var entity_layer: Node2D
 var _pool: Array[Farmer] = []
@@ -23,6 +24,9 @@ var _started: bool = false
 var _boss_out: bool = false
 var _rng := RandomNumberGenerator.new()
 var _data_cache: Dictionary = {}
+var _wave_warned: PackedByteArray = PackedByteArray()
+var _wave_fired: PackedByteArray = PackedByteArray()
+var _surge_sides: PackedInt32Array = PackedInt32Array()
 
 
 func _ready() -> void:
@@ -37,7 +41,17 @@ func begin(p_layer: Node2D) -> void:
 	_timer = 0.15
 	_boss_out = false
 	_alive = 0
+	_prepare_waves()
 	call_deferred("spawn_wave", Tuning.data.wave_start_count)
+
+
+func _prepare_waves() -> void:
+	var lv := Game.current_level
+	var n := lv.wave_times().size() if lv else 0
+	_wave_warned = PackedByteArray()
+	_wave_fired = PackedByteArray()
+	_wave_warned.resize(n)
+	_wave_fired.resize(n)
 
 
 func _process(delta: float) -> void:
@@ -48,6 +62,7 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	var lv := Game.current_level
 	var dur := lv.duration if lv else Tuning.data.wave_ramp_seconds
+	_tick_big_waves()
 	if not _boss_out and Game.run_time >= dur:
 		spawn_boss()
 		return
@@ -62,10 +77,68 @@ func _process(delta: float) -> void:
 			spawn_wave(mini(room, _wave_size()))
 
 
+func _tick_big_waves() -> void:
+	if _boss_out:
+		return
+	var lv := Game.current_level
+	if lv == null:
+		return
+	var times := lv.wave_times()
+	var warn := lv.big_wave_warn
+	for i in times.size():
+		var t := times[i]
+		if _wave_warned.size() <= i:
+			break
+		if _wave_warned[i] == 0 and _elapsed >= t - warn:
+			_wave_warned[i] = 1
+			_announce_wave()
+		if _wave_fired[i] == 0 and _elapsed >= t:
+			_wave_fired[i] = 1
+			_spawn_surge(lv)
+
+
+func _announce_wave() -> void:
+	_surge_sides = _pick_sides()
+	var eta := 4.0
+	if Game.current_level:
+		eta = Game.current_level.big_wave_warn
+	Game.wave_incoming.emit(_surge_sides, eta)
+	AudioMgr.play(&"farm_alarm", 0.02, -1.0)
+	AudioMgr.duck(0.30, 1.4)
+
+
+func _spawn_surge(lv: LevelData) -> void:
+	Game.wave_surge.emit()
+	var n := lv.big_wave_size
+	var cap_bump := n
+	for i in cap_bump:
+		var side := 0
+		if _surge_sides.size() > 0:
+			side = int(_surge_sides[i % _surge_sides.size()])
+		spawn_one(side, true)
+
+
+func _pick_sides() -> PackedInt32Array:
+	var a := _rng.randi() % 4
+	var b := (a + 1 + _rng.randi() % 3) % 4
+	if _rng.randf() < 0.45:
+		return PackedInt32Array([a])
+	return PackedInt32Array([a, b])
+
+
+func _ramp_u() -> float:
+	var t := Tuning.data
+	var lv := Game.current_level
+	var ramp := t.wave_ramp_seconds
+	if lv:
+		ramp = maxf(lv.duration * 0.82, 90.0)
+	return clampf(_elapsed / maxf(ramp, 1.0), 0.0, 1.0)
+
+
 func _interval() -> float:
 	var t := Tuning.data
 	var lv := Game.current_level
-	var u := clampf(_elapsed / maxf(t.wave_ramp_seconds, 1.0), 0.0, 1.0)
+	var u := _ramp_u()
 	u = u * u
 	var base := lerpf(t.wave_interval_start, t.wave_interval_min, u)
 	if lv:
@@ -74,7 +147,7 @@ func _interval() -> float:
 
 
 func _wave_size() -> int:
-	var u := clampf(_elapsed / maxf(Tuning.data.wave_ramp_seconds, 1.0), 0.0, 1.0)
+	var u := _ramp_u()
 	var n := int(round(lerp(2.0, 10.0, u * u)))
 	var lv := Game.current_level
 	if lv:
@@ -87,10 +160,10 @@ func spawn_wave(count: int) -> void:
 		spawn_one()
 
 
-func spawn_one() -> Farmer:
+func spawn_one(side: int = -1, surge: bool = false) -> Farmer:
 	var lv := Game.current_level
 	var cap := lv.max_alive if lv else Tuning.data.max_alive
-	if _alive >= cap:
+	if not surge and _alive >= cap:
 		return null
 	var id: StringName = &"farmer"
 	if lv:
@@ -107,7 +180,10 @@ func spawn_one() -> Farmer:
 			entity_layer.add_child(f)
 		f.configure(data, _on_farmer_rest)
 		f.reset_farmer()
-	f.global_position = _spawn_point()
+	if side >= 0:
+		f.global_position = _side_point(side)
+	else:
+		f.global_position = _spawn_point()
 	f.visible = true
 	f.set_physics_process(true)
 	_alive += 1
@@ -121,11 +197,13 @@ func spawn_boss() -> TractorBoss:
 	var packed := load(BOSS_SCENE) as PackedScene
 	var boss := packed.instantiate() as TractorBoss
 	entity_layer.add_child(boss)
-	var farm := Game.arena as FarmMap
-	if farm and not farm.spawn_points.is_empty():
-		boss.global_position = farm.spawn_points[0]
-	else:
-		boss.global_position = Vector2(Tuning.data.arena_size * 0.4, 0)
+	var center := Game.player.global_position if Game.player else Vector2.ZERO
+	var ring := BossRing.new()
+	ring.name = "BossArena"
+	entity_layer.add_child(ring)
+	Game.boss_arena = ring
+	ring.raise_around(center)
+	boss.global_position = ring.edge_spawn(_rng.randi() % 4)
 	AudioMgr.start_music(&"boss")
 	AudioMgr.duck(0.35, 1.1)
 	return boss
@@ -141,6 +219,9 @@ func _enemy_data(id: StringName) -> EnemyData:
 
 
 func _spawn_point() -> Vector2:
+	var arena = Game.boss_arena
+	if arena and arena.has_method("is_up") and arena.is_up():
+		return arena.inner_point(_rng)
 	var farm := Game.arena as FarmMap
 	var roll := _rng.randf()
 	if farm and roll < 0.22 and not farm.barn_doors.is_empty():
@@ -152,7 +233,10 @@ func _spawn_point() -> Vector2:
 	return _offscreen_point()
 
 
-func _offscreen_point() -> Vector2:
+func _side_point(side: int) -> Vector2:
+	var arena = Game.boss_arena
+	if arena and arena.has_method("is_up") and arena.is_up():
+		return arena.edge_spawn(side)
 	var cam := get_viewport().get_camera_2d()
 	var center := Game.player.global_position if Game.player else Vector2.ZERO
 	if cam:
@@ -160,7 +244,6 @@ func _offscreen_point() -> Vector2:
 	var vis := get_viewport().get_visible_rect().size / (cam.zoom if cam else Vector2.ONE)
 	var margin := Tuning.data.spawn_margin
 	var half := vis * 0.5 + Vector2(margin, margin)
-	var side := randi() % 4
 	var p := center
 	match side:
 		0:
@@ -175,6 +258,10 @@ func _offscreen_point() -> Vector2:
 	p.x = clampf(p.x, -arena_half, arena_half)
 	p.y = clampf(p.y, -arena_half, arena_half)
 	return p
+
+
+func _offscreen_point() -> Vector2:
+	return _side_point(_rng.randi() % 4)
 
 
 func _on_farmer_rest(f: Farmer) -> void:

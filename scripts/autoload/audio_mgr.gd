@@ -51,6 +51,8 @@ const SFX := {
 	&"buff_double_xp": "res://audio/sfx/buff_double_xp.wav",
 	&"buff_magnet": "res://audio/sfx/buff_magnet.wav",
 	&"magnet_chime": "res://audio/sfx/magnet_chime.wav",
+	&"farm_alarm": "res://audio/sfx/farm_alarm.wav",
+	&"fence_thunk": "res://audio/sfx/fence_thunk.wav",
 }
 
 const CAP := {
