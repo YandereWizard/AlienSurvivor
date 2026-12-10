@@ -32,7 +32,7 @@ func offer(choices: Array[Dictionary]) -> void:
 		var card := _make_card(choices[i], i)
 		card.modulate.a = 0.0
 		card.scale = Vector2(0.86, 0.86)
-		card.pivot_offset = Vector2(140, 164)
+		card.pivot_offset = Vector2(150, 184)
 		cards.add_child(card)
 		var tw := card.create_tween()
 		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
@@ -40,6 +40,9 @@ func offer(choices: Array[Dictionary]) -> void:
 		tw.tween_property(card, "modulate:a", 1.0, 0.18)
 		tw.parallel().tween_property(card, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	UiStyle.apply_tree(cards)
+	for c in cards.get_children():
+		if c is Button:
+			(c as Control).custom_minimum_size = Vector2(300, 368)
 
 
 func _flash() -> void:
@@ -52,9 +55,10 @@ func _flash() -> void:
 
 func _make_card(offer: Dictionary, idx: int) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(280, 328)
+	b.custom_minimum_size = Vector2(300, 368)
 	b.clip_contents = false
 	b.clip_text = false
+	b.pivot_offset = Vector2(150, 184)
 	var col := VBoxContainer.new()
 	col.set_anchors_preset(Control.PRESET_FULL_RECT)
 	col.offset_left = 12
@@ -77,17 +81,12 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 	tag.add_theme_font_size_override("font_size", 13)
 	col.add_child(tag)
 
-	var icon_path := String(offer.get("icon", ""))
-	if icon_path != "" and ResourceLoader.exists(icon_path):
-		var tex := TextureRect.new()
-		tex.texture = load(icon_path) as Texture2D
-		tex.custom_minimum_size = Vector2(120, 108)
-		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tex.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tex.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(tex)
+	var accent: Color = offer.get("accent", Game.upgrade_accent(offer.get("id", &"")))
+	var badge := _icon_badge(offer, accent)
+	col.add_child(badge)
+
+	if not bool(offer.get("is_new", false)) and StringName(offer.get("id", &"")) != &"heal":
+		col.add_child(_tier_pips(offer, accent))
 
 	var title := Label.new()
 	title.text = String(offer.get("tree_name", offer.get("title", "??")))
@@ -95,17 +94,6 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.add_theme_font_size_override("font_size", 18)
 	col.add_child(title)
-
-	if not bool(offer.get("is_new", false)) and StringName(offer.get("id", &"")) != &"heal":
-		var pips := Label.new()
-		var from_r := int(offer.get("from", 0))
-		var next_r := int(offer.get("next", from_r + 1))
-		var max_r := int(offer.get("max_rank", 6))
-		pips.text = _pips(next_r, max_r)
-		pips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		pips.add_theme_font_size_override("font_size", 16)
-		pips.add_theme_color_override("font_color", Color("F3C75E"))
-		col.add_child(pips)
 
 	var body := Label.new()
 	body.text = String(offer.get("body", ""))
@@ -117,21 +105,133 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 	b.add_child(col)
 	b.pressed.connect(_pick.bind(offer))
 	b.mouse_entered.connect(func() -> void:
-		if is_instance_valid(b):
-			var htw := b.create_tween()
-			htw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-			htw.tween_property(b, "scale", Vector2(1.05, 1.05), 0.12)
+		if not is_instance_valid(b):
+			return
+		var htw := b.create_tween()
+		htw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		htw.tween_property(b, "scale", Vector2(1.05, 1.05), 0.12)
+		var frame := b.find_child("IconBadge", true, false) as Control
+		if frame:
+			var glow := frame.get_node_or_null("HoverGlow") as ColorRect
+			if glow:
+				glow.modulate.a = 1.0
+			frame.scale = Vector2(1.06, 1.06)
 	)
 	b.mouse_exited.connect(func() -> void:
-		if is_instance_valid(b):
-			var htw := b.create_tween()
-			htw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-			htw.tween_property(b, "scale", Vector2.ONE, 0.12)
+		if not is_instance_valid(b):
+			return
+		var htw := b.create_tween()
+		htw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		htw.tween_property(b, "scale", Vector2.ONE, 0.12)
+		var frame := b.find_child("IconBadge", true, false) as Control
+		if frame:
+			var glow := frame.get_node_or_null("HoverGlow") as ColorRect
+			if glow:
+				glow.modulate.a = 0.0
+			frame.scale = Vector2.ONE
 	)
 	if idx == 0:
 		b.focus_mode = Control.FOCUS_ALL
 		b.call_deferred("grab_focus")
 	return b
+
+
+func _icon_badge(offer: Dictionary, accent: Color) -> Control:
+	var wrap := Control.new()
+	wrap.name = "IconBadge"
+	wrap.custom_minimum_size = Vector2(152, 152)
+	wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.pivot_offset = Vector2(76, 76)
+	var glow := ColorRect.new()
+	glow.name = "HoverGlow"
+	glow.color = Color(accent.r, accent.g, accent.b, 0.28)
+	glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+	glow.offset_left = -10
+	glow.offset_top = -10
+	glow.offset_right = 10
+	glow.offset_bottom = 10
+	glow.modulate.a = 0.0
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(glow)
+	var panel := Panel.new()
+	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("1A2433")
+	sb.border_color = accent
+	sb.border_width_left = 4
+	sb.border_width_top = 4
+	sb.border_width_right = 4
+	sb.border_width_bottom = 4
+	sb.corner_radius_top_left = 22
+	sb.corner_radius_top_right = 22
+	sb.corner_radius_bottom_left = 22
+	sb.corner_radius_bottom_right = 22
+	sb.anti_aliasing = true
+	panel.add_theme_stylebox_override("panel", sb)
+	wrap.add_child(panel)
+	var shine := Panel.new()
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shine.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	shine.offset_left = 8
+	shine.offset_top = 6
+	shine.offset_right = -8
+	shine.offset_bottom = 22
+	var shine_sb := StyleBoxFlat.new()
+	shine_sb.bg_color = Color(1, 1, 1, 0.16)
+	shine_sb.corner_radius_top_left = 14
+	shine_sb.corner_radius_top_right = 14
+	shine.add_theme_stylebox_override("panel", shine_sb)
+	wrap.add_child(shine)
+	var icon_path := String(offer.get("icon", ""))
+	if icon_path != "" and ResourceLoader.exists(icon_path):
+		var tex := TextureRect.new()
+		tex.name = "Icon"
+		tex.texture = load(icon_path) as Texture2D
+		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		tex.custom_minimum_size = Vector2(120, 120)
+		tex.set_anchors_preset(Control.PRESET_CENTER)
+		tex.offset_left = -60
+		tex.offset_top = -60
+		tex.offset_right = 60
+		tex.offset_bottom = 60
+		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wrap.add_child(tex)
+	return wrap
+
+
+func _tier_pips(offer: Dictionary, accent: Color) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 5)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var next_r := int(offer.get("next", 1))
+	var max_r := int(offer.get("max_rank", 6))
+	for i in max_r:
+		var dot := Panel.new()
+		dot.custom_minimum_size = Vector2(13, 13)
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		if i < next_r:
+			sb.bg_color = Color("F4E8D1")
+			sb.border_color = accent
+		else:
+			sb.bg_color = Color("1A2433")
+			sb.border_color = Color("AFCEDB")
+		sb.border_width_left = 1
+		sb.border_width_top = 1
+		sb.border_width_right = 1
+		sb.border_width_bottom = 1
+		sb.corner_radius_top_left = 7
+		sb.corner_radius_top_right = 7
+		sb.corner_radius_bottom_left = 7
+		sb.corner_radius_bottom_right = 7
+		dot.add_theme_stylebox_override("panel", sb)
+		row.add_child(dot)
+	return row
 
 
 func _pick(offer: Dictionary) -> void:

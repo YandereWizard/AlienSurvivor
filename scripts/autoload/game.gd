@@ -22,6 +22,32 @@ const GAME_SCENE := "res://scenes/game/game.tscn"
 const UPGRADES_SCENE := "res://scenes/ui/upgrades.tscn"
 const SETTINGS_PATH := "user://settings.cfg"
 const MAX_WEAPON_SLOTS := 4
+const ICON_DIR := "res://art/ui/upgrade_icons/"
+
+
+func upgrade_icon(id: StringName, path_id: StringName = &"", is_new: bool = false) -> String:
+	if id == &"heal":
+		return ICON_DIR + "heal.png"
+	if is_new or path_id == &"":
+		return ICON_DIR + "%s.png" % String(id)
+	var specific := ICON_DIR + "%s_%s.png" % [String(id), String(path_id)]
+	if ResourceLoader.exists(specific):
+		return specific
+	return ICON_DIR + "%s.png" % String(id)
+
+
+func upgrade_accent(id: StringName) -> Color:
+	match id:
+		&"zapper":
+			return Color("51BFB4")
+		&"disintegrator":
+			return Color("8CE85A")
+		&"probe":
+			return Color("8879C4")
+		&"cryo":
+			return Color("8CE8FF")
+		_:
+			return Color("F3C75E")
 
 var master_volume: float = 0.85
 var sfx_volume: float = 0.9
@@ -292,7 +318,8 @@ func build_offers() -> Array[Dictionary]:
 					"from": 0,
 					"title": data.display_name,
 					"body": data.blurb,
-					"icon": data.icon,
+					"icon": upgrade_icon(id, &"", true),
+					"accent": upgrade_accent(id),
 				})
 			continue
 		if weapon_level(id) >= data.max_path_sum:
@@ -311,7 +338,8 @@ func build_offers() -> Array[Dictionary]:
 				"next": r + 1,
 				"title": p.display_name,
 				"body": p.line_for(r),
-				"icon": data.icon,
+				"icon": upgrade_icon(id, p.id, false),
+				"accent": upgrade_accent(id),
 				"weapon_name": data.display_name,
 				"tree_name": p.display_name,
 				"weapon_level": weapon_level(id),
@@ -333,7 +361,8 @@ func build_offers() -> Array[Dictionary]:
 			"next": 0,
 			"title": "Emergency Patch",
 			"body": "Restore 1 helmet pip. Always useful.",
-			"icon": "res://art/ui/pip_helmet.png",
+			"icon": upgrade_icon(&"heal"),
+			"accent": upgrade_accent(&"heal"),
 		})
 	return out
 

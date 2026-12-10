@@ -442,6 +442,27 @@ func _run() -> void:
 	_check(errors, FileAccess.get_file_as_string("res://scripts/ui/hud.gd").find("_setup_ambient_vignette") >= 0, "ambient vignette + HUD polish")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/player/zapper.gd").find("arc_strip") >= 0, "zapper script still present (look unchanged)")
 	_check(errors, ResourceLoader.exists("res://art/world/scatter/tuft.png") and ResourceLoader.exists("res://art/vfx/chest_glow.png"), "look-pass art exists")
+	var icon_files := PackedStringArray([
+		"zapper.png", "zapper_targets.png", "zapper_damage.png", "zapper_stun.png",
+		"disintegrator.png", "disintegrator_blast.png", "disintegrator_damage.png", "disintegrator_execute.png",
+		"probe.png", "probe_drones.png", "probe_damage.png", "probe_mark.png",
+		"cryo.png", "cryo_pierce.png", "cryo_damage.png", "cryo_freeze.png", "heal.png",
+	])
+	var icons_ok := true
+	for n in icon_files:
+		if not ResourceLoader.exists("res://art/ui/upgrade_icons/%s" % n):
+			icons_ok = false
+			break
+	_check(errors, icons_ok, "all 17 upgrade icons exist")
+	_check(errors, Game.upgrade_icon(&"zapper", &"targets", false).ends_with("zapper_targets.png"), "Chain uses unique tree icon")
+	_check(errors, Game.upgrade_icon(&"zapper", &"", true).ends_with("zapper.png"), "new-weapon zapper icon")
+	_check(errors, Game.upgrade_icon(&"heal").ends_with("heal.png"), "heal card icon")
+	var chain_tex := load(Game.upgrade_icon(&"zapper", &"targets", false)) as Texture2D
+	_check(errors, chain_tex != null and chain_tex.get_width() >= 256 and chain_tex.get_height() >= 256, "tree icons are 256+")
+	var card_src := FileAccess.get_file_as_string("res://scripts/ui/level_up.gd")
+	_check(errors, card_src.find("TEXTURE_FILTER_LINEAR_WITH_MIPMAPS") >= 0, "card icons use linear mipmaps")
+	_check(errors, card_src.find("EXPAND_IGNORE_SIZE") >= 0 and card_src.find("STRETCH_KEEP_ASPECT_CENTERED") >= 0, "card icons ignore-size + keep aspect")
+	_check(errors, card_src.find("IconBadge") >= 0 and card_src.find("_tier_pips") >= 0, "icon badge + tier pips on cards")
 
 	pebble._iframes = 0.0
 	pebble.grant_iframes(0.5)
