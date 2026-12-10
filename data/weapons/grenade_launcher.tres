@@ -1,43 +1,279 @@
-[gd_resource type="Resource" script_class="WeaponData" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="WeaponData" load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
 [ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+[ext_resource type="Script" path="res://scripts/data/weapon_tier.gd" id="3_t"]
+[ext_resource type="Script" path="res://scripts/data/weapon_epic.gd" id="4_e"]
 
-[sub_resource type="Resource" id="p_blast"]
-script = ExtResource("2_p")
-id = &"blast"
-display_name = "Blast"
-max_rank = 5
-per_rank = 0.0
-card_line = "+10 blast radius and +3 damage ({from} → {to})"
-milestone_3 = "Shockwave punches wider and hits harder."
-milestone_6 = "Huge red nova. Nearby foes take the full brunt."
+[sub_resource type="Resource" id="t_a1"]
+script = ExtResource("3_t")
+id = &"grenade_a1_twin_toss"
+tier = 1
+display_name = "Twin Toss"
+description = "2 grenades, 15° apart."
+budget = 3
+stats = {
+"grenade_count_set": 2,
+"spread_deg": 15.0
+}
+flag = &""
 
-[sub_resource type="Resource" id="p_trigger"]
-script = ExtResource("2_p")
-id = &"trigger"
-display_name = "Trigger"
-max_rank = 5
-per_rank = 0.0
-card_line = "Blink {blink_from} → {blink_to} plus a linger pool"
-milestone_3 = "Hotter ember pool under the blast."
-milestone_6 = "Shortest visible blink (~0.4s) and a long burn pool."
+[sub_resource type="Resource" id="t_a2"]
+script = ExtResource("3_t")
+id = &"grenade_a2_cluster_pop"
+tier = 2
+display_name = "Cluster Pop"
+description = "Blast releases 3 bomblets (35% dmg, 40px) scattering up to 80px."
+budget = 4
+stats = {
+"bomblets": 3,
+"bomblet_pct": 0.35,
+"bomblet_px": 40.0,
+"bomblet_spread": 80.0
+}
+flag = &"grenade.cluster"
 
-[sub_resource type="Resource" id="p_barrage"]
+[sub_resource type="Resource" id="t_a3"]
+script = ExtResource("3_t")
+id = &"grenade_a3_rapid_lob"
+tier = 3
+display_name = "Rapid Lob"
+description = "Cycle 2.2→1.4s. Now lobs at random enemies within 400px instead of the nearest."
+budget = 6
+stats = {
+"fire_rate_mult": 1.571
+}
+flag = &"grenade.random"
+
+[sub_resource type="Resource" id="t_a4"]
+script = ExtResource("3_t")
+id = &"grenade_a4_carpet_run"
+tier = 4
+display_name = "Carpet Run"
+description = "Fires a line of 4 grenades in 0.4s ahead of your movement (60px apart)."
+budget = 9
+stats = {
+"carpet_n": 4,
+"carpet_gap": 60.0,
+"carpet_t": 0.4
+}
+flag = &"grenade.carpet"
+
+[sub_resource type="Resource" id="t_a5"]
+script = ExtResource("3_t")
+id = &"grenade_a5_airstrike_beacon"
+tier = 5
+display_name = "Airstrike Beacon"
+description = "Every 10s marks a 150px zone ahead. 8 grenades drop over 2.5s."
+budget = 13
+stats = {
+"air_cd": 10.0,
+"air_px": 150.0,
+"air_n": 8,
+"air_t": 2.5
+}
+flag = &"grenade.airstrike"
+
+[sub_resource type="Resource" id="p_a"]
 script = ExtResource("2_p")
-id = &"barrage"
+id = &"a"
 display_name = "Barrage"
+letter = "A"
+color = Color(0.318, 0.749, 0.706, 1)
 max_rank = 5
 per_rank = 0.0
-card_line = "More red balls per throw ({from} → {to})"
-milestone_3 = "Lob two balls on spread arcs."
-milestone_6 = "Three balls fan out across the cluster."
+card_line = "Barrage"
+tiers = Array[WeaponTier]([SubResource("t_a1"), SubResource("t_a2"), SubResource("t_a3"), SubResource("t_a4"), SubResource("t_a5")])
+
+[sub_resource type="Resource" id="t_b1"]
+script = ExtResource("3_t")
+id = &"grenade_b1_bigger_boom"
+tier = 1
+display_name = "Bigger Boom"
+description = "Splash 70→95px. +20% dmg."
+budget = 3
+stats = {
+"splash_radius": 25.0,
+"damage_pct": 0.2
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_b2"]
+script = ExtResource("3_t")
+id = &"grenade_b2_shrapnel"
+tier = 2
+display_name = "Shrapnel"
+description = "8 shards fly 140px from every blast (30% dmg each)."
+budget = 4
+stats = {
+"shards": 8,
+"shard_px": 140.0,
+"shard_pct": 0.3
+}
+flag = &"grenade.shrapnel"
+
+[sub_resource type="Resource" id="t_b3"]
+script = ExtResource("3_t")
+id = &"grenade_b3_concussive"
+tier = 3
+display_name = "Concussive"
+description = "Knockback 150→300. Knocked enemies collide with others for 10 dmg."
+budget = 6
+stats = {
+"knock_force": 150.0,
+"collide_dmg": 10.0
+}
+flag = &"grenade.concussive"
+
+[sub_resource type="Resource" id="t_b4"]
+script = ExtResource("3_t")
+id = &"grenade_b4_mega_boom"
+tier = 4
+display_name = "Mega Boom"
+description = "Splash 130px. +50% dmg. Scorch crater for 2s."
+budget = 9
+stats = {
+"splash_radius_set": 130.0,
+"damage_pct": 0.5,
+"crater_t": 2.0
+}
+flag = &"grenade.mega"
+
+[sub_resource type="Resource" id="t_b5"]
+script = ExtResource("3_t")
+id = &"grenade_b5_the_big_one"
+tier = 5
+display_name = "The Big One"
+description = "Every 5th grenade is ×4 dmg, 220px splash, 0.5s stagger (shake capped)."
+budget = 13
+stats = {
+"big_every": 5,
+"big_mult": 4.0,
+"big_px": 220.0,
+"stagger": 0.5
+}
+flag = &"grenade.bigone"
+
+[sub_resource type="Resource" id="p_b"]
+script = ExtResource("2_p")
+id = &"b"
+display_name = "Blast"
+letter = "B"
+color = Color(0.957, 0.561, 0.694, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Blast"
+tiers = Array[WeaponTier]([SubResource("t_b1"), SubResource("t_b2"), SubResource("t_b3"), SubResource("t_b4"), SubResource("t_b5")])
+
+[sub_resource type="Resource" id="t_c1"]
+script = ExtResource("3_t")
+id = &"grenade_c1_hot_wire"
+tier = 1
+display_name = "Hot Wire"
+description = "Blink 1.2→0.8s. Leaves an ember pool (1.4s, 4 dmg per 0.35s)."
+budget = 3
+stats = {
+"blink_time_set": 0.8,
+"pool_time_set": 1.4,
+"pool_dps_set": 11.4,
+"pool_tick_set": 0.35
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_c2"]
+script = ExtResource("3_t")
+id = &"grenade_c2_proximity_fuse"
+tier = 2
+display_name = "Proximity Fuse"
+description = "Detonates as soon as an enemy is within 50px (no blink). Pool 2s at 6 per tick."
+budget = 4
+stats = {
+"blink_time_set": 0.0,
+"prox_px": 50.0,
+"pool_time_set": 2.0,
+"pool_dps_set": 17.1
+}
+flag = &"grenade.prox"
+
+[sub_resource type="Resource" id="t_c3"]
+script = ExtResource("3_t")
+id = &"grenade_c3_sticky_bomb"
+tier = 3
+display_name = "Sticky Bomb"
+description = "Grenade sticks to the first enemy and rides it. The carrier takes 2× blast dmg."
+budget = 6
+stats = {
+"sticky_mult": 2.0
+}
+flag = &"grenade.sticky"
+
+[sub_resource type="Resource" id="t_c4"]
+script = ExtResource("3_t")
+id = &"grenade_c4_napalm_jelly"
+tier = 4
+display_name = "Napalm Jelly"
+description = "Pool lasts 3s at 8 per tick, radius 130% of splash. Enemies in it take +20% blast dmg."
+budget = 9
+stats = {
+"pool_time_set": 3.0,
+"pool_dps_set": 22.9,
+"pool_scale": 1.3,
+"pool_vuln": 0.2
+}
+flag = &"grenade.napalm"
+
+[sub_resource type="Resource" id="t_c5"]
+script = ExtResource("3_t")
+id = &"grenade_c5_chain_reaction"
+tier = 5
+display_name = "Chain Reaction"
+description = "Enemies killed by a blast detonate for 40% dmg in 60px (max 3 chains per grenade)."
+budget = 13
+stats = {
+"chain_pct": 0.4,
+"chain_px": 60.0,
+"chain_cap": 3
+}
+flag = &"grenade.react"
+
+[sub_resource type="Resource" id="p_c"]
+script = ExtResource("2_p")
+id = &"c"
+display_name = "Trigger"
+letter = "C"
+color = Color(0.557, 0.878, 0.275, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Trigger"
+tiers = Array[WeaponTier]([SubResource("t_c1"), SubResource("t_c2"), SubResource("t_c3"), SubResource("t_c4"), SubResource("t_c5")])
+
+[sub_resource type="Resource" id="epic"]
+script = ExtResource("4_e")
+id = &"fireworks"
+display_name = "Fireworks Festival"
+blurb = "A mothership calls in a celebratory barrage on a marked zone."
+requires = {
+"a": 3,
+"b": 2,
+"c": 1
+}
+flag = &"epic.fireworks"
+params = {
+"cd": 12.0,
+"dur": 4.0,
+"n": 24,
+"dmg_pct": 0.6,
+"pool_cap": 12
+}
+counts_as_pick = false
 
 [resource]
 script = ExtResource("1_w")
 id = &"grenade"
 display_name = "Grenade Launcher"
 blurb = "Lobs a red ball at enemy clusters. It lands, blinks, then explodes."
+enabled = true
+exclusive_group = &"heavy"
 projectile_scene = "res://scripts/combat/grenade.gd"
 emitter_sprite = "res://art/fx/grenade_pod.png"
 icon = "res://art/ui/upgrade_icons/grenade.png"
@@ -45,10 +281,11 @@ kill_effect_id = &"cooked"
 evolution_id = &""
 max_path_sum = 6
 base_damage = 22.0
-base_fire_rate = 0.85
-base_range = 260.0
+base_fire_rate = 0.455
+base_range = 400.0
 base_speed = 280.0
 base_chain = 0
 base_drones = 0
 base_pierce = 0
-paths = Array[WeaponPath]([SubResource("p_blast"), SubResource("p_trigger"), SubResource("p_barrage")])
+paths = Array[WeaponPath]([SubResource("p_a"), SubResource("p_b"), SubResource("p_c")])
+epic = SubResource("epic")

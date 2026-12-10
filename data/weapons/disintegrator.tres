@@ -36,6 +36,8 @@ milestone_6 = "Near-sure execute plus a green nova."
 [resource]
 script = ExtResource("1_w")
 id = &"disintegrator"
+enabled = false
+exclusive_group = &"heavy"
 display_name = "Disintegrator"
 blurb = "Slow lime-teal packets. Prefers the toughest farmer in range."
 projectile_scene = "res://scenes/entities/bolt.tscn"

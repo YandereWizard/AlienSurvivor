@@ -1,54 +1,279 @@
-[gd_resource type="Resource" script_class="WeaponData" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="WeaponData" load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
 [ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+[ext_resource type="Script" path="res://scripts/data/weapon_tier.gd" id="3_t"]
+[ext_resource type="Script" path="res://scripts/data/weapon_epic.gd" id="4_e"]
 
-[sub_resource type="Resource" id="p_gloop"]
-script = ExtResource("2_p")
-id = &"gloop"
-display_name = "Gloop"
-max_rank = 5
-per_rank = 0.0
-card_line = "Bigger, longer-lasting puddles ({from} → {to})"
-milestone_3 = "Wide sticky pools that linger."
-milestone_6 = "Acid Goo — purple puddles, DoT, and armor shred."
+[sub_resource type="Resource" id="t_a1"]
+script = ExtResource("3_t")
+id = &"goo_a1_twin_blobs"
+tier = 1
+display_name = "Twin Blobs"
+description = "2 blobs."
+budget = 3
+stats = {
+"blob_count_set": 2
+}
+flag = &""
 
-[sub_resource type="Resource" id="p_stickier"]
-script = ExtResource("2_p")
-id = &"stickier"
-display_name = "Stickier"
-max_rank = 5
-per_rank = 0.0
-card_line = "Slow 30% → 60% ({from} → {to})"
-milestone_3 = "Stuck foes take extra damage."
-milestone_6 = "Max glue. Fully slowed enemies really suffer."
+[sub_resource type="Resource" id="t_a2"]
+script = ExtResource("3_t")
+id = &"goo_a2_splash_fan"
+tier = 2
+display_name = "Splash Fan"
+description = "3 blobs in a 25° fan."
+budget = 4
+stats = {
+"blob_count_set": 3,
+"spread_deg": 25.0
+}
+flag = &"goo.fan"
 
-[sub_resource type="Resource" id="p_splatter"]
+[sub_resource type="Resource" id="t_a3"]
+script = ExtResource("3_t")
+id = &"goo_a3_bouncy_goo"
+tier = 3
+display_name = "Bouncy Goo"
+description = "Blob bounces once (40px), making 2 puddles."
+budget = 6
+stats = {
+"bounce_px": 40.0
+}
+flag = &"goo.bounce"
+
+[sub_resource type="Resource" id="t_a4"]
+script = ExtResource("3_t")
+id = &"goo_a4_hose_mode"
+tier = 4
+display_name = "Hose Mode"
+description = "Switches to a rapid spray (0.2s cycle, blobs 25% dmg, puddles r30), nearest target."
+budget = 9
+stats = {
+"fire_rate_set": 5.0,
+"hose_pct": 0.25,
+"puddle_radius_set": 30.0
+}
+flag = &"goo.hose"
+
+[sub_resource type="Resource" id="t_a5"]
+script = ExtResource("3_t")
+id = &"goo_a5_glob_mortar"
+tier = 5
+display_name = "Glob Mortar"
+description = "Every 3rd shot is a Glob: r140 puddle, ×3 impact dmg."
+budget = 13
+stats = {
+"glob_every": 3,
+"glob_r": 140.0,
+"glob_mult": 3.0
+}
+flag = &"goo.mortar"
+
+[sub_resource type="Resource" id="p_a"]
 script = ExtResource("2_p")
-id = &"splatter"
+id = &"a"
 display_name = "Splatter"
+letter = "A"
+color = Color(0.318, 0.749, 0.706, 1)
 max_rank = 5
 per_rank = 0.0
-card_line = "More goo blobs per lob ({from} → {to})"
-milestone_3 = "Three wobbling blobs fan out."
-milestone_6 = "Five blobs paint the field."
+card_line = "Splatter"
+tiers = Array[WeaponTier]([SubResource("t_a1"), SubResource("t_a2"), SubResource("t_a3"), SubResource("t_a4"), SubResource("t_a5")])
+
+[sub_resource type="Resource" id="t_b1"]
+script = ExtResource("3_t")
+id = &"goo_b1_big_puddle"
+tier = 1
+display_name = "Big Puddle"
+description = "Radius 55→75, +1s duration."
+budget = 3
+stats = {
+"puddle_radius": 20.0,
+"pool_time": 1.0
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_b2"]
+script = ExtResource("3_t")
+id = &"goo_b2_puddle_merge"
+tier = 2
+display_name = "Puddle Merge"
+description = "Overlapping puddles merge into one (areas add, max r150) and refresh."
+budget = 4
+stats = {
+"merge_max": 150.0
+}
+flag = &"goo.merge"
+
+[sub_resource type="Resource" id="t_b3"]
+script = ExtResource("3_t")
+id = &"goo_b3_acid_goo"
+tier = 3
+display_name = "Acid Goo"
+description = "Puddles deal 6 dmg/s and cut armor 20%."
+budget = 6
+stats = {
+"pool_dps_set": 6.0,
+"acid_set": true
+}
+flag = &"goo.acid"
+
+[sub_resource type="Resource" id="t_b4"]
+script = ExtResource("3_t")
+id = &"goo_b4_bubbling_burps"
+tier = 4
+display_name = "Bubbling Burps"
+description = "Every 1s puddles burp 12 dmg in 40px around a random spot."
+budget = 9
+stats = {
+"burp_t": 1.0,
+"burp_dmg": 12.0,
+"burp_px": 40.0
+}
+flag = &"goo.burp"
+
+[sub_resource type="Resource" id="t_b5"]
+script = ExtResource("3_t")
+id = &"goo_b5_toxic_lagoon"
+tier = 5
+display_name = "Toxic Lagoon"
+description = "Merged puddles with r≥100 become a Lagoon: 3× DoT, lasts 10s."
+budget = 13
+stats = {
+"lagoon_r": 100.0,
+"lagoon_mult": 3.0,
+"lagoon_t": 10.0
+}
+flag = &"goo.lagoon"
+
+[sub_resource type="Resource" id="p_b"]
+script = ExtResource("2_p")
+id = &"b"
+display_name = "Gloop"
+letter = "B"
+color = Color(0.957, 0.561, 0.694, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Gloop"
+tiers = Array[WeaponTier]([SubResource("t_b1"), SubResource("t_b2"), SubResource("t_b3"), SubResource("t_b4"), SubResource("t_b5")])
+
+[sub_resource type="Resource" id="t_c1"]
+script = ExtResource("3_t")
+id = &"goo_c1_sticky"
+tier = 1
+display_name = "Sticky"
+description = "Slow 30→45%."
+budget = 3
+stats = {
+"slow_remain_set": 0.55
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_c2"]
+script = ExtResource("3_t")
+id = &"goo_c2_glue_foot"
+tier = 2
+display_name = "Glue Foot"
+description = "An enemy in a puddle >1s has a 25% chance to be rooted 1s (4s cooldown per enemy)."
+budget = 4
+stats = {
+"root_wait": 1.0,
+"root_chance": 0.25,
+"root_t": 1.0,
+"root_cd": 4.0
+}
+flag = &"goo.root"
+
+[sub_resource type="Resource" id="t_c3"]
+script = ExtResource("3_t")
+id = &"goo_c3_gloop_pulse"
+tier = 3
+display_name = "Gloop Pulse"
+description = "Slowed enemies take +20% dmg from all weapons."
+budget = 6
+stats = {
+"slow_vuln": 0.2
+}
+flag = &"goo.pulse"
+
+[sub_resource type="Resource" id="t_c4"]
+script = ExtResource("3_t")
+id = &"goo_c4_goo_trail"
+tier = 4
+display_name = "Goo Trail"
+description = "Slowed enemies leave mini puddles (r20, 1.5s) behind them."
+budget = 9
+stats = {
+"trail_r": 20.0,
+"trail_t": 1.5
+}
+flag = &"goo.trail"
+
+[sub_resource type="Resource" id="t_c5"]
+script = ExtResource("3_t")
+id = &"goo_c5_mob_magnet"
+tier = 5
+display_name = "Mob Magnet"
+description = "Puddles pull enemies inside toward the centre at 40px/s. Slow 70%."
+budget = 13
+stats = {
+"magnet": 40.0,
+"slow_remain_set": 0.5
+}
+flag = &"goo.magnet"
+
+[sub_resource type="Resource" id="p_c"]
+script = ExtResource("2_p")
+id = &"c"
+display_name = "Sticky"
+letter = "C"
+color = Color(0.557, 0.878, 0.275, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Sticky"
+tiers = Array[WeaponTier]([SubResource("t_c1"), SubResource("t_c2"), SubResource("t_c3"), SubResource("t_c4"), SubResource("t_c5")])
+
+[sub_resource type="Resource" id="epic"]
+script = ExtResource("4_e")
+id = &"blob"
+display_name = "Big Blob Buddy"
+blurb = "A friendly giant jelly rolls through the crowd, soaking up goo."
+requires = {
+"b": 2,
+"c": 4
+}
+flag = &"epic.blob"
+params = {
+"cd": 15.0,
+"dur": 9.0,
+"dps": 20.0,
+"slow": 0.4,
+"pop_n": 6,
+"pop_r": 60.0,
+"max_r": 130.0
+}
+counts_as_pick = false
 
 [resource]
 script = ExtResource("1_w")
 id = &"goo"
 display_name = "Goo Blaster"
-blurb = "Lobs wobbly lime blobs that splat into sticky puddles."
+blurb = "Lobs sticky lime blobs that splat into slowing puddles."
+enabled = true
+exclusive_group = &""
 projectile_scene = "res://scripts/combat/goo_blob.gd"
-emitter_sprite = "res://art/weapons/goo/gun.png"
+emitter_sprite = "res://art/weapons/goo/emitter.png"
 icon = "res://art/ui/upgrade_icons/goo.png"
 kill_effect_id = &"cooked"
 evolution_id = &""
 max_path_sum = 6
-base_damage = 8.0
-base_fire_rate = 0.95
+base_damage = 7.0
+base_fire_rate = 0.714
 base_range = 240.0
 base_speed = 260.0
 base_chain = 0
 base_drones = 0
 base_pierce = 0
-paths = Array[WeaponPath]([SubResource("p_gloop"), SubResource("p_stickier"), SubResource("p_splatter")])
+paths = Array[WeaponPath]([SubResource("p_a"), SubResource("p_b"), SubResource("p_c")])
+epic = SubResource("epic")

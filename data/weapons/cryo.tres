@@ -1,54 +1,284 @@
-[gd_resource type="Resource" script_class="WeaponData" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="WeaponData" load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
 [ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+[ext_resource type="Script" path="res://scripts/data/weapon_tier.gd" id="3_t"]
+[ext_resource type="Script" path="res://scripts/data/weapon_epic.gd" id="4_e"]
 
-[sub_resource type="Resource" id="p_pierce"]
+[sub_resource type="Resource" id="t_a1"]
+script = ExtResource("3_t")
+id = &"cryo_a1_twin_icicles"
+tier = 1
+display_name = "Twin Icicles"
+description = "2 icicles, 10° apart."
+budget = 3
+stats = {
+"burst_count_set": 2,
+"spread_deg": 10.0
+}
+flag = &"cryo.twin"
+
+[sub_resource type="Resource" id="t_a2"]
+script = ExtResource("3_t")
+id = &"cryo_a2_piercing_ice"
+tier = 2
+display_name = "Piercing Ice"
+description = "+2 pierce."
+budget = 4
+stats = {
+"pierce": 2
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_a3"]
+script = ExtResource("3_t")
+id = &"cryo_a3_hailstorm"
+tier = 3
+display_name = "Hailstorm"
+description = "Every 4s, 8 hailstones fall within 140px of the target (50% dmg, slow)."
+budget = 6
+stats = {
+"hail_cd": 4.0,
+"hail_n": 8,
+"hail_px": 140.0,
+"hail_pct": 0.5
+}
+flag = &"cryo.hail"
+
+[sub_resource type="Resource" id="t_a4"]
+script = ExtResource("3_t")
+id = &"cryo_a4_ricochet_ice"
+tier = 4
+display_name = "Ricochet Ice"
+description = "Icicles bounce between enemies up to 3 times (160px range)."
+budget = 9
+stats = {
+"rico_n": 3,
+"rico_px": 160.0
+}
+flag = &"cryo.rico"
+
+[sub_resource type="Resource" id="t_a5"]
+script = ExtResource("3_t")
+id = &"cryo_a5_blizzard_fan"
+tier = 5
+display_name = "Blizzard Fan"
+description = "5-icicle fan over 60°, each 70% dmg. Hailstorm every 3s."
+budget = 13
+stats = {
+"burst_count_set": 5,
+"spread_deg_set": 60.0,
+"fan_pct": 0.7,
+"hail_cd_set": 3.0
+}
+flag = &"cryo.fan"
+
+[sub_resource type="Resource" id="p_a"]
 script = ExtResource("2_p")
-id = &"pierce"
+id = &"a"
 display_name = "Hail"
+letter = "A"
+color = Color(0.318, 0.749, 0.706, 1)
 max_rank = 5
-per_rank = 1.0
-card_line = "+1 pierce ({from} → {to})"
-milestone_3 = "Hail splits through a second body."
-milestone_6 = "A bouncing ice storm — pierce jumps again."
+per_rank = 0.0
+card_line = "Hail"
+tiers = Array[WeaponTier]([SubResource("t_a1"), SubResource("t_a2"), SubResource("t_a3"), SubResource("t_a4"), SubResource("t_a5")])
 
-[sub_resource type="Resource" id="p_damage"]
+[sub_resource type="Resource" id="t_b1"]
+script = ExtResource("3_t")
+id = &"cryo_b1_cold_snap"
+tier = 1
+display_name = "Cold Snap"
+description = "+25% dmg. Slowed enemies take +10% dmg."
+budget = 3
+stats = {
+"damage_pct": 0.25,
+"slow_vuln": 0.1
+}
+flag = &"cryo.snap"
+
+[sub_resource type="Resource" id="t_b2"]
+script = ExtResource("3_t")
+id = &"cryo_b2_frostbite"
+tier = 2
+display_name = "Frostbite"
+description = "Chilled enemies take 3 dmg/s for 3s."
+budget = 4
+stats = {
+"frostbite_dps": 3.0,
+"frostbite_t": 3.0
+}
+flag = &"cryo.bite"
+
+[sub_resource type="Resource" id="t_b3"]
+script = ExtResource("3_t")
+id = &"cryo_b3_brittle"
+tier = 3
+display_name = "Brittle"
+description = "Frozen enemies take +50% dmg from ALL weapons."
+budget = 6
+stats = {
+"brittle_pct": 0.5
+}
+flag = &"cryo.brittle"
+
+[sub_resource type="Resource" id="t_b4"]
+script = ExtResource("3_t")
+id = &"cryo_b4_icicle_burst"
+tier = 4
+display_name = "Icicle Burst"
+description = "A frozen enemy that dies or thaws bursts into 6 shards (60px, 100% dmg)."
+budget = 9
+stats = {
+"burst_n": 6,
+"burst_px": 60.0
+}
+flag = &"cryo.burst"
+
+[sub_resource type="Resource" id="t_b5"]
+script = ExtResource("3_t")
+id = &"cryo_b5_deep_freeze_shot"
+tier = 5
+display_name = "Deep Freeze Shot"
+description = "Every 6th shot freezes the target and all within 80px for 1.5s (bosses 0.4s)."
+budget = 13
+stats = {
+"deep_every": 6,
+"deep_px": 80.0,
+"deep_t": 1.5
+}
+flag = &"cryo.deep"
+
+[sub_resource type="Resource" id="p_b"]
 script = ExtResource("2_p")
-id = &"damage"
+id = &"b"
 display_name = "Frost"
+letter = "B"
+color = Color(0.957, 0.561, 0.694, 1)
 max_rank = 5
-per_rank = 2.2
-card_line = "+2.2 ice damage ({from} → {to})"
-milestone_3 = "Frostbite lingers; shots hit harder."
-milestone_6 = "Ice nova splash on every hit."
+per_rank = 0.0
+card_line = "Frost"
+tiers = Array[WeaponTier]([SubResource("t_b1"), SubResource("t_b2"), SubResource("t_b3"), SubResource("t_b4"), SubResource("t_b5")])
 
-[sub_resource type="Resource" id="p_freeze"]
+[sub_resource type="Resource" id="t_c1"]
+script = ExtResource("3_t")
+id = &"cryo_c1_chill_trail"
+tier = 1
+display_name = "Chill Trail"
+description = "Shots leave a frost patch (r40, 1.5s, slow 25%)."
+budget = 3
+stats = {
+"trail_px": 40.0,
+"trail_t": 1.5,
+"trail_slow": 0.75
+}
+flag = &"cryo.trail"
+
+[sub_resource type="Resource" id="t_c2"]
+script = ExtResource("3_t")
+id = &"cryo_c2_freezer_burn"
+tier = 2
+display_name = "Freezer Burn"
+description = "Freeze chance 10→25%."
+budget = 4
+stats = {
+"freeze_chance": 0.15
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_c3"]
+script = ExtResource("3_t")
+id = &"cryo_c3_snow_globe"
+tier = 3
+display_name = "Snow Globe"
+description = "A frozen enemy creates a 70px frost zone for 3s (slow 40%)."
+budget = 6
+stats = {
+"globe_px": 70.0,
+"globe_t": 3.0,
+"globe_slow": 0.6
+}
+flag = &"cryo.globe"
+
+[sub_resource type="Resource" id="t_c4"]
+script = ExtResource("3_t")
+id = &"cryo_c4_ice_skates"
+tier = 4
+display_name = "Ice Skates"
+description = "Pebble +10% move speed and leaves a 2s frost trail (slow 35%)."
+budget = 9
+stats = {
+"skate_spd": 0.1,
+"skate_t": 2.0,
+"skate_slow": 0.65
+}
+flag = &"cryo.skates"
+
+[sub_resource type="Resource" id="t_c5"]
+script = ExtResource("3_t")
+id = &"cryo_c5_cold_aura"
+tier = 5
+display_name = "Cold Aura"
+description = "r110 aura slows 30%. Every 8s a pulse freezes everything inside for 1s."
+budget = 13
+stats = {
+"aura_px": 110.0,
+"aura_slow": 0.7,
+"aura_cd": 8.0,
+"aura_freeze": 1.0
+}
+flag = &"cryo.aura"
+
+[sub_resource type="Resource" id="p_c"]
 script = ExtResource("2_p")
-id = &"freeze"
+id = &"c"
 display_name = "Permafrost"
+letter = "C"
+color = Color(0.557, 0.878, 0.275, 1)
 max_rank = 5
-per_rank = 0.09
-card_line = "+9% full freeze on hit ({from} → {to})"
-milestone_3 = "Freeze chance jumps; statues last longer."
-milestone_6 = "Near-lock freeze — frozen foes detonate shards."
+per_rank = 0.0
+card_line = "Permafrost"
+tiers = Array[WeaponTier]([SubResource("t_c1"), SubResource("t_c2"), SubResource("t_c3"), SubResource("t_c4"), SubResource("t_c5")])
+
+[sub_resource type="Resource" id="epic"]
+script = ExtResource("4_e")
+id = &"glacier"
+display_name = "Glacier Garden"
+blurb = "Pebble plants a huge frozen field that locks down a whole crowd."
+requires = {
+"b": 3,
+"c": 3
+}
+flag = &"epic.glacier"
+params = {
+"cd": 14.0,
+"dur": 7.0,
+"px": 260.0,
+"slow": 0.4,
+"freeze_every": 1.2,
+"freeze_for": 0.8
+}
+counts_as_pick = false
 
 [resource]
 script = ExtResource("1_w")
 id = &"cryo"
 display_name = "Cryo Blaster"
-blurb = "Icy cyan shots that slow. Frozen farmers shatter on the next hit."
+blurb = "Fires a slow icicle that chills, then shatters frozen foes into ice."
+enabled = true
+exclusive_group = &""
 projectile_scene = "res://scenes/entities/bolt.tscn"
-emitter_sprite = "res://art/fx/cryo_emitter.png"
-icon = "res://art/fx/cryo_emitter.png"
+emitter_sprite = "res://art/weapons/cryo/emitter.png"
+icon = "res://art/ui/upgrade_icons/cryo.png"
 kill_effect_id = &"ice"
 evolution_id = &""
 max_path_sum = 6
-base_damage = 7.0
-base_fire_rate = 2.2
-base_range = 250.0
-base_speed = 400.0
+base_damage = 8.0
+base_fire_rate = 1.0
+base_range = 280.0
+base_speed = 420.0
 base_chain = 0
 base_drones = 0
 base_pierce = 0
-paths = Array[WeaponPath]([SubResource("p_pierce"), SubResource("p_damage"), SubResource("p_freeze")])
+paths = Array[WeaponPath]([SubResource("p_a"), SubResource("p_b"), SubResource("p_c")])
+epic = SubResource("epic")
