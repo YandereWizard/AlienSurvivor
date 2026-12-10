@@ -8,11 +8,15 @@ var _hint: Sprite2D
 var _glow: Sprite2D
 var _rng := RandomNumberGenerator.new()
 var _hint_t: float = 0.0
+var _layer: CanvasLayer
 
 
 func _ready() -> void:
 	_rng.randomize()
-	z_index = 40
+	_layer = CanvasLayer.new()
+	_layer.layer = 18
+	_layer.follow_viewport_enabled = false
+	add_child(_layer)
 	var tex: Texture2D = null
 	if ResourceLoader.exists("res://art/vfx/buffs/hint_orb.png"):
 		tex = load("res://art/vfx/buffs/hint_orb.png") as Texture2D
@@ -21,12 +25,12 @@ func _ready() -> void:
 	_glow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_glow.modulate = Color(1, 0.92, 0.45, 0.0)
 	_glow.scale = Vector2(1.7, 1.7)
-	add_child(_glow)
+	_layer.add_child(_glow)
 	_hint = Sprite2D.new()
 	_hint.texture = tex
 	_hint.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_hint.modulate.a = 0.0
-	add_child(_hint)
+	_layer.add_child(_hint)
 
 
 func _process(delta: float) -> void:
@@ -49,7 +53,7 @@ func _process(delta: float) -> void:
 		_hint.modulate.a = move_toward(_hint.modulate.a, 0.0, delta * 0.9)
 		_glow.modulate.a = _hint.modulate.a * 0.45
 		var bob := sin(_hint_t * 3.0) * 1.5
-		_hint.position.y = bob
+		_hint.position.y += bob * 0.04
 		_glow.position = _hint.position
 		_glow.scale = Vector2.ONE * (1.55 + sin(_hint_t * 4.0) * 0.08)
 
@@ -94,13 +98,23 @@ func _flash_hint() -> void:
 	var to: Vector2 = best.global_position - cam.global_position
 	if to.length() < 8.0:
 		return
-	var edge := vis * 0.42
+	var screen := get_viewport().get_visible_rect().size
 	var u := to.normalized()
-	var t := minf(edge.x / maxf(absf(u.x), 0.08), edge.y / maxf(absf(u.y), 0.08))
-	global_position = cam.global_position + u * t
+	# Keep the ping on the top band so tall farmer packs cannot cover it.
+	if u.y > -0.25:
+		u.y = -0.62
+		u = u.normalized()
+	var t := minf((screen.x * 0.36) / maxf(absf(u.x), 0.08), (screen.y * 0.28) / maxf(absf(u.y), 0.08))
+	var pos := screen * 0.5 + u * t
+	# Stay in the playfield: below the HUD / boss bar, above the farmer pack.
+	pos.y = clampf(pos.y, 110.0, screen.y * 0.32)
+	pos.x = clampf(pos.x, 72.0, screen.x - 72.0)
+	_hint.position = pos
+	_glow.position = pos
 	_hint.modulate = Color(1.0, 0.94, 0.55, 1.0)
 	_glow.modulate = Color(1.0, 0.9, 0.4, 0.55)
-	_hint.scale = Vector2(1.45, 1.45)
-	_glow.scale = Vector2(2.1, 2.1)
+	_hint.scale = Vector2(1.85, 1.85)
+	_glow.scale = Vector2(2.6, 2.6)
 	var tw := create_tween()
-	tw.tween_property(self, "global_position", cam.global_position + u * (t * 0.78), 0.45).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(_hint, "position", pos + u * -24.0, 0.45).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(_glow, "position", pos + u * -24.0, 0.45).set_trans(Tween.TRANS_SINE)

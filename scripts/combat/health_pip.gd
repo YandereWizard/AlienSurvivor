@@ -13,6 +13,9 @@ static func spawn(tree: SceneTree, origin: Vector2) -> void:
 	var spr := Sprite2D.new()
 	if ResourceLoader.exists(TEX):
 		spr.texture = load(TEX) as Texture2D
+	spr.centered = true
+	spr.scale = Vector2(0.5, 0.5)
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	g.add_child(spr)
 	var parent := tree.get_first_node_in_group("prop_layer")
 	if parent == null:
@@ -41,4 +44,6 @@ func _process(delta: float) -> void:
 			_vel = to_p.normalized() * 280.0
 	global_position += _vel * delta
 	_vel = _vel.move_toward(Vector2.ZERO, 40.0 * delta)
-	rotation += delta * 3.0
+	var bob := sin(Time.get_ticks_msec() * 0.006) * 3.0
+	if get_child_count() > 0:
+		(get_child(0) as Node2D).position.y = bob

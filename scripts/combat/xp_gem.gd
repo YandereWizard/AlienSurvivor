@@ -134,7 +134,7 @@ func _process(delta: float) -> void:
 	rotation += delta * (3.2 if _vacuum else 1.4)
 	var spr := get_node_or_null("Sprite") as Sprite2D
 	if spr:
-		var pulse := 1.0 + sin(_t * 6.0) * 0.06
+		var pulse := 0.5 * (1.0 + sin(_t * 6.0) * 0.06)
 		spr.scale = Vector2(pulse, pulse)
 		spr.modulate.a = 0.88 + 0.12 * sin(_t * 5.0)
 	if _spark:

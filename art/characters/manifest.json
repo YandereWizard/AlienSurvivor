@@ -1,0 +1,147 @@
+{
+ "farmer_armed/a": {
+  "canvas": [
+   336,
+   296
+  ],
+  "anchor": [
+   168.0,
+   286
+  ],
+  "anims": {
+   "run": 6,
+   "aim": 2,
+   "fire": 3,
+   "hit": 2,
+   "stage2_run": 6,
+   "cooked": 3
+  }
+ },
+ "farmer_armed/b": {
+  "canvas": [
+   336,
+   296
+  ],
+  "anchor": [
+   168.0,
+   286
+  ],
+  "anims": {
+   "run": 6,
+   "aim": 2,
+   "fire": 3,
+   "hit": 2,
+   "stage2_run": 6,
+   "cooked": 3
+  }
+ },
+ "farmer_armed/c": {
+  "canvas": [
+   336,
+   296
+  ],
+  "anchor": [
+   168.0,
+   286
+  ],
+  "anims": {
+   "run": 6,
+   "aim": 2,
+   "fire": 3,
+   "hit": 2,
+   "stage2_run": 6,
+   "cooked": 3
+  }
+ },
+ "police/a": {
+  "canvas": [
+   296,
+   280
+  ],
+  "anchor": [
+   148.0,
+   270
+  ],
+  "anims": {
+   "run": 6,
+   "aim": 2,
+   "fire": 3,
+   "hit": 2,
+   "stage2_run": 6,
+   "cooked": 3
+  }
+ },
+ "police/b": {
+  "canvas": [
+   296,
+   280
+  ],
+  "anchor": [
+   148.0,
+   270
+  ],
+  "anims": {
+   "run": 6,
+   "aim": 2,
+   "fire": 3,
+   "hit": 2,
+   "stage2_run": 6,
+   "cooked": 3
+  }
+ },
+ "police/c": {
+  "canvas": [
+   296,
+   280
+  ],
+  "anchor": [
+   148.0,
+   270
+  ],
+  "anims": {
+   "run": 6,
+   "aim": 2,
+   "fire": 3,
+   "hit": 2,
+   "stage2_run": 6,
+   "cooked": 3
+  }
+ },
+ "cow/": {
+  "canvas": [
+   320,
+   344
+  ],
+  "anchor": [
+   160.0,
+   334
+  ],
+  "anims": {
+   "walk": 6,
+   "idle": 4,
+   "look": 3,
+   "moo": 3,
+   "abducted": 1
+  }
+ },
+ "tractor_boss/": {
+  "canvas": [
+   568,
+   520
+  ],
+  "anchor": [
+   284.0,
+   510
+  ],
+  "anims": {
+   "drive": 4,
+   "rev": 3,
+   "charge": 4,
+   "skid": 2,
+   "dent1": 1,
+   "dent2": 1,
+   "angry_phase2": 1,
+   "angry_phase3": 1
+  }
+ }
+}

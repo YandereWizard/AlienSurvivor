@@ -13,6 +13,10 @@ const ICE_TEX := "res://art/characters/farmer/ice_overlay.png"
 const ART_SCALE := 0.5
 const CANVAS := Vector2(234, 316)
 const ANCHOR := Vector2(117, 273)
+const ARMED_CANVAS := Vector2(336, 296)
+const ARMED_ANCHOR := Vector2(168, 286)
+const POLICE_CANVAS := Vector2(296, 280)
+const POLICE_ANCHOR := Vector2(148, 270)
 const GUN_TEX := {
 	&"blunderbuss": "res://art/characters/farmer/blunderbuss.png",
 	&"rifle": "res://art/characters/farmer/rifle.png",
@@ -73,6 +77,9 @@ var _burst_left: int = 0
 var _flank: Vector2 = Vector2.ZERO
 var _shades_on: bool = false
 var _flip: bool = false
+var _kit_dir: String = FRAMES_DIR
+var _canvas: Vector2 = CANVAS
+var _anchor: Vector2 = ANCHOR
 
 
 func _ready() -> void:
@@ -91,20 +98,64 @@ func _ready() -> void:
 	reset_farmer()
 
 
+func _folder_for_kit() -> String:
+	if _role == &"police":
+		var letter := "a"
+		match clampi(data.body_variant if data else 0, 0, 2):
+			1:
+				letter = "b"
+			2:
+				letter = "c"
+		return "res://art/characters/police/%s" % letter
+	if _role == &"gun" or _role == &"ranged":
+		match _gun_kind:
+			&"rifle":
+				return "res://art/characters/farmer_armed/b"
+			&"shotgun":
+				return "res://art/characters/farmer_armed/c"
+			_:
+				return "res://art/characters/farmer_armed/a"
+	return FRAMES_DIR
+
+
 func _setup_frames() -> void:
-	body.sprite_frames = FrameSheets.from_folder(FRAMES_DIR, {
+	_kit_dir = _folder_for_kit()
+	if _role == &"police":
+		_canvas = POLICE_CANVAS
+		_anchor = POLICE_ANCHOR
+	elif _role == &"melee":
+		_canvas = CANVAS
+		_anchor = ANCHOR
+	else:
+		_canvas = ARMED_CANVAS
+		_anchor = ARMED_ANCHOR
+	var specs := {
 		"idle": [6, 6.0, "run"],
-		"run": [6, 10.0],
-		"limp": [6, 8.0, "stage2_run"],
-		"windup": [3, 10.0],
-		"jab": [3, 14.0],
-		"swing": [3, 14.0, "jab"],
+		"run": [6, 12.0],
+		"limp": [6, 9.0 if _role == &"melee" else 12.0, "stage2_run"],
 		"stagger": [2, 12.0, "hit"],
 		"twitch": [2, 12.0, "hit"],
-		"cooked": [3, 6.0],
-	}, {"windup": false, "jab": false, "swing": false, "stagger": false, "cooked": false})
+		"cooked": [3, 6.0 if _role == &"melee" else 8.0],
+	}
+	var loops := {"stagger": false, "cooked": false}
+	if _role == &"melee":
+		specs["windup"] = [3, 10.0]
+		specs["jab"] = [3, 14.0]
+		specs["swing"] = [3, 14.0, "jab"]
+		loops["windup"] = false
+		loops["jab"] = false
+		loops["swing"] = false
+	else:
+		specs["aim"] = [2, 6.0]
+		specs["fire"] = [3, 14.0]
+		specs["windup"] = [2, 6.0, "aim"]
+		loops["aim"] = true
+		loops["fire"] = false
+		loops["windup"] = true
+	body.sprite_frames = FrameSheets.from_folder(_kit_dir, specs, loops)
 	visual.scale = Vector2(ART_SCALE, ART_SCALE)
-	FrameSheets.apply_feet(body, CANVAS, ANCHOR)
+	visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	FrameSheets.apply_feet(body, _canvas, _anchor)
 	FrameSheets.apply_feet(skeleton, CANVAS, ANCHOR)
 	FrameSheets.apply_feet(lightning, CANVAS, ANCHOR)
 	lightning.sprite_frames = FrameSheets.from_folder(FRAMES_DIR, {"lightning": [4, 18.0]})
@@ -154,6 +205,7 @@ func reset_farmer() -> void:
 		if _role != &"melee":
 			max_hp = data.max_hp
 		max_hp *= data.hp_scale
+	_setup_frames()
 	var lv := Game.current_level
 	if lv:
 		max_hp *= lv.hp_mult
@@ -512,7 +564,10 @@ func _xray_flicker(left: int, step: float) -> void:
 	if not is_inside_tree():
 		return
 	if left <= 0:
-		_finish_kill(&"disintegrate")
+		skeleton.visible = true
+		body.visible = false
+		var hold := Tuning.data.disintegrate_hold_s
+		get_tree().create_timer(hold, true, false, true).timeout.connect(_finish_kill.bind(&"disintegrate"), CONNECT_ONE_SHOT)
 		return
 	var show_bones := left % 2 == 0
 	skeleton.visible = show_bones
@@ -633,8 +688,7 @@ func _physics_process(delta: float) -> void:
 	_set_visual_scale(sx, sy)
 	visual.rotation = lerp(visual.rotation, wob, 0.4)
 	if not _dying:
-		var moving := velocity.length_squared() > 80.0
-		visual.position.y = sin(_wobble_t * 2.4) * (2.0 if moving else 0.8)
+		visual.position.y = 0.0
 
 	if _hat_on and _stage >= 2 and not _hat_popping and hat.visible:
 		hat.rotation = sin(_wobble_t * 2.0) * 0.5
@@ -748,32 +802,11 @@ func _separate(_delta: float, t: GameTuning) -> void:
 func _apply_kit() -> void:
 	if data == null:
 		return
-	match data.body_variant:
-		1:
-			body.scale = Vector2(1.18, 0.92)
-		2:
-			body.scale = Vector2(0.88, 1.18)
-		_:
-			body.scale = Vector2.ONE
-	if _role == &"police":
-		modulate = Color(0.78, 0.84, 1.0, 1)
-		if ResourceLoader.exists("res://art/characters/police/hat.png"):
-			hat.texture = load("res://art/characters/police/hat.png") as Texture2D
-		_shades_on = data.body_variant == 2
-		if _shades_on and shades:
-			shades.visible = true
-			if ResourceLoader.exists("res://art/characters/police/sunglasses.png"):
-				shades.texture = load("res://art/characters/police/sunglasses.png") as Texture2D
-			hat.visible = false
-			_hat_on = false
-		else:
-			hat.visible = true
-			_hat_on = true
-	else:
-		modulate = Color.WHITE
-		hat.texture = load(HAT_TEX)
-		if shades:
-			shades.visible = false
+	body.scale = Vector2.ONE
+	modulate = Color.WHITE
+	if shades:
+		shades.visible = false
+	_shades_on = false
 	_sync_prop_overlays()
 
 
@@ -816,7 +849,10 @@ func _begin_aim() -> void:
 	phase = Phase.AIM
 	_aim_left = data.aim_time if data else 0.5
 	velocity = Vector2.ZERO
-	body.play("windup")
+	if body.sprite_frames and body.sprite_frames.has_animation("aim"):
+		body.play("aim")
+	else:
+		body.play("windup")
 	if _role == &"police" and randf() < 0.25:
 		AudioMgr.play(&"police_whistle" if randf() < 0.5 else &"police_radio", 0.08, -8.0)
 	_draw_aim(true)
@@ -863,7 +899,8 @@ func _fire_gun() -> void:
 		var u := 0.0 if n <= 1 else (float(i) / float(n - 1) - 0.5)
 		var d := toward.rotated(u * spread * 2.0)
 		EnemyShot.spawn(get_tree(), global_position + d * 18.0, d, spd, {"kind": kind, "life": 1.25 if kind == &"pellet" else 0.9})
-	# Exaggerated recoil.
+	if body.sprite_frames and body.sprite_frames.has_animation("fire"):
+		body.play("fire")
 	_knockback = -toward * (data.gun_recoil if data else 16.0) * 8.0
 	pitchfork.position = Vector2(8, -2)
 	pitchfork.rotation = -0.5
@@ -912,9 +949,15 @@ func _face_player() -> void:
 	if player == null:
 		return
 	var dx: float = player.global_position.x - global_position.x
-	if absf(dx) > 4.0:
+	if _role == &"melee":
+		var squared_up := phase == Phase.WINDUP or phase == Phase.JAB
+		if squared_up:
+			_flip = false
+		elif absf(dx) > 4.0:
+			_flip = dx < 0.0
+	elif absf(dx) > 4.0:
 		_flip = dx < 0.0
-		_apply_flip()
+	_apply_flip()
 
 
 func _apply_flip() -> void:
@@ -940,25 +983,15 @@ func _pose_hit() -> void:
 
 
 func _sync_prop_overlays() -> void:
-	## Production melee frames bake hat + fork. Overlays are knock-off props
-	## (and placeholder guns/hats until the second art pack).
-	if _role == &"melee":
-		hat.visible = false
-		pitchfork.visible = false
-		pitchfork.texture = load(FORK_TEX)
-		return
-	if _role != &"police":
-		hat.visible = false
-	if _role != &"melee" and GUN_TEX.has(_gun_kind) and ResourceLoader.exists(GUN_TEX[_gun_kind]):
-		pitchfork.visible = true
+	## Production frames bake hats, forks and guns. Overlays are knock-off props only.
+	hat.visible = false
+	pitchfork.visible = false
+	if shades:
+		shades.visible = false
+	if GUN_TEX.has(_gun_kind) and ResourceLoader.exists(GUN_TEX[_gun_kind]):
 		pitchfork.texture = load(GUN_TEX[_gun_kind]) as Texture2D
-		pitchfork.rotation = 0.1
-		pitchfork.position = Vector2(32, -4)
 	else:
-		pitchfork.visible = false
 		pitchfork.texture = load(FORK_TEX)
-		pitchfork.position = Vector2(28, -8)
-		pitchfork.rotation = -0.35
 
 
 func _pose_fork(wind: float, thrust: float) -> void:

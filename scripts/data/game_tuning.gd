@@ -46,8 +46,9 @@ extends Resource
 @export var stage3_skeleton_time: float = 0.50
 @export var stage3_burst_particles: int = 26
 @export var kill_finisher: String = "weapon"
-@export var disintegrate_flickers: int = 5
+@export var disintegrate_flickers: int = 6
 @export var disintegrate_flicker_s: float = 0.16
+@export var disintegrate_hold_s: float = 0.55
 @export var cooked_time: float = 0.55
 
 @export_group("Juice")

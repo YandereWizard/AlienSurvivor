@@ -22,6 +22,8 @@ func _ready() -> void:
 func kick(tex: Texture2D, origin: Vector2, dir: Vector2, impulse: float = 180.0) -> void:
 	if tex:
 		_sprite.texture = tex
+		_sprite.scale = Vector2(0.5, 0.5)
+		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	global_position = origin
 	velocity = dir.normalized() * impulse * randf_range(0.8, 1.2) + Vector2(randf_range(-40, 40), randf_range(-20, 20))
 	spin = randf_range(-12.0, 12.0)

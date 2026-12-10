@@ -18,6 +18,8 @@ func _ready() -> void:
 func offer(choices: Array[Dictionary]) -> void:
 	visible = true
 	get_tree().paused = true
+	if cards:
+		cards.clip_contents = false
 	AudioMgr.play(&"level_up", 0.02, -4.0)
 	AudioMgr.duck(0.4, 0.7)
 	_flash()
@@ -39,8 +41,9 @@ func _flash() -> void:
 
 func _make_card(offer: Dictionary, idx: int) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(240, 260)
-	b.clip_contents = true
+	b.custom_minimum_size = Vector2(280, 300)
+	b.clip_contents = false
+	b.clip_text = false
 	var col := VBoxContainer.new()
 	col.set_anchors_preset(Control.PRESET_FULL_RECT)
 	col.offset_left = 12
@@ -67,8 +70,11 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 	if icon_path != "" and ResourceLoader.exists(icon_path):
 		var tex := TextureRect.new()
 		tex.texture = load(icon_path) as Texture2D
-		tex.custom_minimum_size = Vector2(64, 64)
+		tex.custom_minimum_size = Vector2(120, 108)
+		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tex.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(tex)
 

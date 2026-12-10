@@ -4,9 +4,13 @@ extends Area2D
 
 const SCENE_PATH := "res://scenes/entities/enemy_shot.tscn"
 const TEX := {
-	&"pellet": "res://art/weapons/enemy/pellet.png",
-	&"tracer": "res://art/weapons/enemy/tracer.png",
+	&"pellet": "res://art/fx/bullet_farmer.png",
+	&"tracer": "res://art/fx/bullet_police.png",
 	&"hay": "res://art/weapons/enemy/hay_proj.png",
+}
+const PIVOT := {
+	&"pellet": Vector2(-12, 0), ## 56×26 canvas, pellet centre (40,13)
+	&"tracer": Vector2(-33, 0), ## 74×18 canvas, tip (70,9)
 }
 
 static var _scene: PackedScene
@@ -22,12 +26,12 @@ var _kind: StringName = &"pellet"
 static func spawn(tree: SceneTree, origin: Vector2, dir: Vector2, speed: float, opts: Dictionary = {}) -> EnemyShot:
 	if _scene == null:
 		_scene = load(SCENE_PATH) as PackedScene
-	var b: EnemyShot
+	var b: EnemyShot = null
 	while not _pool.is_empty():
-		b = _pool.pop_back()
-		if is_instance_valid(b):
+		var cand: Variant = _pool.pop_back()
+		if cand is EnemyShot and is_instance_valid(cand):
+			b = cand as EnemyShot
 			break
-		b = null
 	if b == null:
 		b = _scene.instantiate() as EnemyShot
 	var parent := tree.get_first_node_in_group("projectile_layer")
@@ -66,14 +70,18 @@ func _activate(origin: Vector2, dir: Vector2, speed: float, opts: Dictionary = {
 	visible = true
 	set_deferred("monitoring", true)
 	rotation = _dir.angle()
-	scale = Vector2.ONE * float(opts.get("scale", 1.15))
+	scale = Vector2.ONE * float(opts.get("scale", 0.55))
 	var spr := get_node_or_null("Sprite") as Sprite2D
 	if spr:
 		var path: String = TEX.get(_kind, TEX[&"pellet"])
+		if not ResourceLoader.exists(path):
+			path = "res://art/weapons/enemy/pellet.png" if _kind != &"tracer" else "res://art/weapons/enemy/tracer.png"
 		if ResourceLoader.exists(path):
 			spr.texture = load(path) as Texture2D
-		spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		spr.modulate = Color("F38C46") if _kind == &"pellet" else Color("F3C75E")
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.modulate = Color.WHITE
+		spr.centered = true
+		spr.offset = PIVOT.get(_kind, Vector2.ZERO)
 	set_physics_process(true)
 
 
@@ -98,6 +106,6 @@ func _release() -> void:
 	set_physics_process(false)
 	set_deferred("monitoring", false)
 	visible = false
-	if self in _pool:
+	if not is_instance_valid(self) or self in _pool:
 		return
 	_pool.append(self)

@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" path="res://art/vfx/shadow.png" id="2_shadow"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_cow"]
-radius = 14.0
+radius = 28.0
 
 [node name="Cow" type="CharacterBody2D"]
 collision_layer = 16
@@ -17,8 +17,7 @@ z_index = -1
 position = Vector2(0, 12)
 texture = ExtResource("2_shadow")
 
-[node name="Sprite" type="Sprite2D" parent="."]
-offset = Vector2(0, -6)
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_cow")

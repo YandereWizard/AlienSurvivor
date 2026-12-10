@@ -67,10 +67,23 @@ func _run() -> void:
 		"res://audio/sfx/level_up.wav",
 		"res://audio/sfx/pitchfork_jab.wav",
 		"res://audio/sfx/ice_shatter.wav",
-		"res://art/world/corn_stalk_0.png",
+		"res://art/world/corn/corn_row_tile.png",
+		"res://art/world/corn/stalk_0.png",
 		"res://art/world/barn.png",
-		"res://art/characters/tractor/body.png",
+		"res://art/world/grass.png",
+		"res://art/world/paths/path_cross.png",
+		"res://art/characters/tractor_boss/drive_0.png",
+		"res://art/characters/tractor_boss/angry_phase3.png",
 		"res://art/characters/cow/idle_0.png",
+		"res://art/characters/cow/abducted.png",
+		"res://art/characters/farmer_armed/a/run_0.png",
+		"res://art/characters/farmer_armed/b/run_0.png",
+		"res://art/characters/farmer_armed/c/run_0.png",
+		"res://art/characters/police/a/run_0.png",
+		"res://art/characters/police/b/run_0.png",
+		"res://art/characters/police/c/run_0.png",
+		"res://art/fx/bullet_farmer.png",
+		"res://art/fx/bullet_police.png",
 		"res://art/characters/farmer/rifle.png",
 		"res://art/characters/police/sunglasses.png",
 		"res://audio/music/farm_chase.wav",
@@ -241,9 +254,15 @@ func _run() -> void:
 	gunner.configure(rifle, Callable())
 	gunner.reset_farmer()
 	_check(errors, gunner._role == &"gun", "gunner kit applied")
+	_check(errors, gunner._kit_dir.find("farmer_armed/b") >= 0, "rifle uses armed-b frames")
+	_check(errors, is_equal_approx(gunner.body.offset.y, -138.0), "armed feet anchor (168,286)")
+	_check(errors, Tuning.data.disintegrate_hold_s >= 0.3, "disintegrate green x-ray linger")
 
 	var boss := (load("res://scenes/entities/tractor_boss.tscn") as PackedScene).instantiate() as TractorBoss
 	world.add_child(boss)
+	_check(errors, is_equal_approx(boss.visual.scale.x, 0.5), "Ol' Betsy 2x art scaled to 0.5")
+	_check(errors, boss.body.sprite_frames and boss.body.sprite_frames.has_animation("charge"), "Ol' Betsy charge frames")
+	_check(errors, is_equal_approx(boss.body.offset.y, -250.0), "Ol' Betsy feet anchor (284,510)")
 	boss.bars = 3
 	boss.hp_per_bar = 50.0
 	boss.hp = 50.0

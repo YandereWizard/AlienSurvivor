@@ -1,11 +1,24 @@
 class_name CornField
 extends Node2D
-## Tall corn rows. Walk-through, y-sorted, fades near Pebble. Smooth sway.
+## Corn tiles (128 px at 1x) plus a south-edge stalk row. Walk-through.
 
+const TILE := 128.0
+const ART := 0.5
+const ROW := "res://art/world/corn/corn_row_tile.png"
+const EDGE := {
+	"n": "res://art/world/corn/corn_edge_n.png",
+	"s": "res://art/world/corn/corn_edge_s.png",
+	"e": "res://art/world/corn/corn_edge_e.png",
+	"w": "res://art/world/corn/corn_edge_w.png",
+	"ne": "res://art/world/corn/corn_edge_ne.png",
+	"nw": "res://art/world/corn/corn_edge_nw.png",
+	"se": "res://art/world/corn/corn_edge_se.png",
+	"sw": "res://art/world/corn/corn_edge_sw.png",
+}
 const STALK := [
-	"res://art/world/corn_stalk_0.png",
-	"res://art/world/corn_stalk_1.png",
-	"res://art/world/corn_stalk_2.png",
+	"res://art/world/corn/stalk_0.png",
+	"res://art/world/corn/stalk_1.png",
+	"res://art/world/corn/stalk_2.png",
 ]
 
 var rect: Rect2
@@ -21,22 +34,57 @@ func setup(p_rect: Rect2, rng: RandomNumberGenerator) -> void:
 	z_index = 0
 	y_sort_enabled = true
 	add_to_group("corn")
-	var cols := mini(int(rect.size.x / 32.0), 28)
-	var rows := mini(int(rect.size.y / 26.0), 22)
+	var cols := maxi(int(rect.size.x / TILE), 1)
+	var rows := maxi(int(rect.size.y / TILE), 1)
+	rect.size = Vector2(float(cols) * TILE, float(rows) * TILE)
 	for r in rows:
 		for c in cols:
-			if rng.randf() < 0.18:
-				continue
+			var key := "row"
+			if r == 0 and c == 0:
+				key = "nw"
+			elif r == 0 and c == cols - 1:
+				key = "ne"
+			elif r == rows - 1 and c == 0:
+				key = "sw"
+			elif r == rows - 1 and c == cols - 1:
+				key = "se"
+			elif r == 0:
+				key = "n"
+			elif r == rows - 1:
+				key = "s"
+			elif c == 0:
+				key = "w"
+			elif c == cols - 1:
+				key = "e"
+			var path: String = EDGE.get(key, ROW) if key != "row" else ROW
+			if not ResourceLoader.exists(path):
+				path = ROW
 			var s := Sprite2D.new()
-			var path: String = STALK[rng.randi_range(0, STALK.size() - 1)]
-			if ResourceLoader.exists(path):
-				s.texture = load(path) as Texture2D
-			s.centered = true
-			s.position = rect.position + Vector2(c * 32.0 + rng.randf_range(-4, 4), r * 26.0 + rng.randf_range(-3, 3))
-			s.offset = Vector2(0, -18)
+			s.texture = load(path) as Texture2D
+			s.centered = false
+			s.scale = Vector2(ART, ART)
+			s.position = rect.position + Vector2(float(c) * TILE, float(r) * TILE)
+			s.z_index = -2
+			s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			add_child(s)
-			_stalks.append(s)
-			_phases.append(rng.randf() * TAU)
+	# Front row of tall stalks along the south edge.
+	var nstalk := mini(cols * 2, 36)
+	for i in nstalk:
+		var s := Sprite2D.new()
+		var path: String = STALK[rng.randi_range(0, STALK.size() - 1)]
+		if ResourceLoader.exists(path):
+			s.texture = load(path) as Texture2D
+		s.centered = true
+		s.scale = Vector2(ART, ART)
+		s.offset = Vector2(0, -152.5)
+		s.position = Vector2(
+			rect.position.x + 16.0 + float(i) * (rect.size.x / float(nstalk)),
+			rect.end.y - 8.0 + rng.randf_range(-6, 6)
+		)
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(s)
+		_stalks.append(s)
+		_phases.append(rng.randf() * TAU)
 
 
 func contains_point(p: Vector2) -> bool:
@@ -75,16 +123,16 @@ func _process(delta: float) -> void:
 		if s == null:
 			continue
 		var phase := _phases[i]
-		var idle := sin(_t * 1.6 + phase) * 0.035
+		var idle := sin(_t * 1.6 + phase) * 0.05
 		if not near:
 			s.rotation = idle
 			continue
 		var d: float = s.position.distance_squared_to(ppos)
-		var target_a := 0.38 if (in_corn and d < 52.0 * 52.0) else 1.0
+		var target_a := 0.42 if (in_corn and d < 52.0 * 52.0) else 1.0
 		s.modulate.a = lerpf(s.modulate.a, target_a, clampf(delta * 5.0, 0.0, 1.0))
 		var extra := 0.0
-		if d < 36.0 * 36.0:
-			extra = sin(_t * 9.0 + phase) * 0.16
+		if d < 40.0 * 40.0:
+			extra = sin(_t * 9.0 + phase) * 0.14
 			rustled = true
 		s.rotation = idle + extra
 	if rustled and _rustle_cd <= 0.0 and in_corn:

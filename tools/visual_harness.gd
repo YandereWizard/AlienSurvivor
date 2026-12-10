@@ -110,7 +110,10 @@ func _shot_run(level_id: StringName, tag: String) -> void:
 	var lvup := game.get_node_or_null("LevelUp") as LevelUp
 	if lvup:
 		get_tree().paused = false
-		lvup.offer(Game.build_offers())
+		var offers := Game.build_offers()
+		if tag == "l1":
+			offers = _probe_offers(offers)
+		lvup.offer(offers)
 		await _frames(10)
 		await _capture("%s_levelup" % tag)
 		_hide_overlays(game)
@@ -118,6 +121,8 @@ func _shot_run(level_id: StringName, tag: String) -> void:
 	await _finisher(game, tag, &"cooked")
 	await _finisher(game, tag, &"disintegrate")
 	await _finisher(game, tag, &"ice")
+	if tag == "l1":
+		await _shot_abduct(game, tag)
 
 	if spawner:
 		var boss := spawner.spawn_boss()
@@ -195,6 +200,11 @@ func _shot_buffs(game: Node, tag: String) -> void:
 	if bs:
 		bs._hint_cd = 0.0
 		bs._flash_hint()
+		var screen := get_viewport().get_visible_rect().size
+		bs._hint.position = Vector2(screen.x * 0.84, screen.y * 0.22)
+		bs._glow.position = bs._hint.position
+		bs._hint.modulate.a = 1.0
+		bs._glow.modulate.a = 0.55
 	await _frames(10)
 	await _capture("%s_hint_orb" % tag)
 
@@ -221,6 +231,59 @@ func _shot_buffs(game: Node, tag: String) -> void:
 		cam.position_smoothing_enabled = true
 
 
+func _probe_offers(offers: Array[Dictionary]) -> Array[Dictionary]:
+	var probe := {
+		"id": &"probe",
+		"is_new": true,
+		"path_id": &"",
+		"next": 0,
+		"from": 0,
+		"title": "Probe Drone",
+		"body": "A purple buddy orbits Pebble and pokes nearby farmers.",
+		"icon": "res://art/fx/drone.png",
+		"weapon_name": "Probe Drone",
+	}
+	if offers.is_empty():
+		return [probe]
+	offers[mini(offers.size() - 1, 2)] = probe
+	return offers
+
+
+func _clear_crowd(keep: Node = null) -> void:
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if n == null or n == keep or not is_instance_valid(n):
+			continue
+		if n is TractorBoss:
+			n.visible = false
+			continue
+		n.visible = false
+
+
+func _shot_abduct(game: Node, tag: String) -> void:
+	_hide_overlays(game)
+	if Game.player == null:
+		return
+	_clear_crowd()
+	var packed := load("res://scenes/entities/cow.tscn") as PackedScene
+	var cow := packed.instantiate() as Cow
+	var layer: Node = game.get_node_or_null("Arena/Entities")
+	if layer:
+		layer.add_child(cow)
+	else:
+		game.add_child(cow)
+	cow.global_position = Game.player.global_position + Vector2(86, 6)
+	Input.action_press("abduct")
+	await _frames(22)
+	_hide_overlays(game)
+	await _capture("%s_abduct" % tag)
+	Input.action_release("abduct")
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if n and is_instance_valid(n):
+			n.visible = true
+	if is_instance_valid(cow):
+		cow.queue_free()
+
+
 func _finisher(game: Node, tag: String, kind: StringName) -> void:
 	_hide_overlays(game)
 	var packed := load("res://scenes/entities/farmer.tscn") as PackedScene
@@ -231,14 +294,45 @@ func _finisher(game: Node, tag: String, kind: StringName) -> void:
 	else:
 		game.add_child(f)
 	f.reset_farmer()
-	f.global_position = Vector2(36, 8)
+	_clear_crowd(f)
+	f.global_position = Game.player.global_position + Vector2(96, 18) if Game.player else Vector2(96, 18)
+	HitStop.cancel()
+	Engine.time_scale = 1.0
 	if kind == &"ice":
 		f.take_hit(8.0, Vector2.LEFT, false, &"ice", {"freeze": true})
 		f.take_hit(99.0, Vector2.LEFT, false, &"ice")
 	else:
 		f.take_hit(f.hp, Vector2.LEFT, false, kind)
-	await _frames(12)
+	f.velocity = Vector2.ZERO
+	f._knockback = Vector2.ZERO
+	f.set_physics_process(false)
+	HitStop.cancel()
+	Engine.time_scale = 1.0
+	if kind == &"disintegrate":
+		await get_tree().create_timer(0.28, true, false, true).timeout
+		if is_instance_valid(f):
+			f.skeleton.sprite_frames = f._skel_green
+			if f.skeleton.sprite_frames and f.skeleton.sprite_frames.has_animation("skeleton_green"):
+				f.skeleton.play("skeleton_green")
+			f.skeleton.visible = true
+			f.body.visible = false
+			f.modulate = Color.WHITE
+			f.scale = Vector2.ONE
+			f.z_index = 12
+		await _frames(8)
+	elif kind == &"cooked":
+		await get_tree().create_timer(0.58, true, false, true).timeout
+		if is_instance_valid(f) and f.body.sprite_frames and f.body.sprite_frames.has_animation("cooked"):
+			f.body.visible = true
+			f.skeleton.visible = false
+			f.body.play("cooked")
+		await _frames(6)
+	else:
+		await get_tree().create_timer(0.16, true, false, true).timeout
 	await _capture("%s_finisher_%s" % [tag, String(kind)])
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if n and is_instance_valid(n):
+			n.visible = true
 	if is_instance_valid(f):
 		f.queue_free()
 

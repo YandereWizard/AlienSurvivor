@@ -14,6 +14,11 @@ const CANVAS := Vector2(192, 192)
 const ANCHOR := Vector2(96, 190)
 const ART_SCALE := 0.5
 const ZAPPER_HOLD := Vector2(18, -40) ## (114,150) - (96,190) on the 192 canvas
+## Per-frame 2x-pixel offsets so face/glass/crack ride the walk torso (SPRITES.md).
+const WALK_HEAD := [
+	Vector2(1, -1), Vector2(1, -2), Vector2(1, -1),
+	Vector2(-1, -1), Vector2(-1, -2), Vector2(-1, -1),
+]
 
 @onready var visual: Node2D = $Visual
 @onready var body: AnimatedSprite2D = $Visual/Body
@@ -49,6 +54,7 @@ func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 4
 	visual.scale = Vector2(ART_SCALE, ART_SCALE)
+	visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	body.sprite_frames = FrameSheets.from_folder(FRAMES_DIR, {
 		"idle": [4, 6.0, "body_idle"],
 		"walk": [6, 10.0, "body_walk"],
@@ -108,12 +114,16 @@ func _physics_process(delta: float) -> void:
 
 	_aura_t += delta
 	var walking := input_vec.length_squared() > 0.04
-	# Production walk cycle is subtle — extra bob on the whole stack so layers stay locked.
-	var bob := sin(_aura_t * (7.0 if walking else 3.4)) * (2.0 if walking else 1.1)
-	visual.position.y = bob
-	head_root.position = Vector2.ZERO
-	zapper.position.y = ZAPPER_HOLD.y * ART_SCALE + bob
-	zapper.position.x = -ZAPPER_HOLD.x * ART_SCALE if _flip else ZAPPER_HOLD.x * ART_SCALE
+	visual.position = Vector2.ZERO
+	var head_off := Vector2.ZERO
+	if walking and body.animation == "walk":
+		var fi := clampi(body.frame, 0, WALK_HEAD.size() - 1)
+		head_off = WALK_HEAD[fi]
+		if _flip:
+			head_off.x = -head_off.x
+	head_root.position = head_off
+	zapper.position.y = (ZAPPER_HOLD.y + head_off.y) * ART_SCALE
+	zapper.position.x = (-ZAPPER_HOLD.x if _flip else ZAPPER_HOLD.x) * ART_SCALE
 
 	if walking:
 		if body.animation != "walk":
