@@ -17,11 +17,13 @@ func _ready() -> void:
 
 func offer(choices: Array[Dictionary]) -> void:
 	visible = true
+	HitStop.cancel()
+	Engine.time_scale = 1.0
 	get_tree().paused = true
 	if cards:
 		cards.clip_contents = false
 	AudioMgr.play(&"level_up", 0.02, -4.0)
-	AudioMgr.duck(0.4, 0.7)
+	AudioMgr.duck(0.32, 120.0)
 	_flash()
 	headline.text = "LEVEL %d" % Game.run_level
 	for c in cards.get_children():
@@ -109,6 +111,8 @@ func _pick(offer: Dictionary) -> void:
 		return
 	visible = false
 	get_tree().paused = false
+	AudioMgr.unduck()
+	Game.grant_player_iframes(0.5)
 	closed.emit()
 
 

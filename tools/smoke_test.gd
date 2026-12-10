@@ -320,6 +320,40 @@ func _run() -> void:
 	_check(errors, title_credit.find("Dark Fantasy Studio") >= 0, "title credits Dark Fantasy Studio")
 	_check(errors, AudioMgr.MUSIC.has(&"boss") and String(AudioMgr.MUSIC[&"title"]).ends_with(".ogg"), "DFS music map")
 
+	pebble._iframes = 0.0
+	pebble.grant_iframes(0.5)
+	_check(errors, pebble._iframes >= 0.5, "post level-up 0.5s i-frames")
+	Game.player = pebble
+	Game.grant_player_iframes(0.5)
+	_check(errors, pebble._iframes >= 0.5, "Game.grant_player_iframes reaches player")
+
+	var leftover := Node2D.new()
+	leftover.add_to_group("boss")
+	world.add_child(leftover)
+	var driver := Sprite2D.new()
+	driver.add_to_group("boss_debris")
+	world.add_child(driver)
+	Game.clear_boss_visuals()
+	_check(errors, leftover.is_queued_for_deletion() and not leftover.visible, "clear_boss_visuals hides+frees boss")
+	_check(errors, driver.is_queued_for_deletion() and not driver.visible, "clear_boss_visuals hides ejected-driver debris")
+
+	var hud := (load("res://scenes/ui/hud.tscn") as PackedScene).instantiate() as HUD
+	world.add_child(hud)
+	_check(errors, hud._tractor != null and hud._tractor.expand_mode == TextureRect.EXPAND_IGNORE_SIZE, "progress tractor ignores texture size")
+	_check(errors, hud._tractor.custom_minimum_size.x <= 24.0 and hud._tractor.custom_minimum_size.y <= 20.0, "progress tractor icon is tiny")
+	hud.hide_boss_chrome()
+	_check(errors, not hud.boss_root.visible, "boss bar hides with chrome")
+
+	var lvup := (load("res://scenes/ui/level_up.tscn") as PackedScene).instantiate() as CanvasLayer
+	world.add_child(lvup)
+	_check(errors, lvup.process_mode == Node.PROCESS_MODE_ALWAYS, "level-up UI runs while paused")
+	var run_src := FileAccess.get_file_as_string("res://scripts/world/run_controller.gd")
+	_check(errors, run_src.find("PROCESS_MODE_PAUSABLE") >= 0, "arena/spawner pausable on level-up")
+	var lv_src := FileAccess.get_file_as_string("res://scripts/ui/level_up.gd")
+	_check(errors, lv_src.find("grant_player_iframes") >= 0 and lv_src.find("get_tree().paused = true") >= 0, "level-up pauses until pick")
+	var look_src := FileAccess.get_file_as_string("res://scripts/enemies/tractor_boss.gd")
+	_check(errors, look_src.find("anim == &\"drive\" and not body.is_playing()") >= 0, "Betsy dent frames do not restart every tick")
+
 	AudioMgr.play(&"glass_crack", 0.0, -8.0)
 	AudioMgr.play(&"level_up", 0.0, -8.0)
 	HitStop.freeze_ms(10.0)

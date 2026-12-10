@@ -215,6 +215,10 @@ func duck(to_linear: float = 0.45, seconds: float = 0.55) -> void:
 	_duck_left = maxf(_duck_left, seconds)
 
 
+func unduck() -> void:
+	_duck_left = minf(_duck_left, 0.28)
+
+
 func _set_music_lin(lin: float) -> void:
 	var idx := AudioServer.get_bus_index("Music")
 	if idx < 0:

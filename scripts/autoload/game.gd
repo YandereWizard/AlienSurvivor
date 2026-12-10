@@ -14,6 +14,7 @@ signal boss_phase(bar_index: int, bars: int)
 signal wave_incoming(sides: PackedInt32Array, eta: float)
 signal wave_surge
 signal run_won
+signal boss_cleared
 signal buffs_changed
 
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
@@ -79,6 +80,7 @@ func _process(delta: float) -> void:
 
 
 func start_run(level_id: StringName = &"") -> void:
+	clear_boss_visuals()
 	if level_id != &"":
 		selected_level_id = level_id
 	current_level = LevelCatalog.get_data(selected_level_id)
@@ -112,6 +114,7 @@ func start_run(level_id: StringName = &"") -> void:
 
 
 func go_title() -> void:
+	clear_boss_visuals()
 	is_run_active = false
 	is_dead = false
 	run_cleared = false
@@ -359,6 +362,7 @@ func notify_death() -> void:
 		return
 	is_dead = true
 	is_run_active = false
+	clear_boss_visuals()
 	award_meta_from_run()
 	player_died.emit()
 
@@ -368,10 +372,43 @@ func notify_victory() -> void:
 		return
 	run_cleared = true
 	is_run_active = false
+	clear_boss_visuals()
 	award_meta_from_run()
 	if current_level:
 		Meta.unlock_next(current_level.id)
 	run_won.emit()
+
+
+func grant_player_iframes(seconds: float = 0.5) -> void:
+	if player and player.has_method("grant_iframes"):
+		player.grant_iframes(seconds)
+
+
+func clear_boss_visuals() -> void:
+	var tree := get_tree()
+	if tree:
+		for n in tree.get_nodes_in_group("boss"):
+			_hide_and_free(n)
+		for n in tree.get_nodes_in_group("boss_debris"):
+			_hide_and_free(n)
+		for n in tree.get_nodes_in_group("boss_arena"):
+			if n and is_instance_valid(n) and n.has_method("drop"):
+				n.drop()
+	if boss_arena and is_instance_valid(boss_arena):
+		if boss_arena.has_method("drop"):
+			boss_arena.drop()
+		_hide_and_free(boss_arena)
+	boss_arena = null
+	boss_cleared.emit()
+
+
+func _hide_and_free(n: Node) -> void:
+	if n == null or not is_instance_valid(n):
+		return
+	if n is CanvasItem:
+		(n as CanvasItem).visible = false
+		(n as CanvasItem).modulate.a = 0.0
+	n.queue_free()
 
 
 func time_string() -> String:

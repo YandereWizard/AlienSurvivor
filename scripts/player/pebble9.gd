@@ -258,3 +258,9 @@ func _die() -> void:
 
 func is_alive() -> bool:
 	return _alive
+
+
+func grant_iframes(seconds: float) -> void:
+	if not _alive:
+		return
+	_iframes = maxf(_iframes, seconds)

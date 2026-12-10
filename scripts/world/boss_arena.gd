@@ -34,7 +34,7 @@ func raise_around(p_center: Vector2) -> void:
 	_up = true
 	_dropping = false
 	add_to_group("boss_arena")
-	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 	y_sort_enabled = true
 	_build_ring()
 	_clear_interior()

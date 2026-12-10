@@ -40,11 +40,16 @@ func _ready() -> void:
 	Game.player_hurt.connect(_on_hurt)
 	Game.xp_changed.connect(_on_xp)
 	Game.boss_hp_changed.connect(_on_boss)
-	Game.boss_spawned.connect(func(_b) -> void: boss_root.visible = true)
-	Game.run_won.connect(func() -> void:
-		boss_root.visible = false
-		timer.visible = true
+	Game.boss_spawned.connect(func(_b) -> void:
+		if Game.is_run_active and not Game.is_dead and not Game.run_cleared:
+			boss_root.visible = true
+			if _track:
+				_track.visible = false
 	)
+	Game.run_won.connect(func() -> void: hide_boss_chrome())
+	Game.player_died.connect(func() -> void: hide_boss_chrome())
+	if Game.has_signal("boss_cleared") and not Game.boss_cleared.is_connected(hide_boss_chrome):
+		Game.boss_cleared.connect(hide_boss_chrome)
 	combo.modulate.a = 0.0
 	combo.pivot_offset = Vector2(100, 18)
 	_build_pips(int(round(Meta.helmet_pips())))
@@ -71,7 +76,9 @@ func _process(_delta: float) -> void:
 		timer.text = Game.time_string()
 	_update_progress()
 	kills.text = "ZAPPED %d" % Game.kills
-	if Game.combo > 0:
+	if Game.is_dead or Game.run_cleared:
+		combo.modulate.a = 0.0
+	elif Game.combo > 0:
 		combo.text = "x%d" % Game.combo
 		combo.modulate.a = 1.0
 	_tick_buff_timers()
@@ -86,6 +93,7 @@ func _build_pips(count: int) -> void:
 	for i in _pip_count:
 		var tr := TextureRect.new()
 		tr.texture = filled
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.custom_minimum_size = Vector2(24, 24)
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pips.add_child(tr)
@@ -169,6 +177,7 @@ func _refresh_buffs() -> void:
 		var path := "res://art/vfx/buffs/%s.png" % String(k)
 		if ResourceLoader.exists(path):
 			icon.texture = load(path) as Texture2D
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.custom_minimum_size = Vector2(28, 28)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -241,13 +250,21 @@ func _build_progress() -> void:
 	_track_ticks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_track_ticks.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_track.add_child(_track_ticks)
+	_track.clip_contents = false
 	_tractor = TextureRect.new()
 	_tractor.texture = load("res://art/world/tractor_prop.png") as Texture2D
+	_tractor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_tractor.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_tractor.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_tractor.custom_minimum_size = Vector2(18, 16)
-	_tractor.size = Vector2(18, 16)
-	_tractor.position = Vector2(212, -6)
+	_tractor.custom_minimum_size = Vector2(22, 18)
+	_tractor.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_tractor.anchor_right = 0.0
+	_tractor.anchor_bottom = 0.0
+	_tractor.offset_left = 0.0
+	_tractor.offset_top = -7.0
+	_tractor.offset_right = 22.0
+	_tractor.offset_bottom = 11.0
+	_tractor.size = Vector2(22, 18)
 	_tractor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_track.add_child(_tractor)
 	_rebuild_ticks()
@@ -272,17 +289,43 @@ func _rebuild_ticks() -> void:
 		_track_ticks.add_child(tick)
 
 
+func hide_boss_chrome() -> void:
+	if boss_root:
+		boss_root.visible = false
+	if _tractor:
+		_tractor.visible = Game.is_run_active and not Game.is_dead and not Game.run_cleared
+	if _track:
+		_track.visible = Game.is_run_active and not Game.is_dead and not Game.run_cleared
+	timer.visible = true
+	if Game.is_dead or Game.run_cleared:
+		combo.modulate.a = 0.0
+
+
+func _exit_tree() -> void:
+	if _xp_tw and _xp_tw.is_valid():
+		_xp_tw.kill()
+	if _boss_tw and _boss_tw.is_valid():
+		_boss_tw.kill()
+	if _wave_pulse and _wave_pulse.is_valid():
+		_wave_pulse.kill()
+
+
 func _update_progress() -> void:
 	if _track == null:
 		return
-	var show := Game.is_run_active and not boss_root.visible
-	_track.visible = show
-	timer.visible = show or Game.is_dead or Game.run_cleared
+	var fight := boss_root.visible or Game.run_cleared or Game.is_dead or not Game.is_run_active
+	_track.visible = not fight
+	if _tractor:
+		_tractor.visible = not fight
+	timer.visible = fight or Game.is_run_active
 	var lv := Game.current_level
 	if lv == null or _track_fill == null:
 		return
 	var u := clampf(Game.run_time / maxf(lv.duration, 1.0), 0.0, 1.0)
 	_track_fill.offset_right = 2.0 + u * 218.0
+	if _tractor:
+		_tractor.size = Vector2(22, 18)
+		_tractor.position = Vector2(clampf(u * 220.0 - 11.0, 0.0, 198.0), -7.0)
 
 
 func _build_wave_alert() -> void:
@@ -325,6 +368,7 @@ func _build_wave_alert() -> void:
 	for s in specs:
 		var ar := TextureRect.new()
 		ar.texture = arrow_tex
+		ar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ar.custom_minimum_size = Vector2(56, 40)
 		ar.size = Vector2(56, 40)
@@ -399,10 +443,15 @@ func _set_wave_vignette(v: float) -> void:
 
 
 func _on_boss(current: float, per_bar: float, bar_index: int, bars: int) -> void:
+	if Game.run_cleared or Game.is_dead or not Game.is_run_active:
+		hide_boss_chrome()
+		return
 	boss_root.visible = true
 	timer.visible = false
 	if _track:
 		_track.visible = false
+	if _tractor:
+		_tractor.visible = false
 	boss_bar.max_value = maxf(per_bar, 1.0)
 	if _boss_tw and _boss_tw.is_valid():
 		_boss_tw.kill()

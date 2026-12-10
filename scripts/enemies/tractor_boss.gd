@@ -139,10 +139,12 @@ func _play_look() -> void:
 		return
 	body.visible = true
 	var anim := _look_anim()
-	if String(body.animation) != String(anim) or not body.is_playing():
+	if String(body.animation) != String(anim):
 		_look_name = anim
 		if body.sprite_frames and body.sprite_frames.has_animation(anim):
 			body.play(anim)
+	elif anim == &"drive" and not body.is_playing():
+		body.play("drive")
 	if _flash > 0.0:
 		return
 	if bar_index >= 2:
@@ -170,9 +172,12 @@ func _fling(path: String, local: Vector2, impulse: float) -> void:
 	if not ResourceLoader.exists(path):
 		return
 	var p := TumbleProp.new()
+	p.add_to_group("boss_debris")
 	var layer := get_tree().get_first_node_in_group("prop_layer")
 	if layer:
 		layer.add_child(p)
+	else:
+		get_parent().add_child(p)
 	p.kick(load(path) as Texture2D, global_position + local, Vector2.UP.rotated(randf_range(-0.8, 0.8)), impulse)
 
 
@@ -401,6 +406,7 @@ func _defeat(_from: Vector2) -> void:
 	_dying = true
 	phase = Phase.DYING
 	velocity = Vector2.ZERO
+	set_physics_process(false)
 	HitStop.freeze_kill()
 	Vfx.impulse_shake(5.0)
 	AudioMgr.play(&"boss_defeat", 0.0, -2.0)
@@ -411,8 +417,9 @@ func _defeat(_from: Vector2) -> void:
 	_fling(EXHAUST, Vector2(-24, -6), 240.0)
 	_fling(DRIVER, Vector2(10, -16), 340.0)
 	Game.register_kill()
-	if Game.boss_arena and Game.boss_arena.has_method("drop"):
-		Game.boss_arena.drop()
 	visible = false
+	body.visible = false
+	lane.visible = false
+	modulate.a = 0.0
 	Game.notify_victory()
 	queue_free()

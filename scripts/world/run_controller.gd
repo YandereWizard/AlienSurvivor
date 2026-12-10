@@ -20,6 +20,14 @@ extends Node2D
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if arena:
+		arena.process_mode = Node.PROCESS_MODE_PAUSABLE
+	if spawner:
+		spawner.process_mode = Node.PROCESS_MODE_PAUSABLE
+	if camera:
+		camera.process_mode = Node.PROCESS_MODE_PAUSABLE
+	if hud:
+		hud.process_mode = Node.PROCESS_MODE_PAUSABLE
 	projectiles.add_to_group("projectile_layer")
 	props.add_to_group("prop_layer")
 	entities.y_sort_enabled = true
@@ -29,6 +37,7 @@ func _ready() -> void:
 	spawner.begin(entities)
 	var buffs := BuffSpawner.new()
 	buffs.name = "BuffSpawner"
+	buffs.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(buffs)
 	Game.notify_hp(player.hp, player.max_hp)
 	pause_menu.visible = false
@@ -82,7 +91,11 @@ func _toggle_pause() -> void:
 
 
 func _on_level_up() -> void:
-	if Game.is_dead or level_up.visible:
+	if Game.is_dead or Game.run_cleared:
+		return
+	if pause_menu:
+		pause_menu.visible = false
+	if level_up.visible:
 		return
 	if level_up.has_method("offer"):
 		level_up.offer(Game.build_offers())
@@ -91,8 +104,12 @@ func _on_level_up() -> void:
 func _on_died() -> void:
 	HitStop.cancel()
 	Engine.time_scale = 1.0
+	if level_up:
+		level_up.visible = false
 	get_tree().paused = true
 	pause_menu.visible = false
+	if hud and hud.has_method("hide_boss_chrome"):
+		hud.hide_boss_chrome()
 	death_screen.visible = true
 	if death_screen.has_method("show_summary"):
 		death_screen.show_summary()
@@ -101,8 +118,12 @@ func _on_died() -> void:
 func _on_won() -> void:
 	HitStop.cancel()
 	Engine.time_scale = 1.0
+	if level_up:
+		level_up.visible = false
 	get_tree().paused = true
 	pause_menu.visible = false
+	if hud and hud.has_method("hide_boss_chrome"):
+		hud.hide_boss_chrome()
 	if victory_screen:
 		victory_screen.visible = true
 		if victory_screen.has_method("show_summary"):
