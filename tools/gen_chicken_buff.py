@@ -128,15 +128,33 @@ def chick_frame(i: int) -> Image.Image:
 	return im
 
 
-def egg() -> Image.Image:
+def egg(stage: int = 0) -> Image.Image:
 	im = canvas(64, 80)
 	d = ImageDraw.Draw(im)
 	d.ellipse((10, 58, 54, 74), fill=(20, 24, 32, 70))
 	d.ellipse((8, 8, 56, 72), fill=NAVY)
-	d.ellipse((10, 10, 54, 70), fill=EGG)
+	shell = EGG
+	if stage >= 3:
+		shell = (220, 236, 242, 255)
+	d.ellipse((10, 10, 54, 70), fill=shell)
 	d.ellipse((18, 16, 40, 36), fill=(255, 252, 240, 160))
 	d.ellipse((22, 42, 28, 48), fill=(210, 186, 150, 180))
 	d.ellipse((34, 50, 40, 56), fill=(210, 186, 150, 160))
+	crack = (40, 52, 70, 220)
+	glow = ICE
+	if stage >= 1:
+		d.line([(28, 18), (24, 32), (30, 44)], fill=crack, width=2)
+	if stage >= 2:
+		d.line([(36, 20), (40, 34), (34, 50)], fill=crack, width=2)
+		d.line([(24, 32), (18, 38)], fill=crack, width=1)
+	if stage >= 3:
+		d.line([(30, 44), (22, 58)], fill=crack, width=2)
+		d.line([(34, 50), (42, 60)], fill=crack, width=2)
+		d.ellipse((20, 24, 44, 56), outline=glow, width=1)
+	if stage >= 4:
+		d.ellipse((14, 14, 50, 66), outline=TEAL, width=2)
+		d.ellipse((24, 28, 32, 36), fill=(140, 232, 255, 180))
+		d.line([(26, 16), (20, 28), (28, 40), (18, 54), (32, 64)], fill=NAVY, width=2)
 	return im
 
 
@@ -245,7 +263,9 @@ def main() -> None:
 	save(hen("angry"), "art/characters/chicken/angry.png")
 	for i in range(3):
 		save(chick_frame(i), f"art/characters/chick/run_{i}.png")
-	save(egg(), "art/characters/chicken/egg.png")
+	save(egg(0), "art/characters/chicken/egg.png")
+	for i in range(1, 5):
+		save(egg(i), f"art/characters/chicken/egg_crack_{i}.png")
 	save(hop_shadow(), "art/vfx/hop_shadow.png")
 	save(hop_arc(), "art/vfx/hop_arc.png")
 	cluck()

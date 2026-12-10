@@ -117,6 +117,8 @@ func _abduct_near() -> void:
 			continue
 		if player.global_position.distance_squared_to(n.global_position) > 58.0 * 58.0:
 			continue
+		if n.is_in_group("chicken_egg"):
+			continue
 		if n.is_in_group("boss"):
 			if _chip_cd <= 0.0 and n.has_method("take_hit") and n.has_method("is_targetable") and n.is_targetable():
 				n.take_hit(Tuning.data.ufo_boss_chip, player.global_position)

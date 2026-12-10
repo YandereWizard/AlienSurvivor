@@ -2,6 +2,7 @@ class_name ChickenBoss
 extends CharacterBody2D
 ## Big Cluck — hops with a teal landing telegraph, then lays incubating eggs.
 ## Uses the same stacked-bar HP as Ol' Betsy (`bars` / `hp_per_bar` / HUD pips).
+## Defeat goes through Game.notify_boss_defeated so a mid-level Cluck does not clear the run.
 
 enum Phase { IDLE, TELE, HOP, LAND, LAY, STAGGER, DYING }
 
@@ -30,6 +31,7 @@ var _glyph: Sprite2D
 var _flash: float = 0.0
 var _dying: bool = false
 var _lay_cd: float = 2.0
+var boss_title: String = "BIG CLUCK"
 
 
 func _ready() -> void:
@@ -41,10 +43,13 @@ func _ready() -> void:
 	collision_mask = 4
 	z_index = 8
 	var lv := Game.current_level
-	bars = lv.boss_bars if lv else 2
+	bars = 2
+	if lv and lv.boss_id == &"chicken":
+		bars = lv.boss_bars
 	hp_per_bar = Tuning.data.boss_hp_per_bar
 	hp = hp_per_bar
 	bar_index = 0
+	Game.active_boss_name = boss_title
 	_shadow = Sprite2D.new()
 	if ResourceLoader.exists("res://art/vfx/shadow.png"):
 		_shadow.texture = load("res://art/vfx/shadow.png") as Texture2D
@@ -164,7 +169,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				_set_pose(IDLE)
 			if _cd <= 0.0:
-				if _lay_cd <= 0.0 and _can_lay() and randf() < 0.42:
+				if _lay_cd <= 0.0 and _can_lay() and randf() < 0.68:
 					_begin_lay()
 				else:
 					_begin_tele()
@@ -329,13 +334,13 @@ func _begin_lay() -> void:
 func _can_lay() -> bool:
 	var eggs := get_tree().get_nodes_in_group("chicken_egg").size()
 	var babies := get_tree().get_nodes_in_group("chicks").size()
-	var ecap := Tuning.data.chicken_egg_cap if Tuning.data else 4
-	var bcap := Tuning.data.chicken_baby_cap if Tuning.data else 6
+	var ecap := Tuning.data.chicken_egg_cap if Tuning.data else 6
+	var bcap := Tuning.data.chicken_baby_cap if Tuning.data else 10
 	return eggs < ecap and babies < bcap
 
 
 func _drop_egg() -> void:
-	_lay_cd = Tuning.data.chicken_lay_cd if Tuning.data else 4.5
+	_lay_cd = Tuning.data.chicken_lay_cd if Tuning.data else 2.2
 	if not _can_lay():
 		return
 	ChickenEgg.spawn(get_tree(), global_position + Vector2(-_dir.x * 36.0, 18.0))
@@ -381,8 +386,5 @@ func _defeat(_from: Vector2) -> void:
 	Game.register_kill()
 	visible = false
 	modulate.a = 0.0
-	for n in get_tree().get_nodes_in_group("chicken_egg"):
-		if n and is_instance_valid(n):
-			n.queue_free()
-	Game.notify_victory()
+	Game.notify_boss_defeated(self)
 	queue_free()

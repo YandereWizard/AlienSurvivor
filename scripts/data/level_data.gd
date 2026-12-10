@@ -10,8 +10,13 @@ extends Resource
 @export var duration: float = 270.0
 @export var boss_bars: int = 1
 @export var boss_name: String = "OL' BETSY"
-## Level 1 / 3: `betsy` (Ol' Betsy). Level 2: `chicken` (Big Cluck, 2-bar hop boss).
+## End-of-level boss. L1/L3: `betsy` (Ol' Betsy). L2: `chicken` (Big Cluck).
 @export var boss_id: StringName = &"betsy"
+## TESTING: L1 sets this to `&"chicken"` so Big Cluck is a mid-level boss at the wave mark.
+## Revert: set `mid_boss_id` to `&""` on level_1.tres (keep `boss_id` as `betsy`).
+@export var mid_boss_id: StringName = &""
+## Seconds; `< 0` uses the last WAVE INCOMING time. L1 TESTING: 135s.
+@export var mid_boss_time: float = -1.0
 @export var hp_mult: float = 1.0
 @export var dmg_mult: float = 1.0
 @export var speed_mult: float = 1.0
@@ -28,6 +33,17 @@ extends Resource
 @export var mix_weights: Array[float] = [1.0]
 @export var cow_count: int = 6
 @export var cow_health_drop_chance: float = 0.10
+
+
+func mid_boss_at() -> float:
+	if mid_boss_id == &"":
+		return -1.0
+	if mid_boss_time >= 0.0:
+		return mid_boss_time
+	var waves := wave_times()
+	if waves.size() > 0:
+		return waves[waves.size() - 1]
+	return duration * 0.5
 
 
 func wave_times() -> PackedFloat32Array:

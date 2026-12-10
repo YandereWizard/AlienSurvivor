@@ -82,6 +82,7 @@ func _ready() -> void:
 	_dir = Vector2.LEFT
 	_face_dir()
 	_ensure_glyph()
+	Game.active_boss_name = lv.boss_name if lv else "OL' BETSY"
 	Game.boss_spawned.emit(self)
 	_emit_hp()
 	AudioMgr.play(&"tractor_rev", 0.02, -4.0)
@@ -548,5 +549,5 @@ func _defeat(_from: Vector2) -> void:
 	body.visible = false
 	lane.visible = false
 	modulate.a = 0.0
-	Game.notify_victory()
+	Game.notify_boss_defeated(self)
 	queue_free()

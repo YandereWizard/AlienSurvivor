@@ -407,9 +407,7 @@ func _rebuild_ticks() -> void:
 func show_boss_banner() -> void:
 	if _wave_banner == null:
 		return
-	var bname := "OL' BETSY"
-	if Game.current_level:
-		bname = Game.current_level.boss_name
+	var bname := _boss_title()
 	if _wave_label:
 		_wave_label.text = bname
 	_on_wave_incoming(PackedInt32Array(), 1.6)
@@ -417,6 +415,14 @@ func show_boss_banner() -> void:
 		if is_instance_valid(_wave_label):
 			_wave_label.text = "WAVE INCOMING!"
 	)
+
+
+func _boss_title() -> String:
+	if Game.active_boss_name != "":
+		return Game.active_boss_name
+	if Game.current_level:
+		return Game.current_level.boss_name
+	return "OL' BETSY"
 
 
 func hide_boss_chrome() -> void:
@@ -652,10 +658,7 @@ func _on_boss(current: float, per_bar: float, bar_index: int, bars: int) -> void
 		_boss_tw.kill()
 	_boss_tw = boss_bar.create_tween()
 	_boss_tw.tween_property(boss_bar, "value", current, 0.12).set_trans(Tween.TRANS_SINE)
-	var bname := "OL' BETSY"
-	if Game.current_level:
-		bname = Game.current_level.boss_name
-	boss_name.text = bname
+	boss_name.text = _boss_title()
 	if _boss_count:
 		_boss_count.text = "BAR %d / %d" % [bar_index + 1, bars]
 	var col: Color = BOSS_BAR_COLORS[clampi(bar_index, 0, BOSS_BAR_COLORS.size() - 1)]

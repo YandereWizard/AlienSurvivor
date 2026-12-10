@@ -79,6 +79,7 @@ var last_meta_gained_levels: int = 0
 var active_buffs: Dictionary = {} ## StringName -> remaining seconds
 var _magnet_chime: int = 0
 var ufo_active: bool = false
+var active_boss_name: String = ""
 
 
 func _ready() -> void:
@@ -137,6 +138,7 @@ func start_run(level_id: StringName = &"") -> void:
 	last_meta_gained_levels = 0
 	clear_buffs()
 	ufo_active = false
+	active_boss_name = ""
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	get_tree().change_scene_to_file(GAME_SCENE)
@@ -403,6 +405,25 @@ func notify_death() -> void:
 	player_died.emit()
 
 
+func notify_boss_defeated(_boss: Node = null) -> void:
+	if is_dead or run_cleared:
+		return
+	var more := false
+	var tree := get_tree()
+	if tree:
+		var sp = tree.get_first_node_in_group("wave_spawner")
+		if sp and sp.has_method("on_boss_down"):
+			more = bool(sp.on_boss_down(_boss))
+	_end_live_boss_fx()
+	active_boss_name = ""
+	if more:
+		grant_player_iframes(0.5)
+		if current_level:
+			AudioMgr.start_music(current_level.music_id)
+		return
+	notify_victory()
+
+
 func notify_victory() -> void:
 	if is_dead or run_cleared:
 		return
@@ -420,10 +441,30 @@ func grant_player_iframes(seconds: float = 0.5) -> void:
 		player.grant_iframes(seconds)
 
 
+func _end_live_boss_fx() -> void:
+	var tree := get_tree()
+	if tree:
+		for n in tree.get_nodes_in_group("chicken_egg"):
+			_hide_and_free(n)
+		for n in tree.get_nodes_in_group("boss_telegraph"):
+			if n and is_instance_valid(n) and n is CanvasItem:
+				(n as CanvasItem).visible = false
+		for n in tree.get_nodes_in_group("boss_arena"):
+			if n and is_instance_valid(n) and n.has_method("drop"):
+				n.drop()
+	if boss_arena and is_instance_valid(boss_arena):
+		if boss_arena.has_method("drop"):
+			boss_arena.drop()
+		boss_arena = null
+	boss_cleared.emit()
+
+
 func clear_boss_visuals() -> void:
 	var tree := get_tree()
 	if tree:
 		for n in tree.get_nodes_in_group("boss"):
+			if n and is_instance_valid(n) and n.has_method("clear_telegraph"):
+				n.clear_telegraph()
 			_hide_and_free(n)
 		for n in tree.get_nodes_in_group("boss_debris"):
 			_hide_and_free(n)
@@ -437,6 +478,7 @@ func clear_boss_visuals() -> void:
 			boss_arena.drop()
 		_hide_and_free(boss_arena)
 	boss_arena = null
+	active_boss_name = ""
 	boss_cleared.emit()
 
 
