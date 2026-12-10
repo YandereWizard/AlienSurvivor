@@ -37,6 +37,7 @@ var _charge_left: float = 0.0
 var _charge_need: float = 0.0
 var _charge_fx: Node2D
 var _charge_sfx: AudioStreamPlayer
+var _shots: int = 0
 
 
 func _ready() -> void:
@@ -269,7 +270,9 @@ func _commit_shot() -> void:
 		return
 	_shot_done = true
 	var st := _pending if _pending else WeaponCatalog.resolve(&"zapper")
-	var volt := Game.path_rank(&"zapper", &"damage")
+	_shots += 1
+	st.shot_index = _shots
+	var volt := Game.path_rank(&"zapper", &"b")
 	var pitch := clampf(1.0 - 0.055 * float(volt), 0.72, 1.0)
 	AudioMgr.play(&"zap_shot", 0.08, -4.0 - float(volt) * 0.35, pitch)
 	_kick = 0.22 if not _flip else -0.22
@@ -277,21 +280,33 @@ func _commit_shot() -> void:
 	_flare_bulb()
 	var origin := muzzle.global_position
 	var first := _target
-	var hop: Node2D = null
-	if first and st.chain_hops > 0:
-		hop = _find_nearest(first.global_position, Tuning.data.zapper_chain_range, [first])
+	var big := false
+	var every := int(st.param("big_every", 0.0))
+	if every <= 0:
+		every = int(st.params.get("big_every_set", 0.0))
+	if st.has_flag(&"zapper.big") or st.has_flag(&"zapper.thunder"):
+		var n := every if every > 0 else 4
+		big = n > 0 and (st.shot_index % n) == 0
+	var dmg := st.damage * Game.buff_damage_mult()
+	if big:
+		dmg *= st.param("big_mult", 2.5)
+	if st.has_flag(&"zapper.lane") and first:
+		for n in Foes.in_radius(origin.lerp(first.global_position, 0.5), st.param("lane_px", 40.0)):
+			if n != first:
+				_hit_foe(n, dmg * 0.7, origin, st, true)
 	if first:
-		var opts := _arc_opts(st, 0.14)
-		if hop:
-			opts["fork_to"] = hop.global_position
-		Vfx.chain_arc(origin, first.global_position, opts)
+		Vfx.chain_arc(origin, first.global_position, _arc_opts(st, 0.14))
 	_spawn_bolt(origin, first, st)
-	if hop:
-		Vfx.chain_fork(first.global_position, hop.global_position)
 	if first:
-		_hit_foe(first, st.damage * Game.buff_damage_mult(), origin, st, false)
+		_hit_foe(first, dmg, origin, st, false)
+	if big and first:
+		var shock := st.param("shock_px", 70.0)
+		Foes.splash(first.global_position, shock, dmg * 0.45, origin, &"cooked", _status(st))
+		if st.has_flag(&"zapper.skyfall"):
+			Foes.splash(first.global_position, st.param("sky_px", 80.0), dmg * st.param("sky_pct", 1.5), origin, &"cooked")
+			Vfx.impulse_shake(3.2)
 	if st.chain_hops > 0 and first:
-		_chain_from(first, st)
+		_chain_from(first, st, dmg)
 
 
 func _build_charge_fx() -> void:
@@ -468,24 +483,37 @@ func _arc_opts(st: WeaponRuntime, life: float) -> Dictionary:
 	}
 
 
-func _chain_from(first: Node2D, st: WeaponRuntime) -> void:
+func _chain_from(first: Node2D, st: WeaponRuntime, start_dmg: float = -1.0) -> void:
 	var used: Array[Node2D] = [first]
 	var current := first
-	var dmg := st.damage * Game.buff_damage_mult()
-	for i in st.chain_hops:
-		var nxt := _find_nearest(current.global_position, Tuning.data.zapper_chain_range, used)
+	var dmg := start_dmg if start_dmg > 0.0 else st.damage * Game.buff_damage_mult()
+	var fall := st.param("hop_falloff", Tuning.data.zapper_chain_falloff)
+	var hops := st.chain_hops
+	var range_m := 1.0 + st.param("hop_range_pct", 0.0)
+	var hop_r := Tuning.data.zapper_chain_range * range_m
+	var forks_left := int(st.param("fork_cap", 3.0))
+	var looped := false
+	for i in hops:
+		var nxt := _find_nearest(current.global_position, hop_r, used)
+		if nxt == null and st.has_flag(&"zapper.loop") and not looped:
+			nxt = first
+			looped = true
+			dmg *= st.param("loop_dmg_pct", 0.5)
 		if nxt == null:
 			break
-		dmg *= Tuning.data.zapper_chain_falloff
+		dmg *= fall
 		var from_pos := current.global_position
 		var to := nxt
-		used.append(nxt)
+		if nxt != first:
+			used.append(nxt)
 		current = nxt
 		var fork: Node2D = null
-		if st.fork_arcs:
-			fork = _find_nearest(from_pos, Tuning.data.zapper_chain_range, used)
+		var do_fork := st.fork_arcs or st.has_flag(&"zapper.fork")
+		if do_fork and forks_left > 0 and randf() <= maxf(st.param("fork_chance", 0.35), 0.01 if st.fork_arcs else 0.0):
+			fork = _find_nearest(from_pos, hop_r, used)
 			if fork:
 				used.append(fork)
+				forks_left -= 1
 		var hop_tw := create_tween()
 		hop_tw.tween_interval(0.045 * float(i + 1))
 		hop_tw.tween_callback(_fire_hop_pair.bind(from_pos, to, dmg, st, fork))
@@ -494,7 +522,7 @@ func _chain_from(first: Node2D, st: WeaponRuntime) -> void:
 func _fire_hop_pair(from_pos: Vector2, to: Node2D, dmg: float, st: WeaponRuntime, fork: Node2D) -> void:
 	_fire_hop(from_pos, to, dmg, st)
 	if fork and is_instance_valid(fork):
-		_fire_hop(from_pos, fork, dmg * 0.72, st)
+		_fire_hop(from_pos, fork, dmg * st.param("fork_dmg_pct", 0.6), st)
 
 
 func _fire_hop(from_pos: Vector2, to: Node2D, dmg: float, st: WeaponRuntime) -> void:
@@ -502,10 +530,13 @@ func _fire_hop(from_pos: Vector2, to: Node2D, dmg: float, st: WeaponRuntime) -> 
 		return
 	Vfx.chain_arc(from_pos, to.global_position, _arc_opts(st, 0.12))
 	Vfx.chain_fork(from_pos, to.global_position)
-	var volt := Game.path_rank(&"zapper", &"damage")
+	var volt := Game.path_rank(&"zapper", &"b")
 	AudioMgr.play(&"zap_chain", 0.08, -8.0 - float(volt) * 0.3, clampf(1.0 - 0.04 * float(volt), 0.75, 1.0))
 	Vfx.zap_impact(to.global_position)
 	_hit_foe(to, dmg, from_pos, st, true)
+	var host := get_parent().get_node_or_null("FlagHost")
+	if host and host.has_method("add_wire"):
+		host.add_wire(from_pos, to.global_position, st)
 
 
 func _hit_foe(node: Node2D, dmg: float, from: Vector2, st: WeaponRuntime, chained: bool) -> void:
@@ -533,6 +564,8 @@ func _spawn_bolt(origin: Vector2, target: Node2D, st: WeaponRuntime) -> void:
 
 
 func _maybe_overload(node: Node2D, st: WeaponRuntime, chained: bool) -> void:
+	if st.has_flag(&"zapper.pop") and node.has_method("is_stunned") and node.is_stunned() and node.has_method("is_dying") and node.is_dying():
+		Foes.splash(node.global_position, st.param("pop_px", 40.0), st.damage * st.param("pop_pct", 0.5) * Game.buff_damage_mult(), node.global_position, &"cooked")
 	if not st.overload_pop and not st.chain_explode:
 		return
 	if randf() > maxf(st.stun_chance, 0.18):
@@ -574,8 +607,10 @@ func _chain_hop(nxt: Node, st: WeaponRuntime, skip: Array, left: int) -> void:
 
 
 func _status(st: WeaponRuntime) -> Dictionary:
+	var chance := st.stun_chance
 	return {
-		"stun": randf() < st.stun_chance,
+		"stun": randf() < chance,
+		"stun_resist_boss": st.has_flag(&"zapper.hair"),
 	}
 
 

@@ -13,6 +13,8 @@ const FACE := {
 const CANVAS := Vector2(192, 192)
 const ANCHOR := Vector2(96, 190)
 const ART_SCALE := 0.5
+const EpicHostScript := preload("res://scripts/combat/epic_host.gd")
+const FlagHostScript := preload("res://scripts/combat/flag_host.gd")
 const ZAPPER_HOLD := Vector2(18, -40) ## (114,150) - (96,190) on the 192 canvas
 ## Per-frame 2x-pixel offsets so face/glass/crack ride the walk torso (SPRITES.md).
 const WALK_HEAD := [
@@ -116,6 +118,14 @@ func _ready() -> void:
 func rebuild_arsenal() -> void:
 	if arsenal and arsenal.has_method("rebuild"):
 		arsenal.rebuild()
+	if get_node_or_null("EpicHost") == null:
+		var eh: Node2D = EpicHostScript.new() as Node2D
+		eh.name = "EpicHost"
+		add_child(eh)
+	if get_node_or_null("FlagHost") == null:
+		var fh: Node2D = FlagHostScript.new() as Node2D
+		fh.name = "FlagHost"
+		add_child(fh)
 
 
 func _physics_process(delta: float) -> void:

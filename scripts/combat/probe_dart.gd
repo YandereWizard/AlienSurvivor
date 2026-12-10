@@ -14,6 +14,7 @@ var _dmg: float = 11.0
 var _splash: float = 28.0
 var _crit: float = 0.0
 var _uplink: bool = false
+var _opts: Dictionary = {}
 var _stage: int = 0
 var _ret: Sprite2D
 var _dart: Sprite2D
@@ -77,6 +78,7 @@ func _activate(mark: Vector2, dmg: float, opts: Dictionary) -> void:
 	_splash = maxf(float(opts.get("splash", 28.0)), 12.0)
 	_crit = float(opts.get("crit", 0.0))
 	_uplink = bool(opts.get("uplink", false))
+	_opts = opts.duplicate()
 	_stage = 0
 	_height = 96.0
 	global_position = mark
@@ -129,6 +131,10 @@ func _impact() -> void:
 			continue
 		if n.has_method("take_hit"):
 			n.take_hit(dmg, _mark, false, &"electric", {})
+	if bool(_opts.get("ring", false)):
+		Foes.splash(_mark, float(_opts.get("ring_px", 90.0)), _dmg * float(_opts.get("ring_pct", 0.4)), _mark, &"electric")
+	if bool(_opts.get("after", false)):
+		EmberPool.drop(get_tree(), _mark, _splash, float(_opts.get("after_t", 1.5)), 0.5, float(_opts.get("after_dps", 12.0)))
 	if _uplink and randf() < 0.28:
 		XpGem.spawn(get_tree(), _mark + Vector2(randf_range(-8, 8), randf_range(-4, 4)), 4.0)
 	_release()

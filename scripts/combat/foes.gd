@@ -1,0 +1,99 @@
+class_name Foes
+extends RefCounted
+## Shared enemy queries and hits for weapon flags + Epics.
+
+
+static func living() -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return out
+	for n in tree.get_nodes_in_group("enemies"):
+		if n == null or not is_instance_valid(n):
+			continue
+		if n.has_method("is_targetable") and not n.is_targetable():
+			continue
+		out.append(n)
+	return out
+
+
+static func is_boss(n: Node) -> bool:
+	if n == null:
+		return false
+	return n.is_in_group("boss") or n is TractorBoss or n is ChickenBoss
+
+
+static func nearest(from: Vector2, radius: float, exclude: Array = []) -> Node2D:
+	var best: Node2D = null
+	var best_d := radius * radius
+	for n in living():
+		if n in exclude:
+			continue
+		var d := from.distance_squared_to(n.global_position)
+		if d < best_d:
+			best_d = d
+			best = n
+	return best
+
+
+static func strongest(from: Vector2, radius: float, exclude: Array = []) -> Node2D:
+	var best: Node2D = null
+	var best_hp := -1.0
+	var r2 := radius * radius
+	for n in living():
+		if n in exclude:
+			continue
+		if from.distance_squared_to(n.global_position) > r2:
+			continue
+		var hp := 0.0
+		if "hp" in n:
+			hp = float(n.hp)
+		if hp > best_hp:
+			best_hp = hp
+			best = n
+	return best
+
+
+static func densest_point(from: Vector2, radius: float) -> Vector2:
+	var foes := living()
+	var best: Node2D = null
+	var best_score := -1.0
+	var r2 := radius * radius
+	for n in foes:
+		var d2 := from.distance_squared_to(n.global_position)
+		if d2 > r2:
+			continue
+		var near := 1
+		for o in foes:
+			if o == n:
+				continue
+			if n.global_position.distance_squared_to(o.global_position) < 90.0 * 90.0:
+				near += 1
+		var score := float(near) * 10000.0 - d2
+		if score > best_score:
+			best_score = score
+			best = n
+	if best:
+		return best.global_position
+	return Vector2(1000000, 1000000)
+
+
+static func in_radius(at: Vector2, radius: float) -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	var r2 := radius * radius
+	for n in living():
+		if at.distance_squared_to(n.global_position) <= r2:
+			out.append(n)
+	return out
+
+
+static func hit(n: Node, dmg: float, from: Vector2, effect: StringName = &"cooked", status: Dictionary = {}) -> void:
+	if n == null or not is_instance_valid(n):
+		return
+	if n.has_method("take_hit"):
+		n.take_hit(dmg, from, true, effect, status)
+
+
+static func splash(at: Vector2, radius: float, dmg: float, from: Vector2, effect: StringName = &"cooked", status: Dictionary = {}) -> void:
+	for n in in_radius(at, radius):
+		hit(n, dmg, from, effect, status)

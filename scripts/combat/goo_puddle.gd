@@ -18,6 +18,8 @@ var _acid: bool = false
 var _vuln: float = 1.0
 var _t: float = 0.0
 var _spr: Sprite2D
+var _magnet: bool = false
+var _opts: Dictionary = {}
 
 
 static func drop(tree: SceneTree, at: Vector2, opts: Dictionary) -> GooPuddle:
@@ -69,6 +71,8 @@ func _activate(at: Vector2, opts: Dictionary) -> void:
 	_remain = clampf(float(opts.get("slow_remain", 0.7)), 0.35, 0.95)
 	_stuck = float(opts.get("stuck_bonus", 0.0))
 	_acid = bool(opts.get("acid", false))
+	_opts = opts.duplicate()
+	_magnet = bool(opts.get("magnet", false))
 	_vuln = 1.28 if _acid else 1.0
 	_cd = 0.08
 	_t = 0.0
@@ -79,6 +83,11 @@ func _activate(at: Vector2, opts: Dictionary) -> void:
 	_spr.modulate = Color(1, 1, 1, 0.92)
 	visible = true
 	set_process(true)
+	if bool(opts.get("merge", false)):
+		_try_merge(float(opts.get("merge_max", 150.0)))
+	if bool(opts.get("lagoon", false)) and _radius >= float(opts.get("lagoon_r", 100.0)):
+		_dps *= float(opts.get("lagoon_mult", 3.0))
+		_life = maxf(_life, float(opts.get("lagoon_t", 10.0)))
 
 
 func _process(delta: float) -> void:
@@ -108,6 +117,8 @@ func _hurt() -> void:
 			continue
 		if n.has_method("apply_slow"):
 			n.apply_slow(_remain, 0.45, _vuln)
+		if _magnet:
+			n.global_position = n.global_position.move_toward(global_position, float(_opts.get("magnet_px", 40.0)) * 0.4)
 		var dmg := _dps
 		var stuck: float = 1.0
 		var raw: Variant = n.get("_slow_remain")
@@ -117,6 +128,24 @@ func _hurt() -> void:
 			dmg *= 1.0 + _stuck
 		if n.has_method("take_hit") and dmg > 0.0:
 			n.take_hit(dmg, global_position, false, &"cooked", {})
+
+
+func _try_merge(cap: float) -> void:
+	for n in get_tree().get_nodes_in_group("goo_puddle"):
+		if n == self or n == null or not is_instance_valid(n) or not n.visible:
+			continue
+		if not (n is GooPuddle):
+			continue
+		var o := n as GooPuddle
+		if global_position.distance_to(o.global_position) > _radius + o._radius:
+			continue
+		var a1 := PI * _radius * _radius
+		var a2 := PI * o._radius * o._radius
+		_radius = minf(sqrt((a1 + a2) / PI), cap)
+		_life = maxf(_life, o._life)
+		o._release()
+		_spr.scale = Vector2.ONE * (_radius / 26.0)
+		break
 
 
 func _release() -> void:

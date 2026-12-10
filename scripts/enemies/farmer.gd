@@ -342,7 +342,7 @@ func apply_stun(seconds: float = -1.0) -> void:
 
 func apply_slow(remain: float, duration: float, vuln: float = 1.0) -> void:
 	_slow_left = maxf(_slow_left, duration)
-	_slow_remain = minf(_slow_remain, clampf(remain, 0.2, 1.0))
+	_slow_remain = minf(_slow_remain, clampf(remain, 0.5, 1.0))
 	_vuln = maxf(_vuln, vuln)
 
 
@@ -352,7 +352,13 @@ func take_hit(amount: float, from: Vector2, chained: bool = false, effect: Strin
 	var t := Tuning.data
 	_pending_effect = effect
 	if bool(status.get("stun", false)):
-		apply_stun()
+		if is_in_group("boss") and bool(status.get("stun_resist_boss", false)) and randf() < 0.7:
+			pass
+		else:
+			var stun_s := float(status.get("stun_time", -1.0))
+			if is_in_group("boss"):
+				stun_s = maxf(stun_s, Tuning.data.stun_time) * 0.4
+			apply_stun(stun_s)
 	if bool(status.get("mark", false)):
 		_marked = true
 		if mark_fx:
@@ -381,6 +387,15 @@ func take_hit(amount: float, from: Vector2, chained: bool = false, effect: Strin
 		AudioMgr.play(&"freeze", 0.06, -4.0)
 		Vfx.ice_crust(self, 0.8)
 	amount *= _vuln
+	if _frozen and Game.owns_weapon(&"cryo") and WeaponCatalog.resolve(&"cryo").has_flag(&"cryo.brittle"):
+		amount *= 1.0 + WeaponCatalog.resolve(&"cryo").param("brittle_pct", 0.5)
+	if is_stunned() and Game.owns_weapon(&"zapper") and WeaponCatalog.resolve(&"zapper").has_flag(&"zapper.pop"):
+		amount *= 1.0 + WeaponCatalog.resolve(&"zapper").param("stun_vuln", 0.25)
+	if _slow_left > 0.0:
+		if Game.owns_weapon(&"cryo") and WeaponCatalog.resolve(&"cryo").has_flag(&"cryo.snap"):
+			amount *= 1.0 + WeaponCatalog.resolve(&"cryo").param("slow_vuln", 0.10)
+		if Game.owns_weapon(&"goo") and WeaponCatalog.resolve(&"goo").has_flag(&"goo.pulse"):
+			amount *= 1.0 + WeaponCatalog.resolve(&"goo").param("slow_vuln", 0.20)
 	var slow_for := float(status.get("slow", 0.0))
 	if slow_for > 0.0 and not applying_freeze:
 		apply_slow(0.42, slow_for, 1.0)
@@ -390,7 +405,12 @@ func take_hit(amount: float, from: Vector2, chained: bool = false, effect: Strin
 			_fx_mat.set_shader_parameter("tint_color", Color(0.55, 0.88, 1.0, 1))
 
 	if _marked:
-		amount *= 1.25
+		var mark_pct := 0.20
+		if Game.owns_weapon(&"probe"):
+			mark_pct = WeaponCatalog.resolve(&"probe").param("mark_pct", 0.20)
+			if WeaponCatalog.resolve(&"probe").params.has("mark_pct_set"):
+				mark_pct = WeaponCatalog.resolve(&"probe").param("mark_pct_set", 0.35)
+		amount *= 1.0 + mark_pct
 	_flash = 0.04
 	if _fx_mat:
 		_fx_mat.set_shader_parameter("flash", 1.0)
@@ -488,6 +508,7 @@ func _begin_stage3(dir: Vector2) -> void:
 	AudioMgr.play(&"farmer_yelp", 0.08, -1.0)
 	body.play("twitch")
 	_drop_xp()
+	_on_death_flags()
 	var kind := _resolve_effect()
 	if kind == &"ice":
 		_begin_ice()
@@ -501,6 +522,31 @@ func _begin_stage3(dir: Vector2) -> void:
 		_begin_electric()
 	else:
 		_begin_cooked()
+
+
+func _on_death_flags() -> void:
+	if _marked and Game.owns_weapon(&"probe") and WeaponCatalog.resolve(&"probe").has_flag(&"probe.contagion"):
+		var st := WeaponCatalog.resolve(&"probe")
+		var n := int(st.param("contagion_n", 3.0))
+		var used: Array = [self]
+		for i in n:
+			var nxt := Foes.nearest(global_position, st.param("contagion_px", 120.0), used)
+			if nxt == null:
+				break
+			used.append(nxt)
+			if nxt.has_method("take_hit"):
+				nxt.take_hit(0.0, global_position, false, &"electric", {"mark": true})
+	if is_stunned() and Game.owns_weapon(&"zapper") and WeaponCatalog.resolve(&"zapper").has_flag(&"zapper.pop"):
+		var zs := WeaponCatalog.resolve(&"zapper")
+		Foes.splash(global_position, zs.param("pop_px", 40.0), zs.damage * zs.param("pop_pct", 0.5) * Game.buff_damage_mult(), global_position, &"cooked")
+	if _frozen and Game.owns_weapon(&"cryo"):
+		var cs := WeaponCatalog.resolve(&"cryo")
+		if cs.has_flag(&"cryo.burst"):
+			Foes.splash(global_position, cs.param("burst_px", 60.0), cs.damage * Game.buff_damage_mult(), global_position, &"ice")
+		if cs.has_flag(&"cryo.globe"):
+			for foe in Foes.in_radius(global_position, cs.param("globe_px", 70.0)):
+				if foe.has_method("apply_slow"):
+					foe.apply_slow(cs.param("globe_slow", 0.6), cs.param("globe_t", 3.0))
 
 
 func _drop_xp() -> void:

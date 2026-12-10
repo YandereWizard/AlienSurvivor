@@ -44,6 +44,8 @@ var _motes: Array[Sprite2D] = []
 var _add_mat: CanvasItemMaterial
 var _rain_sat: Sprite2D
 var _saucers: Array[SaucerCraft] = []
+var _shots: Dictionary = {}
+var _still_t: float = 0.0
 
 
 func _ready() -> void:
@@ -244,7 +246,15 @@ func _place_probes() -> void:
 		var bob := sin(_orbit_t * 3.4 + float(i) * 1.1) * ORBIT_BOB
 		var drone := _probe_drones[i]
 		drone.top_level = true
-		drone.global_position = origin + dir * rad + Vector2(0, bob)
+		var pos := origin + dir * rad + Vector2(0, bob)
+		if st.has_flag(&"probe.chase"):
+			rad = st.param("leash_set", 240.0)
+			var prey := _nearest(drone.global_position if drone.is_inside_tree() else origin, st.param("chase_px", 280.0))
+			if prey:
+				pos = drone.global_position.move_toward(prey.global_position, 90.0) if drone.is_inside_tree() else prey.global_position
+				if pos.distance_to(origin) > rad:
+					pos = origin + (pos - origin).normalized() * rad
+		drone.global_position = pos
 		drone.rotation = clampf(travel.x * 0.04, -0.12, 0.12)
 		drone.flip_v = false
 		drone.flip_h = travel.x < 0.0
@@ -355,23 +365,46 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 	if id == &"probe":
 		if _probe_drones.is_empty():
 			return
-		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
+		var rate := st.fire_rate * Game.buff_fire_mult()
+		if Game.player and _pvel().length_squared() < 40.0:
+			_still_t += 1.0 / 60.0
+		else:
+			_still_t = maxf(_still_t - 0.3, 0.0)
+		if st.has_flag(&"probe.sentry") and _still_t >= st.param("sentry_still", 0.5):
+			rate *= st.param("sentry_rate", 2.2)
+			st.damage *= 1.0 + st.param("sentry_pct", 0.3)
+		_cd[id] = 1.0 / maxf(rate, 0.1)
 		_kick[id] = 3.0
 		for drone in _probe_drones:
 			_fire_probe_burst(drone, st)
 		return
-	var host: Node2D = _emitters.get(id)
+	var host: Node2D = _emitters.get(id) as Node2D
 	origin = host.global_position if host else global_position
 	if id == &"grenade":
 		var land := _cluster_point(origin, st.attack_range)
+		if st.has_flag(&"grenade.random"):
+			var rnd := Foes.nearest(origin + Vector2(randf_range(-80, 80), randf_range(-80, 80)), st.attack_range)
+			if rnd:
+				land = rnd.global_position
 		if land.x > 900000.0:
 			return
 		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
 		_kick[id] = 4.0
+		if st.has_flag(&"grenade.carpet") and Game.player:
+			var dir := _pvel().normalized() if _pvel().length_squared() > 16.0 else Vector2.RIGHT
+			var n := int(st.param("carpet_n", 4.0))
+			var gap := st.param("carpet_gap", 60.0)
+			for i in n:
+				_fire_grenades(st, origin, origin + dir * gap * float(i + 1), host)
+			return
 		_fire_grenades(st, origin, land, host)
 		return
 	if id == &"goo":
 		var land_g := _cluster_point(origin, st.attack_range)
+		if land_g.x > 900000.0:
+			var near_g := Foes.nearest(origin, st.attack_range)
+			if near_g:
+				land_g = near_g.global_position
 		if land_g.x > 900000.0:
 			return
 		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
@@ -395,10 +428,30 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 		return
 	_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
 	_kick[id] = 5.0 if id == &"disintegrator" else 3.5
+	if id == &"cryo":
+		_shots[&"cryo"] = int(_shots.get(&"cryo", 0)) + 1
+		var n := clampi(st.burst_count, 1, 6)
+		var fan := st.has_flag(&"cryo.fan")
+		for i in n:
+			var dest := target.global_position
+			if n > 1:
+				var spread := st.param("spread_deg", 10.0)
+				if st.params.has("spread_deg_set"):
+					spread = st.param("spread_deg_set", 60.0)
+				var side := float(i) - float(n - 1) * 0.5
+				var ang := (dest - origin).angle() + deg_to_rad(spread) * side / maxf(float(n - 1), 1.0)
+				dest = origin + Vector2.from_angle(ang) * origin.distance_to(target.global_position)
+			var dmg_m := st.param("fan_pct", 0.7) if fan else 1.0
+			_fire_bolt(id, st, origin, target, host, dest, dmg_m)
+		if st.has_flag(&"cryo.trail"):
+			var fh := get_parent().get_node_or_null("FlagHost")
+			if fh and fh.has_method("_frost_patch"):
+				fh._frost_patch(target.global_position, st.param("trail_px", 40.0), st.param("trail_t", 1.5), st.param("trail_slow", 0.75))
+		return
 	_fire_bolt(id, st, origin, target, host)
 
 
-func _fire_bolt(id: StringName, st: WeaponRuntime, origin: Vector2, target: Node2D, host: Node2D = null) -> void:
+func _fire_bolt(id: StringName, st: WeaponRuntime, origin: Vector2, target: Node2D, host: Node2D = null, dest: Vector2 = Vector2.ZERO, dmg_mult: float = 1.0) -> void:
 	var data := WeaponCatalog.get_data(id)
 	var effect := data.kill_effect_id if data else &"electric"
 	var tier := 1.0
@@ -418,7 +471,17 @@ func _fire_bolt(id: StringName, st: WeaponRuntime, origin: Vector2, target: Node
 		"life": 0.7 if id == &"disintegrator" else 0.55,
 		"status": _status(id, st),
 		"tier": tier,
+		"rico": st.has_flag(&"cryo.rico"),
+		"rico_n": st.param("rico_n", 3.0),
+		"rico_px": st.param("rico_px", 160.0),
 	}
+	if id == &"cryo" and st.has_flag(&"cryo.deep") and int(_shots.get(&"cryo", 0)) % int(st.param("deep_every", 6.0)) == 0:
+		opts["splash"] = st.param("deep_px", 80.0)
+		var stt: Dictionary = opts.get("status", {}) as Dictionary
+		stt["freeze"] = true
+		opts["status"] = stt
+	if dest != Vector2.ZERO:
+		opts["dir"] = (dest - origin).normalized()
 	var sfx := &"zap_shot"
 	if id == &"disintegrator":
 		AudioMgr.play(&"disintegrate_charge", 0.06, -8.0)
@@ -429,7 +492,7 @@ func _fire_bolt(id: StringName, st: WeaponRuntime, origin: Vector2, target: Node
 		sfx = &"probe_shot"
 	AudioMgr.play(sfx, 0.1, -6.0)
 	_play_muzzle(id, host, target, tier)
-	Bolt.spawn(get_tree(), origin, target, st.damage * Game.buff_damage_mult(), st.projectile_speed, opts)
+	Bolt.spawn(get_tree(), origin, target, st.damage * dmg_mult * Game.buff_damage_mult(), st.projectile_speed, opts)
 	if st.double_shot:
 		var opts2 := opts.duplicate()
 		Bolt.spawn(get_tree(), origin + Vector2(0, 10), target, st.damage * Game.buff_damage_mult() * 0.7, st.projectile_speed, opts2)
@@ -438,7 +501,7 @@ func _fire_bolt(id: StringName, st: WeaponRuntime, origin: Vector2, target: Node
 func _fire_probe_burst(drone: Node2D, st: WeaponRuntime) -> void:
 	if drone == null or not is_instance_valid(drone):
 		return
-	var n := clampi(st.burst_count, 2, 5)
+	var n := clampi(st.burst_count, 1, 8)
 	var live := maxi(_probe_drones.size(), 1)
 	if live * n > 24:
 		n = maxi(2, int(floor(24.0 / float(live))))
@@ -458,22 +521,40 @@ func _fire_probe_burst(drone: Node2D, st: WeaponRuntime) -> void:
 	}
 	AudioMgr.play(&"probe_shot", 0.1, -8.0)
 	_play_muzzle(&"probe", drone, null, 1.0)
+	var aim := Foes.nearest(origin, st.attack_range)
+	if st.has_flag(&"probe.scanner"):
+		for foe in Foes.living():
+			var mv: Variant = foe.get("_marked")
+			if typeof(mv) == TYPE_BOOL and bool(mv):
+				aim = foe
+				break
 	for i in n:
 		var ang := base + TAU * float(i) / float(n) + randf_range(-0.1, 0.1)
+		if aim:
+			ang = (aim.global_position - origin).angle() + randf_range(-0.12, 0.12)
 		var shot := opts.duplicate()
 		shot["dir"] = Vector2.from_angle(ang)
-		Bolt.spawn(get_tree(), origin, null, dmg, spd, shot)
+		var dd := dmg
+		if st.has_flag(&"probe.rail") and i == n - 1:
+			dd *= st.param("rail_mult", 3.5)
+			shot["pierce"] = 12
+			shot["scale"] = 1.15
+		Bolt.spawn(get_tree(), origin, null, dd, spd, shot)
 
 
 func _fire_grenades(st: WeaponRuntime, origin: Vector2, land: Vector2, host: Node2D) -> void:
-	var n := clampi(st.grenade_count, 1, 3)
+	var n := clampi(st.grenade_count, 1, 5)
 	AudioMgr.play(&"grenade_thump", 0.06, -12.0)
 	Vfx.muzzle_bloom(&"grenade", origin)
 	_play_muzzle(&"grenade", host, null, 1.0)
-	var dmg := st.damage * Game.buff_damage_mult()
+	_shots[&"grenade"] = int(_shots.get(&"grenade", 0)) + 1
 	var splash := st.splash_radius
 	if splash < 8.0:
 		splash = 70.0
+	var dmg := st.damage * Game.buff_damage_mult()
+	if st.has_flag(&"grenade.bigone") and int(_shots[&"grenade"]) % int(st.param("big_every", 5.0)) == 0:
+		dmg *= st.param("big_mult", 4.0)
+		splash = st.param("big_px", 220.0)
 	var opts := {
 		"arc": st.arc_time,
 		"blink": st.blink_time,
@@ -481,6 +562,24 @@ func _fire_grenades(st: WeaponRuntime, origin: Vector2, land: Vector2, host: Nod
 		"pool_time": st.pool_time,
 		"pool_tick": st.pool_tick,
 		"pool_dps": st.pool_dps,
+		"prox": st.has_flag(&"grenade.prox"),
+		"prox_px": st.param("prox_px", 50.0),
+		"sticky": st.has_flag(&"grenade.sticky"),
+		"sticky_mult": st.param("sticky_mult", 2.0),
+		"cluster": st.has_flag(&"grenade.cluster"),
+		"bomblets": st.param("bomblets", 3.0),
+		"bomblet_pct": st.param("bomblet_pct", 0.35),
+		"bomblet_px": st.param("bomblet_px", 40.0),
+		"bomblet_spread": st.param("bomblet_spread", 80.0),
+		"shrapnel": st.has_flag(&"grenade.shrapnel"),
+		"shards": st.param("shards", 8.0),
+		"shard_px": st.param("shard_px", 140.0),
+		"shard_pct": st.param("shard_pct", 0.30),
+		"pool_scale": st.param("pool_scale", 1.0),
+		"react": st.has_flag(&"grenade.react"),
+		"chain_pct": st.param("chain_pct", 0.4),
+		"chain_px": st.param("chain_px", 60.0),
+		"chain_left": st.param("chain_cap", 3.0),
 	}
 	for i in n:
 		var dest := land
@@ -510,8 +609,25 @@ func _fire_goo(st: WeaponRuntime, origin: Vector2, land: Vector2, host: Node2D) 
 		"pool_dps": st.pool_dps,
 		"slow_remain": st.slow_remain,
 		"stuck_bonus": st.stuck_bonus,
-		"acid": st.acid,
+		"acid": st.acid or st.has_flag(&"goo.acid"),
+		"bounce": st.has_flag(&"goo.bounce"),
+		"bounce_px": st.param("bounce_px", 40.0),
+		"merge": st.has_flag(&"goo.merge"),
+		"merge_max": st.param("merge_max", 150.0),
+		"magnet": st.has_flag(&"goo.magnet"),
+		"magnet_px": st.param("magnet", 40.0),
+		"root": st.has_flag(&"goo.root"),
+		"lagoon": st.has_flag(&"goo.lagoon"),
+		"lagoon_r": st.param("lagoon_r", 100.0),
+		"lagoon_mult": st.param("lagoon_mult", 3.0),
+		"lagoon_t": st.param("lagoon_t", 10.0),
 	}
+	_shots[&"goo"] = int(_shots.get(&"goo", 0)) + 1
+	if st.has_flag(&"goo.hose"):
+		dmg *= st.param("hose_pct", 0.25)
+	if st.has_flag(&"goo.mortar") and int(_shots[&"goo"]) % int(st.param("glob_every", 3.0)) == 0:
+		dmg *= st.param("glob_mult", 3.0)
+		opts["puddle_radius"] = st.param("glob_r", 140.0)
 	for i in n:
 		var dest := land
 		if n > 1:
@@ -527,26 +643,59 @@ func _fire_goo(st: WeaponRuntime, origin: Vector2, land: Vector2, host: Node2D) 
 
 
 func _fire_rain(st: WeaponRuntime) -> void:
-	var n := clampi(st.dart_count, 1, 4)
+	var n := clampi(st.dart_count, 1, 6)
 	var origin := _rain_sat.global_position if _rain_sat else global_position
 	var used: Array[Node2D] = []
 	var dmg := st.damage * Game.buff_damage_mult()
 	for i in n:
 		var t: Node2D
-		if st.homing:
-			t = _strongest_or_nearest(origin, st.attack_range)
-			if t in used:
+		if st.has_flag(&"rain.seek") or st.homing:
+			t = Foes.strongest(origin, st.attack_range, used)
+			if t == null:
 				t = _nearest(origin, st.attack_range, used)
 		else:
 			t = _nearest(origin, st.attack_range, used)
 		if t == null:
 			break
 		used.append(t)
-		ProbeDart.drop(get_tree(), t.global_position, dmg, {
-			"warn": 0.35,
-			"splash": st.splash_radius if st.splash_radius > 8.0 else 28.0,
+		var warn := st.param("warn", 0.35)
+		if st.params.has("warn_set"):
+			warn = st.param("warn_set", 0.25)
+		_shots[&"probe_rain"] = int(_shots.get(&"probe_rain", 0)) + 1
+		var splash := st.splash_radius if st.splash_radius > 8.0 else 40.0
+		var dd := dmg
+		var mega := st.has_flag(&"rain.mega") or st.has_flag(&"rain.meteor")
+		var every := int(st.param("mega_every", 4.0))
+		if st.params.has("mega_every_set"):
+			every = int(st.param("mega_every_set", 3.0))
+		if mega and every > 0 and int(_shots[&"probe_rain"]) % every == 0:
+			dd *= st.param("mega_mult", 3.0)
+			splash = st.param("mega_px", 100.0)
+		var mark := t.global_position
+		if st.has_flag(&"rain.salvo") and n > 1:
+			var move := Vector2.RIGHT
+			if t is CharacterBody2D:
+				var vel := (t as CharacterBody2D).velocity
+				if vel.length_squared() > 4.0:
+					move = vel.normalized()
+			mark = t.global_position + move * st.param("salvo_gap", 50.0) * float(i)
+		if st.has_flag(&"rain.lock") and (t.is_in_group("boss") or (t.has_method("is_elite") and t.is_elite())):
+			dd *= 1.0 + st.param("lock_pct", 0.50)
+		ProbeDart.drop(get_tree(), mark, dd, {
+			"warn": warn,
+			"splash": splash,
 			"crit": st.crit_chance,
-			"uplink": st.uplink,
+			"uplink": st.uplink or st.has_flag(&"rain.uplink"),
+			"ring": st.has_flag(&"rain.ring"),
+			"ring_px": st.param("ring_px", 90.0),
+			"ring_pct": st.param("ring_pct", 0.40),
+			"after": st.has_flag(&"rain.after"),
+			"after_t": st.param("after_t", 1.5),
+			"after_dps": st.param("after_dps", 12.0),
+			"mega": mega and every > 0 and int(_shots[&"probe_rain"]) % every == 0,
+			"meteor": st.has_flag(&"rain.meteor"),
+			"knock": st.param("mega_knock", 100.0) if mega else 0.0,
+			"guide": st.has_flag(&"rain.lead"),
 		})
 
 
@@ -607,7 +756,7 @@ func _sync_saucers() -> void:
 
 
 func _fire_discs(st: WeaponRuntime, origin: Vector2, host: Node2D) -> void:
-	var n := clampi(st.burst_count, 1, 4)
+	var n := clampi(st.burst_count, 1, 6)
 	AudioMgr.play(&"disc_throw", 0.08, -14.0)
 	_play_muzzle(&"disc", host, null, 1.0)
 	Vfx.muzzle_bloom(&"disc", origin)
@@ -618,7 +767,24 @@ func _fire_discs(st: WeaponRuntime, origin: Vector2, host: Node2D) -> void:
 			"life": st.arc_time if st.arc_time > 0.4 else 2.2,
 			"pierce": st.pierce,
 			"radius": st.orbit_radius if st.orbit_radius > 40.0 else PinkDisc.ORBIT_RX,
-			"spin": 4.0,
+			"spin": 4.0 + (0.4 if Game.path_rank(&"disc", &"a") >= 2 else 0.0),
+			"breathe": st.has_flag(&"disc.breathe"),
+			"breathe_lo": st.param("breathe_lo", 140.0),
+			"breathe_hi": st.param("breathe_hi", 270.0),
+			"breathe_t": st.param("breathe_t", 3.0),
+			"drift": st.has_flag(&"disc.drift"),
+			"drift_px": st.param("drift_px", 60.0),
+			"roam": st.has_flag(&"disc.roam"),
+			"roam_px": st.param("roam_px", 350.0),
+			"spin_up": st.has_flag(&"disc.spin"),
+			"spin_pct": st.param("spin_pct", 0.08),
+			"spin_cap": st.param("spin_cap", 0.40),
+			"bounce": st.has_flag(&"disc.bounce"),
+			"rim_knock": st.param("rim_knock", 60.0),
+			"vacuum": st.has_flag(&"disc.vacuum"),
+			"razor": st.has_flag(&"disc.razor"),
+			"crit": st.crit_chance,
+			"crit_mult": st.param("crit_mult", 2.5),
 		})
 
 
@@ -686,7 +852,16 @@ func _status(id: StringName, st: WeaponRuntime) -> Dictionary:
 		s["disintegrate"] = randf() < st.disintegrate_chance
 	if id == &"cryo":
 		s["freeze"] = randf() < st.freeze_chance
+		s["slow"] = 2.0
+	if id == &"probe" and st.has_flag(&"probe.tag"):
+		s["mark"] = randf() < st.mark_chance
 	return s
+
+
+func _pvel() -> Vector2:
+	if Game.player is CharacterBody2D:
+		return (Game.player as CharacterBody2D).velocity
+	return Vector2.ZERO
 
 
 func _nearest(from: Vector2, radius: float, exclude: Array[Node2D] = []) -> Node2D:

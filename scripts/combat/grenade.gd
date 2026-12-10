@@ -20,8 +20,10 @@ var _knock: float = 150.0
 var _pool_time: float = 0.0
 var _pool_tick: float = 0.35
 var _pool_dps: float = 0.0
+var _opts: Dictionary = {}
 var _landed: bool = false
 var _spent: bool = false
+var _sticky: Node2D = null
 var _flash_t: float = 0.0
 var _ball: Sprite2D
 var _glow: Sprite2D
@@ -93,8 +95,13 @@ func _activate(origin: Vector2, dest: Vector2, dmg: float, splash: float, opts: 
 	_to = dest
 	_u = 0.0
 	_air = maxf(float(opts.get("arc", 0.5)), 0.18)
-	_blink_need = maxf(float(opts.get("blink", BLINK)), 0.4)
-	_blink_left = _blink_need
+	_opts = opts.duplicate()
+	_sticky = null
+	var blink := float(opts.get("blink", BLINK))
+	if bool(opts.get("prox", false)):
+		blink = 0.0
+	_blink_need = maxf(blink, 0.0)
+	_blink_left = _blink_need if _blink_need > 0.04 else 0.0
 	_height = 82.0
 	_dmg = dmg
 	_splash = maxf(splash, 24.0)
@@ -125,11 +132,27 @@ func _process(delta: float) -> void:
 			_shadow.global_position = ground + Vector2(0, 8)
 			_shadow.scale = Vector2(0.44, 0.2) * (1.0 - h / 240.0)
 			_shadow.modulate.a = clampf(0.5 - h / 300.0, 0.15, 0.5)
+		if bool(_opts.get("sticky", false)):
+			var hit := Foes.nearest(global_position, 18.0)
+			if hit:
+				_sticky = hit
+				_landed = true
 		if _u >= 1.0:
 			_landed = true
 			global_position = _to
 			if _shadow:
 				_shadow.global_position = _to + Vector2(0, 8)
+		return
+	if _sticky and is_instance_valid(_sticky):
+		global_position = _sticky.global_position
+		_to = global_position
+	if bool(_opts.get("prox", false)):
+		var near := Foes.nearest(global_position, float(_opts.get("prox_px", 50.0)))
+		if near:
+			_detonate()
+			return
+	if _blink_need <= 0.04:
+		_detonate()
 		return
 	_blink_left = maxf(_blink_left - delta, 0.0)
 	var ripe := 1.0 - clampf(_blink_left / maxf(_blink_need, 0.05), 0.0, 1.0)
@@ -153,8 +176,19 @@ func _detonate() -> void:
 	Vfx.grenade_boom(at, _splash)
 	AudioMgr.play(&"grenade_boom", 0.06, -10.0)
 	_splash_damage(at)
+	if bool(_opts.get("cluster", false)):
+		var n := int(_opts.get("bomblets", 3))
+		for i in n:
+			var p := at + Vector2.from_angle(TAU * float(i) / float(n) + randf()) * randf_range(20.0, float(_opts.get("bomblet_spread", 80.0)))
+			Foes.splash(p, float(_opts.get("bomblet_px", 40.0)), _dmg * float(_opts.get("bomblet_pct", 0.35)), at, &"cooked")
+	if bool(_opts.get("shrapnel", false)):
+		var shards := int(_opts.get("shards", 8))
+		for i in shards:
+			var p := at + Vector2.from_angle(TAU * float(i) / float(shards)) * float(_opts.get("shard_px", 140.0)) * 0.45
+			Foes.hit(Foes.nearest(p, 36.0), _dmg * float(_opts.get("shard_pct", 0.3)), at, &"cooked")
 	if _pool_time > 0.04 and _pool_dps > 0.0:
-		EmberPool.drop(get_tree(), at, _splash * 0.9, _pool_time, _pool_tick, _pool_dps)
+		var pr := _splash * 0.9 * float(_opts.get("pool_scale", 1.0))
+		EmberPool.drop(get_tree(), at, pr, _pool_time, _pool_tick, _pool_dps)
 	_release()
 
 
@@ -173,9 +207,26 @@ func _splash_damage(at: Vector2) -> void:
 		if d * d > r2:
 			continue
 		var fall := clampf(1.0 - d / maxf(r, 1.0), 0.35, 1.0)
+		var dmg := _dmg * fall
+		if _sticky == n:
+			dmg *= float(_opts.get("sticky_mult", 2.0))
+		var was_hp := 0.0
+		var hpv: Variant = n.get("hp")
+		if typeof(hpv) == TYPE_FLOAT or typeof(hpv) == TYPE_INT:
+			was_hp = float(hpv)
 		if n.has_method("take_hit"):
-			n.take_hit(_dmg * fall, at, false, &"cooked", {})
+			n.take_hit(dmg, at, false, &"cooked", {})
 		_push(n, at, _knock * fall)
+		if bool(_opts.get("react", false)) and int(_opts.get("chain_left", 3)) > 0:
+			var hpv2: Variant = n.get("hp")
+			var dead := false
+			if typeof(hpv2) == TYPE_FLOAT or typeof(hpv2) == TYPE_INT:
+				dead = float(hpv2) <= 0.01
+			if n.has_method("is_dying"):
+				dead = dead or n.is_dying()
+			if dead and was_hp > 0.0:
+				_opts["chain_left"] = int(_opts.get("chain_left", 3)) - 1
+				Foes.splash(n.global_position, float(_opts.get("chain_px", 60.0)), _dmg * float(_opts.get("chain_pct", 0.4)), at, &"cooked")
 
 
 func _push(n: Node, at: Vector2, force: float) -> void:

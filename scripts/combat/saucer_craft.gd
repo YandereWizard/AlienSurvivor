@@ -17,6 +17,7 @@ var _beam_w: float = 10.0
 var _t: float = 0.0
 var _add: CanvasItemMaterial
 var _blink: float = 0.0
+var _cd_flash: float = 0.0
 
 
 func _ready() -> void:
@@ -57,7 +58,15 @@ func _process(delta: float) -> void:
 	_beam_w = st.beam_width
 	var origin: Vector2 = Game.player.global_position
 	var slot := _slot_offset(st.saucer_count)
+	if st.has_flag(&"saucer.lead") and Game.player is CharacterBody2D:
+		var vel := (Game.player as CharacterBody2D).velocity
+		if vel.length_squared() > 16.0:
+			slot += vel.normalized() * st.param("lead_px", 90.0)
 	var want := origin + slot + Vector2(sin(_t * 1.6 + float(index)) * 4.0, -6.0 + sin(_t * 2.4 + float(index)) * 3.0)
+	if st.has_flag(&"saucer.auto"):
+		var dens := Foes.densest_point(origin, st.param("auto_px", 300.0))
+		if dens.x < 900000.0:
+			want = dens + slot * 0.4
 	global_position = global_position.lerp(want, 1.0 - exp(-delta * 5.5))
 	_shade.global_position = Vector2(global_position.x, origin.y + 10.0)
 	_shade.modulate.a = 0.32
@@ -85,6 +94,9 @@ func _slot_offset(count: int) -> Vector2:
 		return Vector2(-26.0, -44.0)
 	if n == 2:
 		return Vector2(-28.0 if index == 0 else 28.0, -42.0)
+	if n >= 5:
+		var ang := TAU * float(index) / float(n) - PI * 0.5
+		return Vector2.from_angle(ang) * 48.0 + Vector2(0, -40)
 	match index:
 		0:
 			return Vector2(0.0, -54.0)
@@ -111,13 +123,23 @@ func _nearest(radius: float) -> Node2D:
 
 
 func _fire(st: WeaponRuntime, target: Node2D) -> void:
-	_beam_on = 0.16
+	_beam_on = 1.2 if st.has_flag(&"saucer.sun") else 0.16
 	_aim = target.global_position
 	AudioMgr.play(&"zap_shot", 0.1, -14.0, 0.7)
+	if st.has_flag(&"saucer.flash"):
+		_cd_flash = float(get_meta("flash_cd", 0.0)) - 0.016
+		if _cd_flash <= 0.0:
+			set_meta("flash_cd", st.param("flash_cd", 5.0))
+			_beam_w = st.param("flash_px", 120.0)
+			_beam_on = st.param("flash_t", 0.5)
+		else:
+			set_meta("flash_cd", _cd_flash)
 	var half := _beam_w * 0.5
 	var foot := Vector2(global_position.x, _aim.y)
 	foot.x = lerpf(global_position.x, _aim.x, 0.85)
 	var dmg := st.damage * Game.buff_damage_mult()
+	if st.has_flag(&"saucer.flash") and _beam_w > 80.0:
+		dmg *= st.param("flash_mult", 3.0)
 	var hit_any := false
 	for n in get_tree().get_nodes_in_group("enemies"):
 		if n == null or not is_instance_valid(n):
@@ -136,10 +158,19 @@ func _fire(st: WeaponRuntime, target: Node2D) -> void:
 		var hpv: Variant = n.get("hp")
 		if (typeof(hpv) == TYPE_FLOAT or typeof(hpv) == TYPE_INT) and float(hpv) <= dmg + 0.01 and not n.is_in_group("boss"):
 			lethal = true
+		if st.has_flag(&"saucer.harvest") and not Foes.is_boss(n):
+			var mxv: Variant = n.get("max_hp")
+			var hpv2: Variant = n.get("hp")
+			if (typeof(mxv) == TYPE_FLOAT or typeof(mxv) == TYPE_INT) and (typeof(hpv2) == TYPE_FLOAT or typeof(hpv2) == TYPE_INT) and float(mxv) > 0.0 and float(hpv2) / float(mxv) <= 0.20:
+				_abduct(n, st)
+				continue
 		if lethal and st.abduct_on_kill and randf() < st.abduct_chance:
 			_abduct(n, st)
 		elif n.has_method("take_hit"):
-			n.take_hit(dmg, foot, false, &"cooked", {})
+			var status := {}
+			if st.has_flag(&"saucer.tractor"):
+				status["slow"] = 1.0
+			n.take_hit(dmg, foot, false, &"cooked", status)
 	_drop_scorch(foot, st)
 	if hit_any:
 		Vfx.sparks(foot, 3)
@@ -175,7 +206,11 @@ func _drop_scorch(at: Vector2, st: WeaponRuntime) -> void:
 		parent = get_parent()
 	parent.add_child(s)
 	s.global_position = at + Vector2(0, 6)
-	var life := 0.35 if not st.linger_burn else 1.4
+	var life := 0.35
+	if st.linger_burn or st.has_flag(&"saucer.scorch"):
+		life = st.param("scorch_t", 2.0)
+	if st.has_flag(&"saucer.sun"):
+		life = st.param("sun_t", 3.0)
 	var tw := s.create_tween()
 	tw.tween_property(s, "modulate:a", 0.0, life)
 	tw.tween_callback(s.queue_free)

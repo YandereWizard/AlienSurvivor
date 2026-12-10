@@ -31,6 +31,9 @@ var _trail: Line2D
 var _smear: Line2D
 var _sparkles: Array[Sprite2D] = []
 var _add: CanvasItemMaterial
+var _opts: Dictionary = {}
+var _spin_bonus: float = 0.0
+var _last_hit: float = 0.0
 
 
 static func launch(tree: SceneTree, origin: Vector2, ang: float, dmg: float, opts: Dictionary = {}) -> PinkDisc:
@@ -145,6 +148,9 @@ func _activate(origin: Vector2, ang: float, dmg: float, opts: Dictionary) -> voi
 	_life = float(opts.get("life", 2.2))
 	_dmg = dmg
 	_pierce = int(opts.get("pierce", 2))
+	_opts = opts.duplicate()
+	_spin_bonus = 0.0
+	_last_hit = 0.0
 	_spent = false
 	_hit.clear()
 	_t = 0.0
@@ -174,6 +180,20 @@ func _physics_process(delta: float) -> void:
 	var ry := rx * ORBIT_RATIO
 	var host := Game.player
 	var center := host.global_position if host and is_instance_valid(host) else global_position
+	if bool(_opts.get("breathe", false)):
+		var period := maxf(float(_opts.get("breathe_t", 3.0)), 0.4)
+		var u := 0.5 + 0.5 * sin(_t * TAU / period)
+		_goal_r = lerpf(float(_opts.get("breathe_lo", 140.0)), float(_opts.get("breathe_hi", 270.0)), u)
+	if bool(_opts.get("drift", false)) and host is CharacterBody2D:
+		var vel := (host as CharacterBody2D).velocity
+		if vel.length_squared() > 16.0:
+			center += vel.normalized() * float(_opts.get("drift_px", 60.0))
+	if bool(_opts.get("roam", false)):
+		var dens := Foes.densest_point(center, float(_opts.get("roam_px", 350.0)))
+		if dens.x < 900000.0:
+			center = center.lerp(dens, 0.35)
+	if bool(_opts.get("spin_up", false)) and _t - _last_hit > float(_opts.get("spin_reset", 1.5)):
+		_spin_bonus = 0.0
 	var c := cos(_ang)
 	var s := sin(_ang)
 	global_position = center + Vector2(c * rx, s * ry)
@@ -231,8 +251,22 @@ func _on_body(body: Node) -> void:
 	if body.has_method("is_targetable") and not body.is_targetable():
 		return
 	_hit.append(body)
+	_last_hit = _t
+	var dmg := _dmg
+	if bool(_opts.get("spin_up", false)):
+		_spin_bonus = minf(_spin_bonus + float(_opts.get("spin_pct", 0.08)), float(_opts.get("spin_cap", 0.40)))
+		dmg *= 1.0 + _spin_bonus
+	if bool(_opts.get("razor", false)) and randf() < float(_opts.get("crit", 0.2)):
+		dmg *= float(_opts.get("crit_mult", 2.5))
+		Vfx.explosion(global_position, 0.4, Color(1.0, 0.55, 0.85))
 	if body.has_method("take_hit"):
-		body.take_hit(_dmg, global_position, false, &"electric", {})
+		body.take_hit(dmg, global_position, false, &"electric", {})
+	if bool(_opts.get("bounce", false)):
+		Knock.apply(body, (body.global_position - global_position).normalized() * float(_opts.get("rim_knock", 60.0)))
+	if bool(_opts.get("vacuum", false)):
+		for g in get_tree().get_nodes_in_group("xp_gem"):
+			if g is Node2D and global_position.distance_squared_to(g.global_position) < 36.0 * 36.0:
+				g.global_position = g.global_position.move_toward(Game.player.global_position if Game.player else g.global_position, 40.0)
 	Vfx.disc_spark(global_position)
 	AudioMgr.play(&"disc_hit", 0.1, -12.0)
 	_pierce -= 1

@@ -128,6 +128,11 @@ func _splat() -> void:
 		if n.has_method("take_hit"):
 			n.take_hit(_dmg, at, false, &"cooked", {})
 	GooPuddle.drop(get_tree(), at, _opts)
+	if bool(_opts.get("bounce", false)) and not bool(_opts.get("bounced", false)):
+		var nxt := _opts.duplicate()
+		nxt["bounced"] = true
+		var bounce := at + Vector2.from_angle(randf() * TAU) * float(_opts.get("bounce_px", 40.0))
+		GooPuddle.drop(get_tree(), bounce, nxt)
 	_release()
 
 
