@@ -127,7 +127,7 @@ func _refresh_weapon_row() -> void:
 	var sig := "%s:%d:%d" % [String(Game.run_main), Game.owned_weapon_count(), Game.extra_weapon_count()]
 	for id in Game.run_loadout.keys():
 		if Game.owns_weapon(id):
-			sig += "|%s" % String(id)
+			sig += "|%s:%d:%s" % [String(id), Game.weapon_level(id), str(Game.has_epic(id))]
 	if sig == _wep_sig:
 		return
 	_wep_sig = sig
@@ -164,6 +164,23 @@ func _refresh_weapon_row() -> void:
 			star.add_theme_constant_override("outline_size", 3)
 			star.position = Vector2(14, -8)
 			cell.add_child(star)
+		var grid := HBoxContainer.new()
+		grid.position = Vector2(0, 26)
+		grid.add_theme_constant_override("separation", 2)
+		var data := WeaponCatalog.get_data(id)
+		if data:
+			for p in data.paths:
+				var col := VBoxContainer.new()
+				col.add_theme_constant_override("separation", 1)
+				var r := Game.path_rank(id, p.id)
+				for t in 5:
+					var d := ColorRect.new()
+					d.custom_minimum_size = Vector2(3, 3)
+					d.color = p.color if t < r else Color(0.2, 0.25, 0.32, 0.8)
+					col.add_child(d)
+				grid.add_child(col)
+		cell.custom_minimum_size = Vector2(28, 44)
+		cell.add_child(grid)
 		_wep_row.add_child(cell)
 
 

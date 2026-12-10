@@ -71,14 +71,20 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 	var tag := Label.new()
 	if bool(offer.get("is_epic", false)):
 		tag.text = "EPIC  ·  BONUS"
+	elif bool(offer.get("is_crate", false)):
+		tag.text = "WEAPON CRATE  ·  EXTRAS %d/3" % int(offer.get("extras", 0))
 	elif bool(offer.get("is_new", false)):
 		tag.text = "NEW WEAPON"
-	elif StringName(offer.get("id", &"")) == &"heal":
-		tag.text = "HEAL"
+	elif StringName(offer.get("id", &"")) == &"heal" or bool(offer.get("is_snack", false)):
+		tag.text = "SNACK BREAK"
 	else:
 		var wlv := int(offer.get("weapon_level", offer.get("from", 0)))
 		var cap := int(offer.get("weapon_cap", 6))
-		tag.text = "%s  %d/%d" % [String(offer.get("weapon_name", "")).to_upper(), wlv, cap]
+		var letter := String(offer.get("path_letter", ""))
+		if letter != "":
+			tag.text = "%s  %s%d  %d/%d" % [String(offer.get("weapon_name", "")).to_upper(), letter, int(offer.get("next", 1)), wlv, cap]
+		else:
+			tag.text = "%s  %d/%d" % [String(offer.get("weapon_name", "")).to_upper(), wlv, cap]
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.add_theme_font_size_override("font_size", 13)
 	col.add_child(tag)
@@ -114,12 +120,14 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override("font_size", 14)
 	col.add_child(body)
-	if StringName(offer.get("id", &"")) == &"zapper" and StringName(offer.get("path_id", &"")) == &"stun":
+	if StringName(offer.get("id", &"")) == &"zapper" and StringName(offer.get("path_id", &"")) == &"c":
 		col.add_child(_charge_chip(offer, accent))
 
 	b.add_child(col)
 	if bool(offer.get("is_epic", false)):
 		_paint_epic_card(b)
+	elif bool(offer.get("keystone", false)):
+		_paint_keystone(b)
 	b.pressed.connect(_pick.bind(offer))
 	b.mouse_entered.connect(func() -> void:
 		if not is_instance_valid(b):
@@ -271,6 +279,26 @@ func _epic_banner() -> Panel:
 	lab.add_theme_color_override("font_color", Color("F3C75E"))
 	wrap.add_child(lab)
 	return wrap
+
+
+func _paint_keystone(b: Button) -> void:
+	var n := StyleBoxFlat.new()
+	n.bg_color = Color("25354C")
+	n.border_color = Color("F3C75E")
+	n.border_width_left = 3
+	n.border_width_top = 3
+	n.border_width_right = 3
+	n.border_width_bottom = 3
+	n.corner_radius_top_left = 12
+	n.corner_radius_top_right = 12
+	n.corner_radius_bottom_left = 12
+	n.corner_radius_bottom_right = 12
+	var h := n.duplicate() as StyleBoxFlat
+	h.bg_color = Color("314560")
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", h)
+	b.add_theme_stylebox_override("pressed", h)
+	b.add_theme_stylebox_override("focus", h)
 
 
 func _paint_epic_card(b: Button) -> void:
