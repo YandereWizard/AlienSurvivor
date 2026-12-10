@@ -6,6 +6,8 @@ extends Resource
 @export var id: StringName = &"zapper"
 @export var display_name: String = "Zapper"
 @export var blurb: String = "A tiny teal pistol."
+@export var enabled: bool = true
+@export var exclusive_group: StringName = &""
 @export var projectile_scene: String = "res://scenes/entities/bolt.tscn"
 @export var hold_sprite: String = ""
 @export var emitter_sprite: String = ""

@@ -31,10 +31,28 @@ func upgrade_icon(id: StringName, path_id: StringName = &"", is_new: bool = fals
 		return ICON_DIR + "heal.png"
 	if is_new or path_id == &"":
 		return ICON_DIR + "%s.png" % String(id)
+	var alias := _path_icon_alias(id, path_id)
+	if alias != "" and ResourceLoader.exists(ICON_DIR + alias + ".png"):
+		return ICON_DIR + alias + ".png"
 	var specific := ICON_DIR + "%s_%s.png" % [String(id), String(path_id)]
 	if ResourceLoader.exists(specific):
 		return specific
 	return ICON_DIR + "%s.png" % String(id)
+
+
+func _path_icon_alias(id: StringName, path_id: StringName) -> String:
+	var key := "%s:%s" % [String(id), String(path_id)]
+	var map := {
+		"zapper:a": "zapper_targets", "zapper:b": "zapper_damage", "zapper:c": "zapper_stun",
+		"probe:a": "probe_drones", "probe:b": "probe_damage", "probe:c": "probe_mark",
+		"grenade:a": "grenade_barrage", "grenade:b": "grenade_blast", "grenade:c": "grenade_trigger",
+		"cryo:a": "cryo_pierce", "cryo:b": "cryo_damage", "cryo:c": "cryo_freeze",
+		"disc:a": "disc_volley", "disc:b": "disc_orbit", "disc:c": "disc_edge",
+		"goo:a": "goo_splatter", "goo:b": "goo_gloop", "goo:c": "goo_stickier",
+		"probe_rain:a": "probe_rain_volley", "probe_rain:b": "probe_rain_impact", "probe_rain:c": "probe_rain_homing",
+		"saucer:a": "saucer_squadron", "saucer:b": "saucer_beam", "saucer:c": "saucer_abduct",
+	}
+	return String(map.get(key, ""))
 
 
 func upgrade_accent(id: StringName) -> Color:
@@ -95,6 +113,8 @@ var active_buffs: Dictionary = {} ## StringName -> remaining seconds
 var _magnet_chime: int = 0
 var ufo_active: bool = false
 var active_boss_name: String = ""
+var run_seed: int = 0
+var offers_seen: int = 0
 
 
 func _ready() -> void:
@@ -149,6 +169,8 @@ func start_run(level_id: StringName = &"") -> void:
 	if not WeaponCatalog.picker_ids().has(run_main) or WeaponCatalog.get_data(run_main) == null:
 		run_main = &"zapper"
 	run_loadout = {run_main: WeaponCatalog.blank_entry(run_main)}
+	run_seed = randi()
+	offers_seen = 0
 	run_xp = 0.0
 	run_level = 1
 	pending_level_ups = 0
@@ -327,11 +349,14 @@ func can_own_new_weapon() -> bool:
 
 func apply_offer(offer: Dictionary) -> void:
 	var id: StringName = offer.get("id", &"")
-	if id == &"heal":
+	if id == &"heal" or bool(offer.get("is_snack", false)):
 		if player and player.has_method("heal"):
-			player.heal(1.0)
+			var mx := float(player.max_hp) if player is Pebble9 else 5.0
+			player.heal(mx * 0.25)
 		return
-	if bool(offer.get("is_new", false)):
+	if bool(offer.get("is_new", false)) or bool(offer.get("is_crate", false)):
+		if id == &"" or id == &"crate":
+			return
 		if id != run_main and not can_own_new_weapon() and not owns_weapon(id):
 			return
 		run_loadout[id] = WeaponCatalog.blank_entry(id)
@@ -340,9 +365,6 @@ func apply_offer(offer: Dictionary) -> void:
 			return
 		var ev: Dictionary = run_loadout[id]
 		ev["epic"] = true
-		var epic_data := WeaponCatalog.epic_of(id)
-		if epic_data and epic_data.counts_as_pick:
-			ev["picks"] = int(ev.get("picks", weapon_level(id))) + 1
 		run_loadout[id] = ev
 	else:
 		var path_id: StringName = offer.get("path_id", &"")
@@ -361,7 +383,10 @@ func apply_offer(offer: Dictionary) -> void:
 			var pth := data.path_by_id(path_id)
 			if pth:
 				cap = pth.max_rank
-		var nxt := int(offer.get("next", path_rank(id, path_id) + 1))
+		var cur := path_rank(id, path_id)
+		var nxt := int(offer.get("next", cur + 1))
+		if nxt != cur + 1:
+			nxt = cur + 1
 		paths[String(path_id)] = mini(nxt, cap)
 		e["paths"] = paths
 		e["picks"] = weapon_level(id)
@@ -370,94 +395,164 @@ func apply_offer(offer: Dictionary) -> void:
 		player.rebuild_arsenal()
 
 
+func _crate_candidates() -> Array[StringName]:
+	var owned_groups: Dictionary = {}
+	for oid in run_loadout.keys():
+		if not owns_weapon(oid):
+			continue
+		var od := WeaponCatalog.get_data(oid)
+		if od and od.exclusive_group != &"":
+			owned_groups[String(od.exclusive_group)] = true
+	var out: Array[StringName] = []
+	for id in WeaponCatalog.offer_ids():
+		if owns_weapon(id) or id == run_main:
+			continue
+		var d := WeaponCatalog.get_data(id)
+		if d == null or not d.enabled:
+			continue
+		if d.exclusive_group != &"" and owned_groups.has(String(d.exclusive_group)):
+			continue
+		out.append(id)
+	return out
+
+
+func _epic_card(id: StringName, data: WeaponData, epic: WeaponEpic) -> Dictionary:
+	return {
+		"id": id,
+		"is_new": false,
+		"is_epic": true,
+		"path_id": &"epic",
+		"from": 0,
+		"next": 1,
+		"title": epic.display_name,
+		"body": epic.blurb + "  (" + epic.req_line() + ")",
+		"icon": upgrade_icon(id, &"", true),
+		"accent": Color("F3C75E"),
+		"weapon_name": data.display_name,
+		"tree_name": epic.display_name,
+		"weapon_level": weapon_level(id),
+		"weapon_cap": data.max_path_sum,
+		"max_rank": 5,
+	}
+
+
+func _tier_card(id: StringName, data: WeaponData, p: WeaponPath, r: int, epic: WeaponEpic) -> Dictionary:
+	var hint := ""
+	if epic and not has_epic(id):
+		hint = "Needs " + epic.req_line() + " — %d of 6 picks" % weapon_level(id)
+	var accent := p.color if p.color.a > 0.0 else upgrade_accent(id)
+	var t := p.tier_at(r + 1)
+	return {
+		"id": id,
+		"is_new": false,
+		"is_epic": false,
+		"path_id": p.id,
+		"from": r,
+		"next": r + 1,
+		"title": p.display_name,
+		"body": p.line_for(r),
+		"icon": upgrade_icon(id, p.id, false),
+		"accent": accent,
+		"weapon_name": data.display_name,
+		"tree_name": (t.display_name if t else p.display_name),
+		"path_letter": p.letter,
+		"weapon_level": weapon_level(id),
+		"weapon_cap": data.max_path_sum,
+		"max_rank": p.max_rank,
+		"epic_hint": hint,
+		"keystone": r + 1 >= 4,
+	}
+
+
+func _snack_card() -> Dictionary:
+	return {
+		"id": &"heal",
+		"is_new": false,
+		"is_snack": true,
+		"path_id": &"",
+		"from": 0,
+		"next": 0,
+		"title": "Snack Break",
+		"body": "Restore 25% HP. Always useful.",
+		"icon": upgrade_icon(&"heal"),
+		"accent": upgrade_accent(&"heal"),
+	}
+
+
 func build_offers() -> Array[Dictionary]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([run_seed, offers_seen])
+	offers_seen += 1
+	var cards: Array[Dictionary] = []
+	# 1) Epic pin — at most one, never random, until picked.
+	for id in WeaponCatalog.offer_ids():
+		if not owns_weapon(id):
+			continue
+		var data := WeaponCatalog.get_data(id)
+		var epic := WeaponCatalog.epic_of(id)
+		if data and epic and not has_epic(id) and epic.met(run_loadout[id].get("paths", {})):
+			cards.append(_epic_card(id, data, epic))
+			break
+	# 2) Uniform pool: next tiers + one crate.
 	var pool: Array[Dictionary] = []
-	var slots_left := can_own_new_weapon()
 	for id in WeaponCatalog.offer_ids():
 		var data := WeaponCatalog.get_data(id)
-		if data == null:
+		if data == null or not owns_weapon(id):
 			continue
-		if not owns_weapon(id):
-			if slots_left:
-				pool.append({
-					"id": id,
-					"is_new": true,
-					"path_id": &"",
-					"next": 0,
-					"from": 0,
-					"title": data.display_name,
-					"body": data.blurb,
-					"icon": upgrade_icon(id, &"", true),
-					"accent": upgrade_accent(id),
-				})
-			continue
-		var epic := WeaponCatalog.epic_of(id)
-		if epic and not has_epic(id) and epic.met(run_loadout[id].get("paths", {})):
-			pool.append({
-				"id": id,
-				"is_new": false,
-				"is_epic": true,
-				"path_id": &"epic",
-				"from": 0,
-				"next": 1,
-				"title": epic.display_name,
-				"body": epic.blurb + "  (" + epic.req_line() + ")",
-				"icon": upgrade_icon(id, &"", true),
-				"accent": Color("C9A0FF"),
-				"weapon_name": data.display_name,
-				"tree_name": epic.display_name,
-				"weapon_level": weapon_level(id),
-				"weapon_cap": data.max_path_sum,
-				"max_rank": 5,
-			})
 		if weapon_level(id) >= data.max_path_sum:
 			continue
+		var epic := WeaponCatalog.epic_of(id)
 		for p in data.paths:
 			if p == null:
 				continue
 			var r := path_rank(id, p.id)
 			if r >= p.max_rank:
 				continue
-			var hint := ""
-			if epic and not has_epic(id):
-				hint = "Epic locked · " + epic.req_line()
-			pool.append({
-				"id": id,
-				"is_new": false,
-				"is_epic": false,
-				"path_id": p.id,
-				"from": r,
-				"next": r + 1,
-				"title": p.display_name,
-				"body": p.line_for(r),
-				"icon": upgrade_icon(id, p.id, false),
-				"accent": upgrade_accent(id),
-				"weapon_name": data.display_name,
-				"tree_name": p.display_name,
-				"weapon_level": weapon_level(id),
-				"weapon_cap": data.max_path_sum,
-				"max_rank": p.max_rank,
-				"epic_hint": hint,
-			})
-	pool.shuffle()
-	var out: Array[Dictionary] = []
-	for o in pool:
-		out.append(o)
-		if out.size() >= 3:
-			break
-	while out.size() < 3:
-		out.append({
-			"id": &"heal",
-			"is_new": false,
+			pool.append(_tier_card(id, data, p, r, epic))
+	if can_own_new_weapon():
+		pool.append({
+			"id": &"crate",
+			"is_new": true,
+			"is_crate": true,
 			"path_id": &"",
-			"from": 0,
 			"next": 0,
-			"title": "Emergency Patch",
-			"body": "Restore 1 helmet pip. Always useful.",
+			"from": 0,
+			"title": "Weapon Crate",
+			"body": "Unwrap a random extra weapon.",
 			"icon": upgrade_icon(&"heal"),
-			"accent": upgrade_accent(&"heal"),
+			"accent": Color("F3C75E"),
+			"extras": extra_weapon_count(),
 		})
-	return out
+	# Fisher–Yates with seeded rng.
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: Dictionary = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+	while cards.size() < 3 and not pool.is_empty():
+		var nxt: Dictionary = pool.pop_back()
+		# Don't duplicate an already-pinned Epic weapon's random copy.
+		if bool(nxt.get("is_epic", false)):
+			continue
+		cards.append(nxt)
+	for i in cards.size():
+		if bool(cards[i].get("is_crate", false)):
+			var cand := _crate_candidates()
+			if cand.is_empty():
+				cards[i] = _snack_card()
+			else:
+				var pick: StringName = cand[rng.randi_range(0, cand.size() - 1)]
+				var wd := WeaponCatalog.get_data(pick)
+				cards[i]["id"] = pick
+				cards[i]["title"] = "Weapon Crate"
+				cards[i]["tree_name"] = wd.display_name if wd else String(pick)
+				cards[i]["body"] = (wd.display_name + " — " + wd.blurb) if wd else "A new extra weapon."
+				cards[i]["icon"] = upgrade_icon(pick, &"", true)
+				cards[i]["weapon_name"] = wd.display_name if wd else String(pick)
+				cards[i]["extras"] = extra_weapon_count()
+	while cards.size() < 3:
+		cards.append(_snack_card())
+	return cards
 
 
 func award_meta_from_run() -> void:

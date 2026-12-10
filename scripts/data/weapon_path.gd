@@ -2,8 +2,10 @@ class_name WeaponPath
 extends Resource
 ## One of three per-weapon upgrade tracks. Rank 0–`max_rank` (five tiers).
 
-@export var id: StringName = &"damage"
+@export var id: StringName = &"a"
 @export var display_name: String = "More Damage"
+@export var letter: String = "A"
+@export var color: Color = Color("51BFB4")
 @export var max_rank: int = 5
 @export var per_rank: float = 1.0
 @export var card_line: String = "+1"
@@ -62,7 +64,7 @@ static func charge_label(rank: int) -> String:
 
 
 static func blink_seconds(rank: int) -> float:
-	return lerpf(1.2, 0.4, float(clampi(rank, 0, 6)) / 6.0)
+	return lerpf(1.2, 0.4, float(clampi(rank, 0, 5)) / 5.0)
 
 
 static func blink_label(rank: int) -> String:

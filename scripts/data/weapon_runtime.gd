@@ -48,4 +48,21 @@ var linger_burn: bool = false
 var abduct_on_kill: bool = false
 var abduct_chance: float = 0.0
 var flags: Dictionary = {}
+var params: Dictionary = {}
 var is_main: bool = false
+var picks: int = 0
+var shot_index: int = 0
+
+
+func has_flag(f: StringName) -> bool:
+	return bool(flags.get(String(f), false))
+
+
+func param(key: String, default: float = 0.0) -> float:
+	return float(params.get(key, default))
+
+
+func epic_scale() -> float:
+	if not is_main or Tuning.data == null:
+		return 1.0
+	return Tuning.data.epic_main_damage_mult

@@ -127,12 +127,15 @@ extends Resource
 @export var director_elite_bonus: float = 0.14
 
 @export_group("Weapon Progression")
-@export var main_weapon_damage_mult: float = 1.3
-@export var extra_weapon_damage_mult: float = 0.82
-@export var main_tier_scale: float = 0.7
-@export var extra_tier_scale: float = 1.28
+@export var main_weapon_damage_mult: float = 2.4
+@export var extra_weapon_damage_mult: float = 1.0
+@export var main_tier_scale: float = 1.0
+@export var extra_tier_scale: float = 1.0
+@export var epic_main_damage_mult: float = 0.75
 @export var weapon_pick_cap: int = 6
 @export var path_tier_count: int = 5
+## MAIN damage multiplier by picks 0..6 (doc §7).
+@export var main_dmg_curve: PackedFloat32Array = PackedFloat32Array([2.40, 2.00, 1.65, 1.35, 1.10, 0.95, 0.90])
 
 @export_group("XP")
 @export var xp_base: float = 6.0
