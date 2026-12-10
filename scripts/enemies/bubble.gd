@@ -176,7 +176,11 @@ func _paint(spr: Sprite2D, layer: int, sc: float, alpha: float = 1.0) -> void:
 	if ResourceLoader.exists(path):
 		spr.texture = load(path) as Texture2D
 	spr.scale = Vector2.ONE * sc * 0.72
-	spr.modulate = Color(1, 1, 1, alpha)
+	# Mint-shift the cyan layer so electric-blue XP gems don't read as soap.
+	if layer == 1:
+		spr.modulate = Color(0.78, 1.08, 0.86, alpha)
+	else:
+		spr.modulate = Color(1, 1, 1, alpha)
 	spr.visible = true
 
 
@@ -184,7 +188,7 @@ func is_targetable() -> bool:
 	return not _dead and _iframes <= 0.0
 
 
-func abduct() -> void:
+func abduct(instant: bool = false) -> void:
 	if _dead or _abducted:
 		return
 	_abducted = true
@@ -196,6 +200,10 @@ func abduct() -> void:
 			xp += d.xp_value
 	Game.add_run_xp(float(maxi(xp, 6)))
 	Game.register_kill()
+	set_physics_process(false)
+	if instant:
+		_die()
+		return
 	AudioMgr.play_at(&"beam", global_position, 0.08, -8.0)
 	AudioMgr.play_bubble_pop(layers_left)
 	Vfx.sparks(global_position, 4)

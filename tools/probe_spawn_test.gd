@@ -46,7 +46,7 @@ func _orbit_check(errors: PackedStringArray) -> void:
 	if ars == null or ars._probe_drones.is_empty():
 		return
 	_ok(errors, is_equal_approx(ars.ORBIT_R, 120.0), "base orbit radius 120")
-	_ok(errors, is_equal_approx(WeaponCatalog.resolve(&"probe").orbit_speed, 2.8), "orbit spin 2.8 rad/s")
+	_ok(errors, is_equal_approx(WeaponCatalog.resolve(&"probe").orbit_speed, 1.4), "orbit spin 1.4 rad/s")
 	_ok(errors, ars._probe_drones[0].top_level, "drone is top_level (not player-facing child)")
 
 
@@ -82,7 +82,7 @@ func _orbit_sim(errors: PackedStringArray) -> void:
 			flipped_v = true
 	var deg := absf(unwrapped) * 180.0 / PI
 	_ok(errors, not flipped_v, "drone never flip_v")
-	_ok(errors, deg > 300.0, "orbit angle over 2s >300° (got %.1f)" % deg)
+	_ok(errors, deg > 150.0, "orbit angle over 2s >150° (got %.1f)" % deg)
 	_ok(errors, dist_err <= 8.0, "distance ≈ radius %s ±8 (max err %.1f)" % [str(rad), dist_err])
 	_ok(errors, max_rot <= 0.3, "global_rotation within ±0.3 rad (got %.3f)" % max_rot)
 	print("  ok  orbit 2s deg=%.1f r=%.1f dist_err=%.2f rot=%.3f samples=%d" % [deg, rad, dist_err, max_rot, n])

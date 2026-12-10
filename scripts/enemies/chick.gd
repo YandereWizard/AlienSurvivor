@@ -8,6 +8,11 @@ const RUN := [
 	"res://art/characters/chick/run_2.png",
 ]
 const SHADOW := "res://art/vfx/shadow.png"
+## Old take_hit wrote 160 px/s into `_knock` and added it to velocity every
+## physics frame (the soap launch bug), decaying at only 680/s with no cap.
+const KNOCK_HIT := 140.0
+const KNOCK_MAX := 200.0
+const KNOCK_DECAY := 900.0
 
 var data: EnemyData
 var hp: float = 6.0
@@ -17,6 +22,7 @@ var _iframes: float = 0.0
 var _flash: float = 0.0
 var _touch_cd: float = 0.0
 var _knock: Vector2 = Vector2.ZERO
+var _walk: Vector2 = Vector2.ZERO
 var _frame_t: float = 0.0
 var _frame: int = 0
 var _on_out: Callable
@@ -101,16 +107,31 @@ func is_elite() -> bool:
 	return false
 
 
+func _nudge(from: Vector2, impulse: float) -> void:
+	var dir := global_position - from
+	if dir.length_squared() < 0.0001:
+		dir = Vector2.RIGHT.rotated(randf() * TAU)
+	else:
+		dir = dir.normalized()
+	_knock = dir * minf(impulse, KNOCK_MAX)
+
+
 func apply_knockback(impulse: Vector2) -> void:
-	_knock += impulse
+	if impulse.length_squared() < 0.0001:
+		return
+	_knock = (_knock + impulse).limit_length(KNOCK_MAX)
 
 
-func abduct() -> void:
+func abduct(instant: bool = false) -> void:
 	if _dead or _abducted:
 		return
 	_abducted = true
 	_iframes = 9.0
 	_award()
+	set_physics_process(false)
+	if instant:
+		_die()
+		return
 	AudioMgr.play_at(&"beam", global_position, 0.08, -8.0)
 	AudioMgr.play_at(&"chicken_cluck", global_position, 0.1, -8.0)
 	Vfx.sparks(global_position, 3)
@@ -126,7 +147,7 @@ func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: Str
 		return
 	hp = maxf(hp - amount, 0.0)
 	_flash = 0.05
-	_knock = (global_position - from).normalized() * 160.0
+	_nudge(from, KNOCK_HIT)
 	Vfx.damage_number(global_position + Vector2(0, -10), amount, false)
 	Vfx.sparks(global_position, 2)
 	if hp > 0.0:
@@ -198,8 +219,11 @@ func _physics_process(delta: float) -> void:
 		if wish.length_squared() > 4.0:
 			wish = wish.normalized()
 		wish = wish.rotated(sin(Time.get_ticks_msec() * 0.012 + float(get_instance_id() % 17)) * 0.45)
-	velocity = velocity.move_toward(wish * spd, 520.0 * delta) + _knock
-	_knock = _knock.move_toward(Vector2.ZERO, 680.0 * delta)
+	_walk = _walk.move_toward(wish * spd, 520.0 * delta)
+	_knock = _knock.move_toward(Vector2.ZERO, KNOCK_DECAY * delta)
+	if _knock.length() > KNOCK_MAX:
+		_knock = _knock.limit_length(KNOCK_MAX)
+	velocity = _walk + _knock
 	move_and_slide()
 	if _body and wish.x != 0.0:
 		_body.flip_h = wish.x < 0.0

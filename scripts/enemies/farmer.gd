@@ -293,7 +293,7 @@ func is_dying() -> bool:
 	return _dying
 
 
-func abduct() -> void:
+func abduct(instant: bool = false) -> void:
 	if _dying:
 		return
 	_dying = true
@@ -306,6 +306,9 @@ func abduct() -> void:
 			v = float(data.xp_value)
 		Game.add_run_xp(v)
 	Game.register_kill()
+	if instant:
+		_rest()
+		return
 	AudioMgr.play_at(&"beam", global_position, 0.08, -8.0)
 	AudioMgr.play_at(&"cow_moo", global_position, 0.12, -10.0)
 	Vfx.sparks(global_position, 5)

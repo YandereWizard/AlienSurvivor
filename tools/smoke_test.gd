@@ -830,6 +830,13 @@ func _run() -> void:
 	_check(errors, FileAccess.get_file_as_string("res://scripts/enemies/chicken_boss.gd").find("_fade_glyph") >= 0, "cluck hop glyph fades instead of vanishing")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/player/arsenal.gd").find("_fire_grenades") >= 0 and FileAccess.get_file_as_string("res://scripts/player/arsenal.gd").find("_fire_discs") >= 0, "arsenal fires grenades + discs")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/player/arsenal.gd").find("ORBIT_R := 120") >= 0, "probe orbit radius 120")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/player/arsenal.gd").find("ORBIT_SPIN := 1.4") >= 0, "probe orbit spin 1.4")
+	_check(errors, is_equal_approx(WeaponCatalog.resolve(&"probe").orbit_speed, 1.4), "probe catalog orbit_speed 1.4")
+	_check(errors, is_equal_approx(Chick.KNOCK_HIT, 140.0) and is_equal_approx(Chick.KNOCK_MAX, 200.0) and is_equal_approx(Chick.KNOCK_DECAY, 900.0), "chick knock 140/200/900")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/enemies/chick.gd").find("velocity.move_toward(wish * spd, 520.0 * delta) + _knock") < 0, "chick knock not stacked onto velocity")
+	_check(errors, is_equal_approx(XpGem.SCALE, 0.43) and is_equal_approx(XpGem.PULSE, 0.07) and is_equal_approx(XpGem.PULSE_PERIOD, 1.2), "XP gem scale 0.43 pulse 7%/1.2s")
+	_check(errors, XpGem.COL_SMALL_RIM.b > XpGem.COL_SMALL_RIM.g, "XP gems are blue not teal")
+	_check(errors, UfoRide.ABDUCT_CAP == 6 and is_equal_approx(UfoRide.FOOT_RX, 56.0), "UFO beam footprint + abduct cap 6")
 	_check(errors, is_equal_approx(PinkDisc.ORBIT_RX, 180.0) and is_equal_approx(PinkDisc.ORBIT_RATIO, 0.82), "disc orbit 180 x 0.82")
 	_check(errors, is_equal_approx(WeaponCatalog.resolve(&"disc").orbit_radius, 180.0), "disc base orbit radius 180")
 	Game.run_loadout[&"disc"] = {"owned": true, "paths": {"volley": 0, "orbit": 6, "edge": 0}}

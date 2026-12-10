@@ -7,7 +7,7 @@ extends Node2D
 const ORBIT_R := 120.0
 const ORBIT_R_PER := 8.0
 const ORBIT_R_MIN := 96.0
-const ORBIT_SPIN := 2.8
+const ORBIT_SPIN := 1.4
 const ORBIT_BOB := 2.4
 const FOLDERS := {
 	&"disintegrator": "res://art/weapons/disintegrator",
