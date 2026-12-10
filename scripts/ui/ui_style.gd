@@ -12,6 +12,8 @@ const PURPLE := Color("8879C4")
 
 static func apply_tree(n: Node) -> void:
 	for c in n.find_children("*", "Button", true, false):
+		if c is CheckButton:
+			continue
 		polish_button(c as Button)
 	for c in n.find_children("*", "Label", true, false):
 		var lab := c as Label

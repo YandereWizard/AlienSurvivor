@@ -22,6 +22,8 @@ func _ready() -> void:
 	load_meta()
 
 
+## Account XP curve: `xp_base * level^xp_per_level_scale` (36 * L^1.15), cap 20.
+## Run conversion (unchanged): `kills * 5 + seconds * 0.7`. One shop point per account level.
 func xp_to_next(at_level: int = -1) -> float:
 	var lv := at_level if at_level > 0 else level
 	if lv >= catalog.max_level:
@@ -154,6 +156,36 @@ func unlock_all() -> void:
 
 func run_meta_xp(kills: int, seconds: float) -> float:
 	return float(kills) * catalog.run_xp_per_kill + seconds * catalog.run_xp_per_second
+
+
+func affordable_map() -> Dictionary:
+	var out := {}
+	for id in ["max_health", "pickup_radius", "xp_value"]:
+		out[id] = can_buy(id)
+	return out
+
+
+func unlock_cards(before: Dictionary) -> Array:
+	var out: Array = []
+	const NAMES := {
+		"max_health": "MAX HEALTH",
+		"pickup_radius": "PICKUP RADIUS",
+		"xp_value": "XP VALUE",
+	}
+	for id in ["max_health", "pickup_radius", "xp_value"]:
+		var now := can_buy(id)
+		var was := bool(before.get(id, false))
+		if now and not was:
+			var r := int(ranks.get(id, 0))
+			out.append({
+				"id": id,
+				"name": NAMES.get(id, id),
+				"from": r,
+				"to": r + 1,
+				"cost": cost_for(id),
+				"tag": "NOW AFFORDABLE",
+			})
+	return out
 
 
 func load_meta() -> void:

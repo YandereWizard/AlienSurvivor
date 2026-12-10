@@ -690,6 +690,68 @@ func _run() -> void:
 	var look_src := FileAccess.get_file_as_string("res://scripts/enemies/tractor_boss.gd")
 	_check(errors, look_src.find("anim == &\"drive\" and not body.is_playing()") >= 0, "Betsy dent frames do not restart every tick")
 
+	var death_src := FileAccess.get_file_as_string("res://scripts/ui/death_screen.gd")
+	var win_src := FileAccess.get_file_as_string("res://scripts/ui/victory_screen.gd")
+	_check(errors, death_src.find("RoundProgress") >= 0 and win_src.find("RoundProgress") >= 0, "death + victory host RoundProgress")
+	_check(errors, ResourceLoader.exists("res://scripts/ui/round_progress.gd"), "round progress script")
+	Meta.reset_all()
+	var before_pts := Meta.points
+	var before_lv := Meta.level
+	Game.kills = 12
+	Game.run_time = 40.0
+	Game.run_xp_earned = 33.0
+	Game.bosses_downed = 1
+	Game.award_meta_from_run()
+	_check(errors, Game.last_round.get("points_earned", -1) == Game.last_meta_gained_levels, "shop points earned = account levels gained")
+	_check(errors, Game.last_meta_award > 0.0 and Meta.level >= before_lv, "run awards meta XP via kills*5 + seconds*0.7")
+	_check(errors, Meta.points >= before_pts + Game.last_meta_gained_levels, "one shop point per account level")
+	_check(errors, Game.last_round.has("unlocks") and Game.last_round.has("gems"), "last_round snapshot has unlocks + gems")
+	var rp := RoundProgress.new()
+	world.add_child(rp)
+	_check(errors, rp.process_mode == Node.PROCESS_MODE_ALWAYS, "round progress runs while paused")
+	rp.queue_free()
+
+	var set_src := FileAccess.get_file_as_string("res://scripts/ui/settings_panel.gd")
+	var pause_src := FileAccess.get_file_as_string("res://scripts/ui/pause_menu.gd")
+	var set_tscn := FileAccess.get_file_as_string("res://scenes/ui/settings_panel.tscn")
+	var pause_tscn := FileAccess.get_file_as_string("res://scenes/ui/pause_menu.tscn")
+	var title_tscn := FileAccess.get_file_as_string("res://scenes/ui/title.tscn")
+	_check(errors, set_tscn.find("Master") >= 0 and set_tscn.find("Music") >= 0 and set_tscn.find("Sfx") >= 0, "shared panel has Master + Music + SFX")
+	_check(errors, set_tscn.find("Master") < set_tscn.find("Music") and set_tscn.find("Music") < set_tscn.find("Sfx"), "Master slider sits above Music and SFX")
+	_check(errors, set_src.find("drag_ended") >= 0 and set_src.find("_on_sfx_released") >= 0, "SFX blip on slider release")
+	_check(errors, pause_tscn.find("SettingsPanel") >= 0 and title_tscn.find("SettingsPanel") >= 0, "pause + title share SettingsPanel")
+	_check(errors, pause_src.find("PROCESS_MODE_ALWAYS") >= 0, "pause menu runs while tree paused")
+	var prev_m := Game.master_volume
+	Game.master_volume = 0.37
+	Game.sfx_volume = 0.61
+	Game.music_volume = 0.22
+	Game.save_settings()
+	Game.master_volume = 0.99
+	Game.sfx_volume = 0.99
+	Game.music_volume = 0.99
+	Game.load_settings()
+	_check(errors, is_equal_approx(Game.master_volume, 0.37) and is_equal_approx(Game.sfx_volume, 0.61) and is_equal_approx(Game.music_volume, 0.22), "master/music/sfx persist in settings.cfg")
+	Game.master_volume = prev_m
+	Game.sfx_volume = 0.9
+	Game.music_volume = 0.45
+	Game.save_settings()
+	Game.apply_volumes()
+	var mi := AudioServer.get_bus_index("Master")
+	var si := AudioServer.get_bus_index("SFX")
+	var gi := AudioServer.get_bus_index("Music")
+	_check(errors, mi >= 0 and si >= 0 and gi >= 0, "Master/SFX/Music buses exist")
+	_check(errors, AudioServer.get_bus_send(si) == "Master" and AudioServer.get_bus_send(gi) == "Master", "SFX + Music send Master (effective = master × bus)")
+	var panel := (load("res://scenes/ui/settings_panel.tscn") as PackedScene).instantiate()
+	world.add_child(panel)
+	panel.visible = true
+	_check(errors, panel.process_mode == Node.PROCESS_MODE_ALWAYS, "settings panel processes while paused")
+	_check(errors, panel.get_node_or_null("VBox/Master/Slider") != null, "Master slider node")
+	panel.queue_free()
+	var pause := (load("res://scenes/ui/pause_menu.tscn") as PackedScene).instantiate()
+	world.add_child(pause)
+	_check(errors, pause.get_node_or_null("Root/SettingsPanel") != null, "pause instances shared settings panel")
+	pause.queue_free()
+
 	AudioMgr.play(&"glass_crack", 0.0, -8.0)
 	AudioMgr.play(&"level_up", 0.0, -8.0)
 	HitStop.freeze_ms(10.0)

@@ -76,6 +76,9 @@ var run_level: int = 1
 var pending_level_ups: int = 0
 var last_meta_award: float = 0.0
 var last_meta_gained_levels: int = 0
+var last_round: Dictionary = {}
+var run_xp_earned: float = 0.0
+var bosses_downed: int = 0
 var active_buffs: Dictionary = {} ## StringName -> remaining seconds
 var _magnet_chime: int = 0
 var ufo_active: bool = false
@@ -136,6 +139,9 @@ func start_run(level_id: StringName = &"") -> void:
 	pending_level_ups = 0
 	last_meta_award = 0.0
 	last_meta_gained_levels = 0
+	last_round = {}
+	run_xp_earned = 0.0
+	bosses_downed = 0
 	clear_buffs()
 	ufo_active = false
 	active_boss_name = ""
@@ -235,6 +241,7 @@ func add_run_xp(amount: float) -> void:
 	if has_buff(&"double_xp"):
 		xp *= 2.0
 	run_xp += xp
+	run_xp_earned += xp
 	var need := xp_to_next()
 	var ding := false
 	while need > 0.0 and run_xp >= need:
@@ -372,8 +379,31 @@ func build_offers() -> Array[Dictionary]:
 
 
 func award_meta_from_run() -> void:
+	var before_aff := Meta.affordable_map()
+	var kill_xp := float(kills) * Meta.catalog.run_xp_per_kill
+	var time_xp := run_time * Meta.catalog.run_xp_per_second
+	last_round = {
+		"kills": kills,
+		"time": run_time,
+		"gems": run_xp_earned,
+		"bosses": bosses_downed,
+		"combo": best_combo,
+		"start_level": Meta.level,
+		"start_xp": Meta.xp,
+		"start_points": Meta.points,
+		"kill_xp": kill_xp,
+		"time_xp": time_xp,
+		"won": run_cleared,
+	}
 	last_meta_award = Meta.run_meta_xp(kills, run_time)
 	last_meta_gained_levels = Meta.grant_xp(last_meta_award)
+	last_round["award"] = last_meta_award
+	last_round["gained"] = last_meta_gained_levels
+	last_round["end_level"] = Meta.level
+	last_round["end_xp"] = Meta.xp
+	last_round["end_points"] = Meta.points
+	last_round["points_earned"] = last_meta_gained_levels
+	last_round["unlocks"] = Meta.unlock_cards(before_aff)
 
 
 func notify_hp(current: float, maximum: float) -> void:
@@ -416,6 +446,7 @@ func notify_boss_defeated(_boss: Node = null) -> void:
 			more = bool(sp.on_boss_down(_boss))
 	_end_live_boss_fx()
 	active_boss_name = ""
+	bosses_downed += 1
 	if more:
 		grant_player_iframes(0.5)
 		if current_level:

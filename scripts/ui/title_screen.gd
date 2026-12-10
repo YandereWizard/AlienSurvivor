@@ -73,6 +73,11 @@ func _on_upgrades() -> void:
 func _on_settings() -> void:
 	AudioMgr.play_ui()
 	settings.visible = not settings.visible
+	if settings.visible and settings.has_method("refresh"):
+		settings.refresh()
+		var sl := settings.find_child("Slider", true, false)
+		if sl is Control:
+			(sl as Control).grab_focus()
 
 
 func _on_quit() -> void:

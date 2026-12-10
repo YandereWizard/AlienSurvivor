@@ -163,7 +163,7 @@ text = "RESET META"
 
 [node name="SettingsPanel" parent="SettingsLayer" instance=ExtResource("2_settings")]
 layout_mode = 0
-offset_left = 780.0
-offset_top = 430.0
-offset_right = 1200.0
+offset_left = 740.0
+offset_top = 400.0
+offset_right = 1220.0
 offset_bottom = 700.0
