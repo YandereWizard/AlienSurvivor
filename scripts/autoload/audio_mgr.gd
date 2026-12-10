@@ -42,7 +42,14 @@ const SFX := {
 	&"corn_rustle": "res://audio/sfx/corn_rustle.wav",
 	&"tractor_rev": "res://audio/sfx/tractor_rev.wav",
 	&"tractor_charge": "res://audio/sfx/tractor_charge.wav",
+	&"boss_telegraph": "res://audio/sfx/boss_telegraph.wav",
 	&"boss_defeat": "res://audio/sfx/boss_defeat.wav",
+	&"ufo_hum": "res://audio/sfx/ufo_hum.wav",
+	&"chicken_cluck": "res://audio/sfx/chicken_cluck.wav",
+	&"chicken_hop": "res://audio/sfx/chicken_hop.wav",
+	&"egg_hatch": "res://audio/sfx/egg_hatch.wav",
+	&"buff_channel": "res://audio/sfx/buff_channel.wav",
+	&"buff_complete": "res://audio/sfx/buff_complete.wav",
 	&"victory": "res://audio/sfx/victory.wav",
 	&"beam": "res://audio/sfx/beam.wav",
 	&"buff_speed": "res://audio/sfx/buff_speed.wav",
@@ -66,6 +73,8 @@ const CAP := {
 	&"kill_pop": 4,
 	&"bubble_pop": 5,
 	&"cow_moo": 2,
+	&"chicken_cluck": 3,
+	&"buff_channel": 1,
 }
 
 const MUSIC := {

@@ -20,6 +20,7 @@ var _wobble: float = 0.0
 var _touch_cd: float = 0.0
 var _knock: Vector2 = Vector2.ZERO
 var _dead: bool = false
+var _abducted: bool = false
 var _on_out: Callable
 var _body: Sprite2D
 var _inner: Sprite2D
@@ -156,6 +157,28 @@ func _paint(spr: Sprite2D, layer: int, sc: float, alpha: float = 1.0) -> void:
 
 func is_targetable() -> bool:
 	return not _dead and _iframes <= 0.0
+
+
+func abduct() -> void:
+	if _dead or _abducted:
+		return
+	_abducted = true
+	_iframes = 9.0
+	var xp := 0
+	for n in range(1, layers_left + 1):
+		var d := _layer_data(n)
+		if d:
+			xp += d.xp_value
+	Game.add_run_xp(float(maxi(xp, 6)))
+	Game.register_kill()
+	AudioMgr.play_at(&"beam", global_position, 0.08, -8.0)
+	AudioMgr.play_at(&"bubble_pop", global_position, 0.06, -6.0)
+	Vfx.sparks(global_position, 4)
+	var tw := create_tween()
+	tw.tween_property(self, "global_position", global_position + Vector2(0, -70), 0.24)
+	tw.parallel().tween_property(self, "modulate:a", 0.0, 0.24)
+	tw.parallel().tween_property(_visual, "scale", Vector2(0.3, 1.15), 0.24)
+	tw.tween_callback(_die)
 
 
 func is_elite() -> bool:

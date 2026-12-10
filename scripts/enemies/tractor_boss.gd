@@ -11,11 +11,18 @@ const ART_SCALE := 0.5
 const HUB := "res://art/characters/tractor_boss/hubcap.png"
 const EXHAUST := "res://art/characters/tractor_boss/exhaust_pipe.png"
 const DRIVER := "res://art/characters/tractor_boss/driver_ejected.png"
-const ARROW := "res://art/vfx/charge_arrow.png"
+const WARN_HEX := "res://art/vfx/boss_warn_hex.png"
+const LANE_TEX := "res://art/vfx/boss_lane.png"
+const CHEVRON := "res://art/vfx/boss_chevron.png"
 
 @onready var visual: Node2D = $Visual
 @onready var body: AnimatedSprite2D = $Visual/Body
 @onready var lane: Node2D = $Lane
+
+var _glyph: Sprite2D
+var _lane_fill: Sprite2D
+var _lane_len: float = 720.0
+var _windup: float = 1.0
 
 var hp: float = 420.0
 var hp_per_bar: float = 420.0
@@ -74,6 +81,7 @@ func _ready() -> void:
 		move_child(sh, 0)
 	_dir = Vector2.LEFT
 	_face_dir()
+	_ensure_glyph()
 	Game.boss_spawned.emit(self)
 	_emit_hp()
 	AudioMgr.play(&"tractor_rev", 0.02, -4.0)
@@ -113,6 +121,7 @@ func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: Str
 
 
 func _phase_shift() -> void:
+	clear_telegraph()
 	bar_index += 1
 	hp = hp_per_bar
 	_rage += 0.28
@@ -131,9 +140,10 @@ func _emit_hp() -> void:
 
 
 func _look_anim() -> StringName:
-	if bars >= 3 and bar_index >= 2:
+	var frac := float(bar_index + 1) / maxf(float(bars), 1.0)
+	if frac >= 0.67:
 		return &"angry_phase3"
-	if bars >= 2 and bar_index >= 1:
+	if frac >= 0.34:
 		return &"angry_phase2"
 	var total := float(bars) * hp_per_bar
 	var remaining := float(bars - 1 - bar_index) * hp_per_bar + hp
@@ -169,10 +179,10 @@ func _play_look() -> void:
 func _update_damage_look() -> void:
 	if phase == Phase.IDLE or phase == Phase.TURN or phase == Phase.STAGGER:
 		_play_look()
-	if not _hub_off and bar_index >= 1:
+	if not _hub_off and bar_index >= maxi(1, int(bars / 3)):
 		_hub_off = true
 		_fling(HUB, Vector2(-20, 10), 240.0)
-	if not _exhaust_off and bar_index >= 2:
+	if not _exhaust_off and bar_index >= maxi(2, int((bars * 2) / 3)):
 		_exhaust_off = true
 		_fling(EXHAUST, Vector2(-30, -8), 200.0)
 	if fmod(Time.get_ticks_msec() * 0.001, 0.4) < 0.05:
@@ -211,6 +221,7 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector2.ZERO
 			if body.animation != "rev":
 				body.play("rev")
+			_tick_telegraph(delta)
 			_rev_fx(delta)
 			if _phase_t <= 0.0:
 				_begin_charge()
@@ -277,15 +288,18 @@ func _face_dir() -> void:
 
 func _begin_rev() -> void:
 	phase = Phase.REV
-	_phase_t = Tuning.data.boss_telegraph
+	_windup = Tuning.data.boss_telegraph if Tuning.data else 1.0
+	_phase_t = _windup
 	var player := Game.player
 	if player:
 		_dir = (player.global_position - global_position).normalized()
 	if _dir == Vector2.ZERO:
 		_dir = Vector2.RIGHT
 	_build_lane()
+	_show_glyph()
 	body.play("rev")
 	AudioMgr.play(&"tractor_rev", 0.04, -2.0)
+	AudioMgr.play(&"boss_telegraph", 0.0, -4.0)
 	AudioMgr.duck(0.5, 0.9)
 	_cycle += 1
 	if hp / maxf(hp_per_bar, 1.0) < 0.45 or bar_index >= 1:
@@ -297,29 +311,130 @@ func _rev_fx(_delta: float) -> void:
 		Vfx.smoke(global_position + Vector2(-26, -8) * (Vector2(-1, 1) if _dir.x < 0.0 else Vector2.ONE), 2)
 
 
+func _aim_length() -> float:
+	var arena = Game.boss_arena
+	if arena and arena.has_method("is_up") and arena.is_up() and arena.has_method("clamp_point"):
+		var hit: Vector2 = arena.clamp_point(global_position + _dir * 1400.0, 40.0)
+		return clampf(global_position.distance_to(hit), 280.0, 1400.0)
+	var half := Tuning.data.arena_size * 0.5 - 60.0
+	var t := 1400.0
+	if absf(_dir.x) > 0.05:
+		var edge := half if _dir.x > 0.0 else -half
+		t = minf(t, absf((edge - global_position.x) / _dir.x))
+	if absf(_dir.y) > 0.05:
+		var edge_y := half if _dir.y > 0.0 else -half
+		t = minf(t, absf((edge_y - global_position.y) / _dir.y))
+	return clampf(t, 280.0, 1400.0)
+
+
+func _ensure_glyph() -> void:
+	if _glyph != null:
+		return
+	_glyph = Sprite2D.new()
+	_glyph.name = "WarnGlyph"
+	if ResourceLoader.exists(WARN_HEX):
+		_glyph.texture = load(WARN_HEX) as Texture2D
+	_glyph.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_glyph.centered = true
+	_glyph.z_index = 24
+	_glyph.position = Vector2(0, -92)
+	_glyph.scale = Vector2(0.42, 0.42)
+	_glyph.visible = false
+	_glyph.add_to_group("boss_telegraph")
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_glyph.material = add
+	add_child(_glyph)
+
+
+func _show_glyph() -> void:
+	_ensure_glyph()
+	_glyph.visible = true
+	_glyph.modulate = Color(0.75, 1.05, 1.15, 0.95)
+	_glyph.scale = Vector2(0.28, 0.28)
+	var tw := _glyph.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+	tw.tween_property(_glyph, "scale", Vector2(0.48, 0.48), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 func _build_lane() -> void:
 	for c in lane.get_children():
 		c.queue_free()
-	var tex: Texture2D = load(ARROW) as Texture2D if ResourceLoader.exists(ARROW) else null
-	for i in 10:
-		var s := Sprite2D.new()
-		s.texture = tex
-		s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		s.position = Vector2(36.0 + i * 42.0, 0)
-		s.modulate = Color(1.0, 0.55, 0.25, 0.72)
-		s.z_index = -1
-		lane.add_child(s)
+	_lane_fill = null
+	_lane_len = _aim_length()
+	lane.modulate = Color.WHITE
 	lane.rotation = _dir.angle()
 	lane.visible = true
-	var tw := lane.create_tween()
-	tw.tween_property(lane, "modulate:a", 0.2, _phase_t)
-	tw.tween_callback(func() -> void: lane.visible = false)
+	lane.z_index = -2
+	lane.add_to_group("boss_telegraph")
+	var lane_tex: Texture2D = load(LANE_TEX) as Texture2D if ResourceLoader.exists(LANE_TEX) else null
+	var outline := Sprite2D.new()
+	outline.texture = lane_tex
+	outline.centered = false
+	outline.offset = Vector2(0, -32)
+	outline.position = Vector2(28, 0)
+	outline.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var tw := _lane_len / 512.0
+	outline.scale = Vector2(tw, 1.15)
+	outline.modulate = Color(0.45, 0.92, 1.0, 0.32)
+	lane.add_child(outline)
+	_lane_fill = Sprite2D.new()
+	_lane_fill.texture = lane_tex
+	_lane_fill.centered = false
+	_lane_fill.offset = Vector2(0, -32)
+	_lane_fill.position = Vector2(28, 0)
+	_lane_fill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_lane_fill.scale = Vector2(0.04 * tw, 1.0)
+	_lane_fill.modulate = Color(0.55, 1.05, 1.15, 0.55)
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_lane_fill.material = add
+	lane.add_child(_lane_fill)
+	var chev_tex: Texture2D = load(CHEVRON) as Texture2D if ResourceLoader.exists(CHEVRON) else null
+	var n := clampi(int(_lane_len / 70.0), 4, 14)
+	for i in n:
+		var s := Sprite2D.new()
+		s.texture = chev_tex
+		s.centered = true
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		s.position = Vector2(48.0 + float(i) * (_lane_len / float(n)), 0)
+		s.modulate = Color(0.7, 1.0, 1.1, 0.0)
+		s.z_index = -1
+		s.set_meta("u", (float(i) + 1.0) / float(n))
+		lane.add_child(s)
+
+
+func _tick_telegraph(_delta: float) -> void:
+	var u := 1.0 - clampf(_phase_t / maxf(_windup, 0.05), 0.0, 1.0)
+	var tw := _lane_len / 512.0
+	if _lane_fill:
+		_lane_fill.scale.x = maxf(0.05, tw * u)
+		_lane_fill.modulate.a = 0.28 + 0.5 * u
+	for c in lane.get_children():
+		if c.has_meta("u"):
+			var cu := float(c.get_meta("u"))
+			(c as CanvasItem).modulate.a = clampf((u - cu * 0.72) * 3.0, 0.0, 0.85)
+	if _glyph:
+		var pulse := 1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.014)
+		_glyph.scale = Vector2.ONE * (0.42 * pulse)
+		_glyph.modulate.a = 0.72 + 0.28 * absf(sin(Time.get_ticks_msec() * 0.01))
+		_glyph.position = Vector2(0, -92 + sin(Time.get_ticks_msec() * 0.008) * 3.0)
+
+
+func clear_telegraph() -> void:
+	if lane:
+		lane.visible = false
+		for c in lane.get_children():
+			c.queue_free()
+	_lane_fill = null
+	if _glyph:
+		_glyph.visible = false
 
 
 func _begin_charge() -> void:
 	phase = Phase.CHARGE
 	_phase_t = 0.85
-	lane.visible = false
+	clear_telegraph()
 	body.play("charge")
 	AudioMgr.play(&"tractor_charge", 0.02, -2.0)
 	Vfx.impulse_shake(2.2)
@@ -428,6 +543,7 @@ func _defeat(_from: Vector2) -> void:
 	_fling(EXHAUST, Vector2(-24, -6), 240.0)
 	_fling(DRIVER, Vector2(10, -16), 340.0)
 	Game.register_kill()
+	clear_telegraph()
 	visible = false
 	body.visible = false
 	lane.visible = false

@@ -30,6 +30,7 @@ func _ready() -> void:
 		hud.process_mode = Node.PROCESS_MODE_PAUSABLE
 	projectiles.add_to_group("projectile_layer")
 	props.add_to_group("prop_layer")
+	entities.add_to_group("entity_layer")
 	entities.y_sort_enabled = true
 	Vfx.bind_world(vfx_layer)
 	camera.follow(player)
@@ -39,6 +40,10 @@ func _ready() -> void:
 	buffs.name = "BuffSpawner"
 	buffs.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(buffs)
+	var ufos := UfoSpawner.new()
+	ufos.name = "UfoSpawner"
+	ufos.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(ufos)
 	Game.notify_hp(player.hp, player.max_hp)
 	pause_menu.visible = false
 	death_screen.visible = false

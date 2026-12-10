@@ -1,6 +1,7 @@
 class_name WaveSpawner
 extends Node
 ## Mix-aware spawner. Edges, barn doors, and corn bursts. Boss at timer end.
+## Boss rotation lives on LevelData.boss_id: L1/L3 `betsy` (Ol' Betsy), L2 `chicken` (Big Cluck).
 
 const ENEMY_PATHS := {
 	&"farmer": "res://data/enemies/farmer.tres",
@@ -13,10 +14,13 @@ const ENEMY_PATHS := {
 	&"bubble_1": "res://data/enemies/bubble_1.tres",
 	&"bubble_2": "res://data/enemies/bubble_2.tres",
 	&"bubble_3": "res://data/enemies/bubble_3.tres",
+	&"chick": "res://data/enemies/chick.tres",
 }
 const FARMER_SCENE := "res://scenes/entities/farmer.tscn"
 const BUBBLE_SCENE := "res://scenes/entities/bubble.tscn"
+const CHICK_SCENE := "res://scenes/entities/chick.tscn"
 const BOSS_SCENE := "res://scenes/entities/tractor_boss.tscn"
+const CHICKEN_BOSS_SCENE := "res://scenes/entities/chicken_boss.tscn"
 const BossRing := preload("res://scripts/world/boss_arena.gd")
 
 var entity_layer: Node2D
@@ -24,6 +28,7 @@ var director: SpawnDirector = SpawnDirector.new()
 var _pool: Array[Farmer] = []
 var _alive: int = 0
 var _farmer_alive: int = 0
+var _chick_alive: int = 0
 var _timer: float = 0.2
 var _elapsed: float = 0.0
 var _started: bool = false
@@ -52,6 +57,7 @@ func begin(p_layer: Node2D) -> void:
 	_boss_out = false
 	_alive = 0
 	_farmer_alive = 0
+	_chick_alive = 0
 	director.reset()
 	_prepare_waves()
 	call_deferred("spawn_wave", Tuning.data.wave_start_count)
@@ -190,7 +196,7 @@ func spawn_one(side: int = -1, surge: bool = false) -> Node2D:
 	var id: StringName = &"farmer"
 	if lv:
 		var elite := director.elite_chance if director else 0.0
-		id = lv.pick_enemy_id(_rng, _elapsed, _farmer_alive, elite)
+		id = lv.pick_enemy_id(_rng, _elapsed, _farmer_alive, elite, _chick_alive)
 	return _spawn_id(id, side, surge)
 
 
@@ -202,6 +208,8 @@ func _spawn_id(id: StringName, side: int, surge: bool) -> Node2D:
 	var data := _enemy_data(id)
 	if data and (data.role == &"bubble" or String(id).begins_with("bubble")):
 		return _spawn_bubble(data, side)
+	if data and (data.role == &"chick" or id == &"chick"):
+		return _spawn_chick(data, side)
 	var f: Farmer
 	if _pool.is_empty():
 		f = (load(FARMER_SCENE) as PackedScene).instantiate() as Farmer
@@ -241,16 +249,42 @@ func _spawn_bubble(data: EnemyData, side: int) -> Node2D:
 	return b
 
 
+func _spawn_chick(data: EnemyData, side: int) -> Node2D:
+	if entity_layer == null:
+		return null
+	var packed := load(CHICK_SCENE) as PackedScene
+	var c := packed.instantiate() as Chick
+	entity_layer.add_child(c)
+	c.configure(data, _on_chick_out)
+	if side >= 0:
+		c.global_position = _side_point(side)
+	else:
+		c.global_position = _spawn_point()
+	Vfx.spawn_telegraph(c.global_position)
+	_alive += 1
+	_chick_alive += 1
+	return c
+
+
 func _on_enemy_out(_n: Node) -> void:
 	_alive = maxi(_alive - 1, 0)
 
 
-func spawn_boss() -> TractorBoss:
+func _on_chick_out(_n: Node) -> void:
+	_alive = maxi(_alive - 1, 0)
+	_chick_alive = maxi(_chick_alive - 1, 0)
+
+
+func spawn_boss() -> Node2D:
 	if _boss_out:
 		return null
 	_boss_out = true
-	var packed := load(BOSS_SCENE) as PackedScene
-	var boss := packed.instantiate() as TractorBoss
+	var id: StringName = &"betsy"
+	if Game.current_level:
+		id = Game.current_level.boss_id
+	var path := CHICKEN_BOSS_SCENE if id == &"chicken" else BOSS_SCENE
+	var packed := load(path) as PackedScene
+	var boss := packed.instantiate() as Node2D
 	entity_layer.add_child(boss)
 	var center := Game.player.global_position if Game.player else Vector2.ZERO
 	var ring := BossRing.new()
@@ -262,6 +296,25 @@ func spawn_boss() -> TractorBoss:
 	Vfx.spawn_telegraph(boss.global_position, 1.8)
 	AudioMgr.start_music(&"boss")
 	AudioMgr.duck(0.35, 1.1)
+	return boss
+
+
+func spawn_chicken_boss() -> Node2D:
+	if _boss_out:
+		return null
+	_boss_out = true
+	var packed := load(CHICKEN_BOSS_SCENE) as PackedScene
+	var boss := packed.instantiate() as Node2D
+	entity_layer.add_child(boss)
+	var center := Game.player.global_position if Game.player else Vector2.ZERO
+	var ring := BossRing.new()
+	ring.name = "BossArena"
+	entity_layer.add_child(ring)
+	Game.boss_arena = ring
+	ring.raise_around(center)
+	boss.global_position = ring.edge_spawn(_rng.randi() % 4)
+	Vfx.spawn_telegraph(boss.global_position, 1.8)
+	AudioMgr.start_music(&"boss")
 	return boss
 
 

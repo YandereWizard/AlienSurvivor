@@ -97,6 +97,12 @@ func _build() -> void:
 	bub_row.add_child(_btn("Bubble 2", func() -> void: _spawn_bubble(&"bubble_2")))
 	bub_row.add_child(_btn("Bubble 3", func() -> void: _spawn_bubble(&"bubble_3")))
 	list.add_child(bub_row)
+	list.add_child(_btn("Spawn UFO", func() -> void: _spawn_ufo()))
+	list.add_child(_btn("Spawn Chicks", func() -> void:
+		if _spawner:
+			for i in 6:
+				_spawner.spawn_named(&"chick")
+	))
 	var row2 := HBoxContainer.new()
 	row2.add_child(_btn("Reset Tuning", func() -> void:
 		Tuning.reset_to_defaults()
@@ -121,6 +127,10 @@ func _build() -> void:
 	boss_row.add_child(_btn("Summon Betsy", func() -> void:
 		if _spawner:
 			_spawner.spawn_boss()
+	))
+	boss_row.add_child(_btn("Summon Chicken", func() -> void:
+		if _spawner:
+			_spawner.spawn_chicken_boss()
 	))
 	boss_row.add_child(_btn("Skip to boss", func() -> void:
 		if Game.current_level:
@@ -240,3 +250,14 @@ func _spawn_bubble(id: StringName) -> void:
 		_spawner = get_tree().get_first_node_in_group("wave_spawner") as WaveSpawner
 	if _spawner:
 		_spawner.spawn_named(id)
+
+
+func _spawn_ufo() -> void:
+	var us := get_tree().get_first_node_in_group("ufo_spawner") as UfoSpawner
+	if us == null:
+		us = get_tree().root.find_child("UfoSpawner", true, false) as UfoSpawner
+	if us:
+		us.spawn_near_player()
+	else:
+		var p := Game.player.global_position if Game.player else Vector2.ZERO
+		UfoPad.spawn(get_tree(), p + Vector2(70, 16))

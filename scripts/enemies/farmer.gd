@@ -293,6 +293,30 @@ func is_dying() -> bool:
 	return _dying
 
 
+func abduct() -> void:
+	if _dying:
+		return
+	_dying = true
+	_targetable = false
+	set_physics_process(false)
+	if not _xp_dropped:
+		_xp_dropped = true
+		var v := Tuning.data.farmer_xp
+		if data and data.xp_value > 0:
+			v = float(data.xp_value)
+		Game.add_run_xp(v)
+	Game.register_kill()
+	AudioMgr.play_at(&"beam", global_position, 0.08, -8.0)
+	AudioMgr.play_at(&"cow_moo", global_position, 0.12, -10.0)
+	Vfx.sparks(global_position, 5)
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+	tw.tween_property(self, "global_position", global_position + Vector2(0, -78), 0.28).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(self, "modulate:a", 0.0, 0.28)
+	tw.parallel().tween_property(self, "scale", Vector2(0.35, 1.2), 0.28)
+	tw.tween_callback(_rest)
+
+
 func is_stunned() -> bool:
 	return _stun_left > 0.0
 

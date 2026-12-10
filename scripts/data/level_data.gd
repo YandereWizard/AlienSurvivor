@@ -10,6 +10,8 @@ extends Resource
 @export var duration: float = 270.0
 @export var boss_bars: int = 1
 @export var boss_name: String = "OL' BETSY"
+## Level 1 / 3: `betsy` (Ol' Betsy). Level 2: `chicken` (Big Cluck, 2-bar hop boss).
+@export var boss_id: StringName = &"betsy"
 @export var hp_mult: float = 1.0
 @export var dmg_mult: float = 1.0
 @export var speed_mult: float = 1.0
@@ -47,11 +49,14 @@ func mix_kind(id: StringName) -> StringName:
 		return &"police"
 	if id == &"farmer":
 		return &"farmer"
+	if id == &"chick":
+		return &"chick"
 	return &"armed"
 
 
 func is_human(id: StringName) -> bool:
-	return mix_kind(id) != &"bubble"
+	var k := mix_kind(id)
+	return k != &"bubble" and k != &"chick"
 
 
 func _phase_mult(id: StringName, elapsed: float) -> float:
@@ -60,6 +65,7 @@ func _phase_mult(id: StringName, elapsed: float) -> float:
 	var farmer_intro := 38.0
 	var armed_intro := 50.0
 	var police_intro := 58.0
+	var chick_intro := 42.0
 	var early_w := 0.06
 	var bubble_bonus := 1.35
 	if t:
@@ -67,6 +73,7 @@ func _phase_mult(id: StringName, elapsed: float) -> float:
 		farmer_intro = t.farmer_intro_seconds
 		armed_intro = t.armed_intro_seconds
 		police_intro = t.police_intro_seconds
+		chick_intro = t.chick_intro_seconds
 		early_w = t.farmer_early_weight
 		bubble_bonus = t.bubble_early_bonus
 	var kind := mix_kind(id)
@@ -75,6 +82,8 @@ func _phase_mult(id: StringName, elapsed: float) -> float:
 		return 1.0 + early * bubble_bonus
 	if kind == &"farmer":
 		return _smooth_gate(elapsed, farmer_intro, fade, early_w)
+	if kind == &"chick":
+		return _smooth_gate(elapsed, chick_intro, fade, 0.0)
 	if kind == &"armed":
 		return _smooth_gate(elapsed, armed_intro, fade, 0.0)
 	return _smooth_gate(elapsed, police_intro, fade, 0.0)
@@ -140,7 +149,7 @@ func _bump_bubble(id: StringName, rng: RandomNumberGenerator, elite_chance: floa
 	return id
 
 
-func pick_enemy_id(rng: RandomNumberGenerator, elapsed: float = 0.0, farmer_alive: int = 0, elite_chance: float = 0.0) -> StringName:
+func pick_enemy_id(rng: RandomNumberGenerator, elapsed: float = 0.0, farmer_alive: int = 0, elite_chance: float = 0.0, chick_alive: int = 0) -> StringName:
 	if mix_ids.is_empty():
 		return &"farmer"
 	var total := 0.0
@@ -151,6 +160,10 @@ func pick_enemy_id(rng: RandomNumberGenerator, elapsed: float = 0.0, farmer_aliv
 		bubble_w = Tuning.data.bubble_spawn_weight
 	var cap := farmer_alive_cap(elapsed)
 	var humans_blocked := farmer_alive >= cap
+	var chick_cap := 10
+	if Tuning and Tuning.data:
+		chick_cap = maxi(Tuning.data.chick_alive_cap, 0)
+	var chicks_blocked := chick_alive >= chick_cap
 	for i in mix_ids.size():
 		var w := mix_weights[i] if i < mix_weights.size() else 1.0
 		var id: StringName = mix_ids[i]
@@ -158,6 +171,8 @@ func pick_enemy_id(rng: RandomNumberGenerator, elapsed: float = 0.0, farmer_aliv
 			w *= bubble_w
 		w *= _phase_mult(id, elapsed)
 		if humans_blocked and is_human(id):
+			w = 0.0
+		if chicks_blocked and mix_kind(id) == &"chick":
 			w = 0.0
 		weighted[i] = maxf(w, 0.0)
 		total += weighted[i]

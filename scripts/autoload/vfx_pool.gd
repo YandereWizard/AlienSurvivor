@@ -176,6 +176,24 @@ func sweep_live() -> void:
 				if n is AnimatedSprite2D:
 					(n as AnimatedSprite2D).stop()
 	Bolt.hide_live()
+	for n in get_tree().get_nodes_in_group("boss"):
+		if n and is_instance_valid(n) and n.has_method("clear_telegraph"):
+			n.clear_telegraph()
+	for n in get_tree().get_nodes_in_group("boss_telegraph"):
+		if n and is_instance_valid(n):
+			if n is CanvasItem:
+				(n as CanvasItem).visible = false
+	for n in get_tree().get_nodes_in_group("ufo_pad"):
+		if n and is_instance_valid(n) and n.has_method("sweep_away"):
+			n.sweep_away()
+	for n in get_tree().get_nodes_in_group("ufo_ride"):
+		if n and is_instance_valid(n) and n.has_method("abort"):
+			n.abort()
+	for n in get_tree().get_nodes_in_group("chicken_egg"):
+		if n and is_instance_valid(n):
+			if n is CanvasItem:
+				(n as CanvasItem).visible = false
+			n.queue_free()
 
 
 func _process(delta: float) -> void:

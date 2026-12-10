@@ -132,6 +132,8 @@ func _build_bulb() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.ufo_active:
+		return
 	if not Game.owns_weapon(&"zapper"):
 		visible = false
 		return

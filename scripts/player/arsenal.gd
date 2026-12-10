@@ -160,6 +160,8 @@ func _on_flash_done(flash: AnimatedSprite2D) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Game.ufo_active:
+		return
 	if Game.player == null or not Game.player.is_alive() or Game.is_dead:
 		return
 	if get_tree().paused:

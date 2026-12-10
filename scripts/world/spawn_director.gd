@@ -35,6 +35,8 @@ func note_hit(amount: float = 1.0) -> void:
 
 
 func note_kill() -> void:
+	if Game.ufo_active:
+		return
 	_kill_acc += 1.0
 
 

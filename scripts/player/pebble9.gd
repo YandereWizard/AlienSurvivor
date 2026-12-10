@@ -125,6 +125,8 @@ func _physics_process(delta: float) -> void:
 	var t := Tuning.data
 	var input_vec := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var max_speed := t.player_speed * Game.buff_speed_mult()
+	if Game.ufo_active:
+		max_speed *= t.ufo_speed_mult
 	var want := input_vec.length_squared() > 0.04
 	if want:
 		var wish := input_vec.normalized() * max_speed
@@ -226,6 +228,8 @@ func _clamp_to_arena() -> void:
 
 func take_damage(amount: float, from: Vector2) -> void:
 	if not _alive or _iframes > 0.0:
+		return
+	if Game.ufo_active:
 		return
 	if Game.god_mode:
 		return

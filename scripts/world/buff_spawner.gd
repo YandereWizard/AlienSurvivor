@@ -83,16 +83,18 @@ func _flash_hint() -> void:
 	var best_d := INF
 	var vis := get_viewport().get_visible_rect().size / cam.zoom
 	var margin := vis * 0.52
-	for n in get_tree().get_nodes_in_group("buff_pickups"):
-		if n == null or not is_instance_valid(n):
-			continue
-		var d: Vector2 = n.global_position - cam.global_position
-		if absf(d.x) < margin.x and absf(d.y) < margin.y:
-			continue
-		var ds := d.length_squared()
-		if ds < best_d:
-			best = n
-			best_d = ds
+	var groups: Array = ["ufo_pad", "buff_pickups"]
+	for gname in groups:
+		for n in get_tree().get_nodes_in_group(gname):
+			if n == null or not is_instance_valid(n):
+				continue
+			var d: Vector2 = n.global_position - cam.global_position
+			if absf(d.x) < margin.x and absf(d.y) < margin.y:
+				continue
+			var ds := d.length_squared()
+			if ds < best_d:
+				best = n
+				best_d = ds
 	if best == null:
 		return
 	var to: Vector2 = best.global_position - cam.global_position
@@ -111,8 +113,12 @@ func _flash_hint() -> void:
 	pos.x = clampf(pos.x, 72.0, screen.x - 72.0)
 	_hint.position = pos
 	_glow.position = pos
-	_hint.modulate = Color(1.0, 0.94, 0.55, 1.0)
-	_glow.modulate = Color(1.0, 0.9, 0.4, 0.55)
+	if best.is_in_group("ufo_pad"):
+		_hint.modulate = Color(0.55, 0.95, 1.0, 1.0)
+		_glow.modulate = Color(0.4, 0.9, 1.0, 0.55)
+	else:
+		_hint.modulate = Color(1.0, 0.94, 0.55, 1.0)
+		_glow.modulate = Color(1.0, 0.9, 0.4, 0.55)
 	_hint.scale = Vector2(1.85, 1.85)
 	_glow.scale = Vector2(2.6, 2.6)
 	var tw := create_tween()

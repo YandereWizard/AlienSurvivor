@@ -292,14 +292,14 @@ func _run() -> void:
 	var l1 := LevelCatalog.get_data(&"level_1")
 	var l2 := LevelCatalog.get_data(&"level_2")
 	var l3 := LevelCatalog.get_data(&"level_3")
-	_check(errors, l1 != null and l1.boss_bars == 1 and l1.mix_ids.has(&"farmer") and l1.mix_ids.has(&"bubble_1"), "level 1 pitchfork + 1-layer bubbles")
+	_check(errors, l1 != null and l1.boss_bars == 2 and l1.boss_id == &"betsy" and l1.mix_ids.has(&"farmer") and l1.mix_ids.has(&"bubble_1") and l1.mix_ids.has(&"chick"), "level 1 Betsy 2-bar + pitchfork + bubbles + chicks")
 	_check(errors, l1.arena_size >= 11000.0 and l1.music_id == &"level_1", "level 1 huge map + DFS music")
 	_check(errors, is_equal_approx(l1.duration, 270.0) and l1.wave_times().size() == 1, "L1 4:30 + 1 big wave")
 	_check(errors, is_equal_approx(l1.wave_times()[0], 135.0), "L1 wave at 2:15")
-	_check(errors, l2 != null and l2.boss_bars == 2 and l2.mix_ids.has(&"rifle") and l2.mix_ids.has(&"bubble_2"), "level 2 armed + 2-layer bubbles")
+	_check(errors, l2 != null and l2.boss_bars == 2 and l2.boss_id == &"chicken" and l2.mix_ids.has(&"rifle") and l2.mix_ids.has(&"bubble_2") and l2.mix_ids.has(&"chick"), "level 2 Big Cluck 2-bar + armed + bubbles + chicks")
 	_check(errors, is_equal_approx(l2.duration, 300.0) and l2.wave_times().size() == 2, "L2 5:00 + 2 big waves")
 	_check(errors, is_equal_approx(l2.wave_times()[0], 105.0) and is_equal_approx(l2.wave_times()[1], 210.0), "L2 waves at 1:45 / 3:30")
-	_check(errors, l3 != null and l3.boss_bars == 3 and l3.show_police_cars and l3.mix_ids.has(&"bubble_3"), "level 3 police + 3-layer bubbles")
+	_check(errors, l3 != null and l3.boss_bars == 6 and l3.boss_id == &"betsy" and l3.show_police_cars and l3.mix_ids.has(&"bubble_3") and l3.mix_ids.has(&"chick"), "level 3 Betsy 6-bar + police + bubbles + chicks")
 	_check(errors, is_equal_approx(l3.duration, 330.0) and l3.wave_times().size() == 3, "L3 5:30 + 3 big waves")
 	_check(errors, is_equal_approx(l3.wave_times()[0], 82.0) and is_equal_approx(l3.wave_times()[1], 165.0) and is_equal_approx(l3.wave_times()[2], 247.0), "L3 waves at 1:22 / 2:45 / 4:07")
 	_check(errors, l1.max_alive >= 50 and l3.max_alive >= l2.max_alive, "alive caps scale with level")
@@ -337,6 +337,37 @@ func _run() -> void:
 	boss.take_hit(50.0, Vector2.LEFT)
 	_check(errors, boss.bar_index == 1 and boss.hp > 0.0 and not boss._dying, "boss bar 1→2 phase shift")
 	boss.queue_free()
+	_check(errors, is_equal_approx(Tuning.data.boss_telegraph, 1.0), "charge telegraph windup 1.0s")
+	_check(errors, ResourceLoader.exists("res://art/vfx/boss_warn_hex.png") and ResourceLoader.exists("res://art/vfx/boss_lane.png"), "Betsy hologram telegraph art")
+	_check(errors, AudioMgr.SFX.has(&"boss_telegraph"), "boss telegraph sfx mapped")
+	Game.current_level = l1
+	var boss_l1 := (load("res://scenes/entities/tractor_boss.tscn") as PackedScene).instantiate() as TractorBoss
+	world.add_child(boss_l1)
+	_check(errors, boss_l1.bars == 2 and is_equal_approx(boss_l1.hp_per_bar, 420.0), "L1 Betsy starts with 2×420 HP")
+	boss_l1._begin_rev()
+	_check(errors, boss_l1.phase == TractorBoss.Phase.REV and boss_l1._glyph != null and boss_l1._glyph.visible, "rev shows hologram glyph")
+	_check(errors, boss_l1.lane.visible, "rev shows charge lane")
+	boss_l1.clear_telegraph()
+	_check(errors, not boss_l1.lane.visible and (boss_l1._glyph == null or not boss_l1._glyph.visible), "clear_telegraph hides glyph+lane")
+	boss_l1.queue_free()
+	var hp_l1 := 2.0 * Tuning.data.boss_hp_per_bar
+	var volt := WeaponCatalog.blank_entry(&"zapper")
+	volt["paths"]["damage"] = 6
+	Game.run_loadout = {&"zapper": volt}
+	var v6 := WeaponCatalog.resolve(&"zapper")
+	var v6_dps := v6.damage * v6.fire_rate
+	var ttk_v6 := hp_l1 / maxf(v6_dps, 0.01)
+	var mix := WeaponCatalog.blank_entry(&"zapper")
+	mix["paths"]["targets"] = 2
+	mix["paths"]["damage"] = 2
+	mix["paths"]["stun"] = 2
+	Game.run_loadout = {&"zapper": mix}
+	var mst := WeaponCatalog.resolve(&"zapper")
+	var mix_dps := mst.damage * mst.fire_rate
+	var ttk_mix := hp_l1 / maxf(mix_dps, 0.01)
+	print("TTK L1 Betsy 840 HP  Voltage6 dmg=%.1f rate=%.2f dps=%.1f raw=%.1fs (55%% uptime=%.1fs)" % [v6.damage, v6.fire_rate, v6_dps, ttk_v6, ttk_v6 / 0.55])
+	print("TTK L1 Betsy 840 HP  mixed 2/2/2 dmg=%.1f dps=%.1f raw=%.1fs (65%% uptime=%.1fs)" % [mst.damage, mix_dps, ttk_mix, ttk_mix / 0.65])
+	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
 
 	var cow := (load("res://scenes/entities/cow.tscn") as PackedScene).instantiate() as Cow
 	world.add_child(cow)
@@ -492,6 +523,7 @@ func _run() -> void:
 	var debug_src := FileAccess.get_file_as_string("res://scripts/ui/debug_panel.gd")
 	_check(errors, debug_src.find("Bubble 1") >= 0 and debug_src.find("bubble_spawn_weight") >= 0, "F1 spawn bubbles + weight slider")
 	_check(errors, debug_src.find("Spawn director") >= 0 and debug_src.find("Director  score") >= 0, "F1 director toggle + live score")
+	_check(errors, debug_src.find("Spawn UFO") >= 0 and debug_src.find("Spawn Chicks") >= 0 and debug_src.find("Summon Chicken") >= 0, "F1 UFO + chicks + chicken boss")
 	var lvup_src := FileAccess.get_file_as_string("res://scripts/ui/level_up.gd")
 	_check(errors, lvup_src.find("weapon_cap") >= 0 and lvup_src.find("_pips") >= 0, "level-up cards show x/6 + tree pips")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/ui/level_up.gd").find("grant_player_iframes(0.5)") >= 0, "0.5s i-frames on level-up resume")
@@ -553,6 +585,63 @@ func _run() -> void:
 	Game.grant_player_iframes(0.5)
 	_check(errors, pebble._iframes >= 0.5, "Game.grant_player_iframes reaches player")
 
+	_check(errors, is_equal_approx(Tuning.data.ufo_channel, 2.5) and is_equal_approx(Tuning.data.ufo_flight, 6.0) and is_equal_approx(Tuning.data.ufo_speed_mult, 1.6), "UFO channel 2.5s / flight 6s / 1.6x speed")
+	_check(errors, ResourceLoader.exists("res://art/vfx/ufo_saucer.png") and AudioMgr.SFX.has(&"ufo_hum"), "UFO art + hum")
+	_check(errors, FileAccess.get_file_as_string("res://scripts/world/spawn_director.gd").find("Game.ufo_active") >= 0, "director ignores UFO-phase kills")
+	var pad := UfoPad.new()
+	world.add_child(pad)
+	_check(errors, pad.is_in_group("ufo_pad") and pad.is_in_group("buff_pickups"), "UFO pad is a map pickup")
+	pad.queue_free()
+	_check(errors, is_equal_approx(Tuning.data.buff_channel, 2.5), "buff channel 2.5s")
+	var src_buff := FileAccess.get_file_as_string("res://scripts/combat/buff_pickup.gd")
+	_check(errors, src_buff.find("_grant") >= 0 and src_buff.find("buff_channel") >= 0 and src_buff.find("progress") >= 0, "buff pickups channel instead of instant grab")
+	_check(errors, AudioMgr.SFX.has(&"buff_channel") and AudioMgr.SFX.has(&"buff_complete"), "buff channel + complete sfx")
+	_check(errors, l1.mix_kind(&"chick") == &"chick" and not l1.is_human(&"chick"), "chicks are not humans for farmer cap")
+	var chick_d := load("res://data/enemies/chick.tres") as EnemyData
+	_check(errors, chick_d != null and chick_d.max_hp <= 8.0 and chick_d.move_speed >= 110.0 and chick_d.xp_value <= 4, "chicks: low HP, fast, low XP")
+	var chick := (load("res://scenes/entities/chick.tscn") as PackedScene).instantiate() as Chick
+	world.add_child(chick)
+	chick.configure(chick_d, Callable())
+	_check(errors, chick.hp <= 8.0 and chick.is_targetable(), "chick spawns targetable")
+	var chp := chick.hp
+	chick.take_hit(chp, Vector2.LEFT)
+	_check(errors, chick._dead or chick.is_queued_for_deletion(), "one solid zap pops a chick")
+	Game.current_level = l2
+	var hen := (load("res://scenes/entities/chicken_boss.tscn") as PackedScene).instantiate() as ChickenBoss
+	world.add_child(hen)
+	_check(errors, hen.bars == 2 and is_equal_approx(hen.hp_per_bar, 420.0), "Big Cluck uses 2×420 bars")
+	hen.take_hit(9.0, Vector2.LEFT)
+	_check(errors, hen.hp > 0.0 and hen.bar_index == 0 and not hen._dying, "chicken survives first zap")
+	hen.take_hit(420.0, Vector2.LEFT)
+	_check(errors, hen.bar_index == 1 and hen.hp > 0.0 and not hen._dying, "chicken bar 1→2 phase shift")
+	hen._begin_tele()
+	_check(errors, hen.phase == ChickenBoss.Phase.TELE and hen._glyph.visible, "chicken hop telegraph glyph")
+	hen.clear_telegraph()
+	_check(errors, not hen._glyph.visible, "chicken telegraph clears")
+	ChickenEgg.spawn(get_tree(), Vector2(40, 0))
+	_check(errors, not get_tree().get_nodes_in_group("chicken_egg").is_empty(), "egg spawns")
+	hen.queue_free()
+	_check(errors, Tuning.data.chicken_egg_cap <= 4 and Tuning.data.chicken_baby_cap <= 6, "egg/baby caps stay small")
+	_check(errors, ResourceLoader.exists("res://art/characters/chicken/idle.png") and ResourceLoader.exists("res://art/characters/chick/run_0.png"), "chicken + chick art")
+	var early_c := 0
+	var late_c := 0
+	for i in 200:
+		if l1.pick_enemy_id(rng, 10.0, 0, 0.0, 0) == &"chick":
+			early_c += 1
+		if l1.pick_enemy_id(rng, 90.0, 2, 0.0, 0) == &"chick":
+			late_c += 1
+	_check(errors, early_c == 0, "chicks gated before intro")
+	_check(errors, late_c > 5, "chicks appear after intro")
+	Game.ufo_active = true
+	var d_ufo := SpawnDirector.new()
+	d_ufo.reset()
+	d_ufo.note_kill()
+	_check(errors, is_equal_approx(d_ufo._kill_acc, 0.0), "UFO kills skipped by director")
+	Game.ufo_active = false
+	Game.is_run_active = true
+	Game.is_dead = false
+	Game.run_cleared = false
+
 	var leftover := Node2D.new()
 	leftover.add_to_group("boss")
 	world.add_child(leftover)
@@ -569,6 +658,15 @@ func _run() -> void:
 	_check(errors, hud._tractor.custom_minimum_size.x <= 24.0 and hud._tractor.custom_minimum_size.y <= 20.0, "progress tractor icon is tiny")
 	hud.hide_boss_chrome()
 	_check(errors, not hud.boss_root.visible, "boss bar hides with chrome")
+	Game.is_run_active = true
+	Game.is_dead = false
+	Game.run_cleared = false
+	hud._on_boss(420.0, 420.0, 0, 2)
+	_check(errors, hud.boss_root.visible and hud._boss_pip_dots.size() >= 2 and hud._boss_pips.visible, "HUD stacked pips on 2-bar boss")
+	_check(errors, hud._boss_count != null and hud._boss_count.text.find("1 / 2") >= 0, "HUD BAR 1 / 2 label")
+	hud._on_boss(200.0, 420.0, 2, 6)
+	_check(errors, hud._boss_pip_dots.size() >= 6 and hud._boss_count.text.find("3 / 6") >= 0, "HUD 6-bar pips + BAR 3 / 6")
+	hud.hide_boss_chrome()
 
 	var lvup := (load("res://scenes/ui/level_up.tscn") as PackedScene).instantiate() as CanvasLayer
 	world.add_child(lvup)

@@ -78,6 +78,7 @@ var last_meta_award: float = 0.0
 var last_meta_gained_levels: int = 0
 var active_buffs: Dictionary = {} ## StringName -> remaining seconds
 var _magnet_chime: int = 0
+var ufo_active: bool = false
 
 
 func _ready() -> void:
@@ -135,6 +136,7 @@ func start_run(level_id: StringName = &"") -> void:
 	last_meta_award = 0.0
 	last_meta_gained_levels = 0
 	clear_buffs()
+	ufo_active = false
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	get_tree().change_scene_to_file(GAME_SCENE)
@@ -424,6 +426,8 @@ func clear_boss_visuals() -> void:
 		for n in tree.get_nodes_in_group("boss"):
 			_hide_and_free(n)
 		for n in tree.get_nodes_in_group("boss_debris"):
+			_hide_and_free(n)
+		for n in tree.get_nodes_in_group("chicken_egg"):
 			_hide_and_free(n)
 		for n in tree.get_nodes_in_group("boss_arena"):
 			if n and is_instance_valid(n) and n.has_method("drop"):

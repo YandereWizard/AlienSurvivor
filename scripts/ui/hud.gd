@@ -35,9 +35,24 @@ var _ambient_vignette: ColorRect
 var _xp_shine: ColorRect
 var _last_pips: int = -1
 var _wave_banner: Panel
+var _boss_pips: HBoxContainer
+var _boss_pip_dots: Array[Panel] = []
+var _boss_count: Label
+var _ufo_ring: TextureProgressBar
+var _ufo_lab: Label
+
+const BOSS_BAR_COLORS: Array[Color] = [
+	Color("51BFB4"),
+	Color("8CE8FF"),
+	Color("F3C75E"),
+	Color("EF765E"),
+	Color("C45A7A"),
+	Color("8B3048"),
+]
 
 
 func _ready() -> void:
+	add_to_group("hud")
 	Game.player_hp_changed.connect(_on_hp)
 	Game.run_stats_changed.connect(_on_stats)
 	Game.kill_registered.connect(_on_kill)
@@ -49,6 +64,8 @@ func _ready() -> void:
 			boss_root.visible = true
 			if _track:
 				_track.visible = false
+			if _wave_banner:
+				_wave_banner.modulate.a = 0.0
 	)
 	Game.run_won.connect(func() -> void: hide_boss_chrome())
 	Game.player_died.connect(func() -> void: hide_boss_chrome())
@@ -75,6 +92,7 @@ func _ready() -> void:
 		Game.wave_incoming.connect(_on_wave_incoming)
 	_build_progress()
 	_build_wave_alert()
+	_build_boss_stack()
 
 
 func _process(_delta: float) -> void:
@@ -575,6 +593,50 @@ func _set_wave_vignette(v: float) -> void:
 		_wave_vignette_mat.set_shader_parameter("intensity", v)
 
 
+func _build_boss_stack() -> void:
+	if _boss_pips != null:
+		return
+	_boss_pips = HBoxContainer.new()
+	_boss_pips.name = "BossPips"
+	_boss_pips.alignment = BoxContainer.ALIGNMENT_CENTER
+	_boss_pips.add_theme_constant_override("separation", 5)
+	_boss_pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_root.add_child(_boss_pips)
+	boss_root.move_child(_boss_pips, 1)
+	_boss_count = Label.new()
+	_boss_count.name = "BossCount"
+	_boss_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_count.add_theme_font_size_override("font_size", 13)
+	_boss_count.add_theme_color_override("font_color", Color("AFCEDB"))
+	_boss_count.add_theme_color_override("font_outline_color", Color("1A2433"))
+	_boss_count.add_theme_constant_override("outline_size", 3)
+	_boss_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_root.add_child(_boss_count)
+	boss_root.move_child(_boss_count, 2)
+
+
+func _ensure_boss_pips(n: int) -> void:
+	_build_boss_stack()
+	while _boss_pip_dots.size() < n:
+		var p := Panel.new()
+		p.custom_minimum_size = Vector2(18, 10)
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_boss_pips.add_child(p)
+		_boss_pip_dots.append(p)
+	for i in _boss_pip_dots.size():
+		_boss_pip_dots[i].visible = i < n
+
+
+func _boss_pip_style(fill: Color, border: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill
+	sb.border_color = border
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(4)
+	sb.anti_aliasing = true
+	return sb
+
+
 func _on_boss(current: float, per_bar: float, bar_index: int, bars: int) -> void:
 	if Game.run_cleared or Game.is_dead or not Game.is_run_active:
 		hide_boss_chrome()
@@ -590,10 +652,66 @@ func _on_boss(current: float, per_bar: float, bar_index: int, bars: int) -> void
 		_boss_tw.kill()
 	_boss_tw = boss_bar.create_tween()
 	_boss_tw.tween_property(boss_bar, "value", current, 0.12).set_trans(Tween.TRANS_SINE)
-	var tag := "" if bars <= 1 else "   x%d" % bars
 	var bname := "OL' BETSY"
 	if Game.current_level:
 		bname = Game.current_level.boss_name
-	boss_name.text = "%s%s" % [bname, tag]
-	var u := float(bar_index) / maxf(float(bars), 1.0)
-	boss_bar.modulate = Color(1.0, 0.82 - u * 0.25, 0.45 - u * 0.2, 1)
+	boss_name.text = bname
+	if _boss_count:
+		_boss_count.text = "BAR %d / %d" % [bar_index + 1, bars]
+	var col: Color = BOSS_BAR_COLORS[clampi(bar_index, 0, BOSS_BAR_COLORS.size() - 1)]
+	_apply_bar(boss_bar, col, Color("1A2433"), 10.0)
+	boss_bar.modulate = Color.WHITE
+	_ensure_boss_pips(bars)
+	for i in bars:
+		var pip := _boss_pip_dots[i]
+		var spent := i < bar_index
+		var cur := i == bar_index
+		var pc: Color = BOSS_BAR_COLORS[clampi(i, 0, BOSS_BAR_COLORS.size() - 1)]
+		if spent:
+			pip.add_theme_stylebox_override("panel", _boss_pip_style(Color("1A2433"), Color("6A7A88")))
+		elif cur:
+			pip.add_theme_stylebox_override("panel", _boss_pip_style(col, Color("F4E8D1")))
+		else:
+			pip.add_theme_stylebox_override("panel", _boss_pip_style(pc.darkened(0.15), pc))
+	_boss_pips.visible = bars > 1
+
+
+func show_ufo_timer(left: float, total: float) -> void:
+	if _ufo_ring == null:
+		_ufo_ring = TextureProgressBar.new()
+		_ufo_ring.name = "UfoTimer"
+		_ufo_ring.min_value = 0
+		_ufo_ring.max_value = 1
+		_ufo_ring.fill_mode = TextureProgressBar.FILL_CLOCKWISE
+		if ResourceLoader.exists("res://art/ui/buff_ring.png"):
+			var tex := load("res://art/ui/buff_ring.png") as Texture2D
+			_ufo_ring.texture_progress = tex
+			_ufo_ring.texture_under = tex
+		_ufo_ring.modulate = Color("8CE8FF")
+		_ufo_ring.tint_under = Color(0.15, 0.22, 0.32, 0.5)
+		_ufo_ring.custom_minimum_size = Vector2(56, 56)
+		_ufo_ring.size = Vector2(56, 56)
+		_ufo_ring.position = Vector2(610, 86)
+		_ufo_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		$Root.add_child(_ufo_ring)
+		_ufo_lab = Label.new()
+		_ufo_lab.position = Vector2(608, 144)
+		_ufo_lab.size = Vector2(60, 20)
+		_ufo_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_ufo_lab.add_theme_font_size_override("font_size", 13)
+		_ufo_lab.add_theme_color_override("font_color", Color("8CE8FF"))
+		_ufo_lab.add_theme_color_override("font_outline_color", Color("1A2433"))
+		_ufo_lab.add_theme_constant_override("outline_size", 3)
+		$Root.add_child(_ufo_lab)
+	_ufo_ring.visible = true
+	if _ufo_lab:
+		_ufo_lab.visible = true
+		_ufo_lab.text = "%0.1fs" % maxf(left, 0.0)
+	_ufo_ring.value = clampf(left / maxf(total, 0.01), 0.0, 1.0)
+
+
+func hide_ufo_timer() -> void:
+	if _ufo_ring:
+		_ufo_ring.visible = false
+	if _ufo_lab:
+		_ufo_lab.visible = false
