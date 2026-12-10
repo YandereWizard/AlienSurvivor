@@ -60,7 +60,8 @@ func _probe_shot() -> void:
 		&"zapper": WeaponCatalog.blank_entry(&"zapper"),
 		&"probe": WeaponCatalog.blank_entry(&"probe"),
 	})
-	Game.apply_offer({"id": &"probe", "is_new": false, "path_id": &"drones", "next": 6})
+	for i in 5:
+		Game.apply_offer({"id": &"probe", "is_new": false, "path_id": &"a", "next": i + 1})
 	if Game.player:
 		Game.player.rebuild_arsenal()
 	await _frames(20)
@@ -130,7 +131,8 @@ func _disc_shot() -> void:
 		&"zapper": WeaponCatalog.blank_entry(&"zapper"),
 		&"disc": WeaponCatalog.blank_entry(&"disc"),
 	})
-	Game.apply_offer({"id": &"disc", "is_new": false, "path_id": &"volley", "next": 6})
+	for i in 4:
+		Game.apply_offer({"id": &"disc", "is_new": false, "path_id": &"a", "next": i + 1})
 	if Game.player:
 		Game.player.rebuild_arsenal()
 	var ars: Arsenal = Game.player.arsenal if Game.player else null

@@ -56,6 +56,17 @@ if [[ $TL_RC -ne 0 ]] || ! grep -q "TEST_LEVELS PASS" "$TL_LOG"; then
   echo "TEST_LEVELS FAIL"
   exit 1
 fi
+echo "Weapon progression recipes..."
+PG_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/progression_test.tscn >"$PG_LOG" 2>&1
+PG_RC=$?
+set -e
+cat "$PG_LOG"
+if [[ $PG_RC -ne 0 ]] || ! grep -q "PROGRESSION PASS" "$PG_LOG"; then
+  echo "PROGRESSION FAIL"
+  exit 1
+fi
 echo "New weapons + extra cap..."
 NW_LOG="$(mktemp)"
 set +e

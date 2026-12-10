@@ -66,13 +66,12 @@ func _go() -> void:
 	_ok(errors, blobs + puddles >= 1, "goo fired (blob or puddle live)")
 	_ok(errors, darts >= 1, "probe rain dart/reticle live")
 	_ok(errors, ars != null and ars._saucers.size() >= 1, "saucer craft spawned")
-	Game.run_loadout[&"goo"] = {"owned": true, "paths": {"gloop": 6, "stickier": 0, "splatter": 0}}
-	_ok(errors, WeaponCatalog.resolve(&"goo").acid, "goo upgrades to Acid Goo at 6")
-	Game.run_loadout[&"probe_rain"] = {"owned": true, "paths": {"volley": 6, "homing": 6, "impact": 0}}
-	# 6-cap: sum would be 12; resolve still reads the ranks we force
+	Game.run_loadout[&"goo"] = {"owned": true, "paths": {"a": 0, "b": 3, "c": 0}}
+	_ok(errors, WeaponCatalog.resolve(&"goo").acid or WeaponCatalog.resolve(&"goo").has_flag(&"goo.acid"), "goo upgrades to Acid Goo at B3")
+	Game.run_loadout[&"probe_rain"] = {"owned": true, "paths": {"a": 5, "b": 0, "c": 0}}
 	_ok(errors, WeaponCatalog.resolve(&"probe_rain").dart_count == 3, "rain volley cap 3 darts")
-	Game.run_loadout[&"saucer"] = {"owned": true, "paths": {"beam": 0, "squadron": 6, "abduct": 0}}
-	_ok(errors, WeaponCatalog.resolve(&"saucer").saucer_count == 3, "saucer squadron cap 3")
+	Game.run_loadout[&"saucer"] = {"owned": true, "paths": {"a": 3, "b": 0, "c": 0}}
+	_ok(errors, WeaponCatalog.resolve(&"saucer").saucer_count == 3, "saucer squadron T3 three")
 	Game.run_main = &"grenade"
 	Game.run_loadout = {&"grenade": WeaponCatalog.blank_entry(&"grenade")}
 	Game.apply_offer({"id": &"zapper", "is_new": true})

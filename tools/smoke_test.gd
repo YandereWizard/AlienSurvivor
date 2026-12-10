@@ -27,23 +27,23 @@ func _run() -> void:
 
 	var zapper := WeaponCatalog.get_data(&"zapper")
 	_check(errors, zapper != null and zapper.kill_effect_id == &"cooked" and zapper.paths.size() == 3, "zapper 3 paths cooked")
-	_check(errors, zapper.base_chain == 0, "zapper default 1 target (no chain)")
-	_check(errors, zapper.max_path_sum == 6 and zapper.base_damage <= 5.5 and zapper.base_fire_rate <= 2.3, "zapper weaker base + 6-cap")
-	_check(errors, zapper.path_by_id(&"targets").display_name == "Chain" and zapper.path_by_id(&"damage").display_name == "Voltage" and zapper.path_by_id(&"stun").display_name == "Overload", "zapper tree names Chain/Voltage/Overload")
+	_check(errors, zapper.base_chain == 2, "zapper default 2 chain hops")
+	_check(errors, zapper.max_path_sum == 6 and is_equal_approx(zapper.base_damage, 9.0) and is_equal_approx(zapper.base_fire_rate, 1.0), "zapper extra-role base + 6-cap")
+	_check(errors, zapper.path_by_id(&"a").display_name == "Arc" and zapper.path_by_id(&"b").display_name == "Voltage" and zapper.path_by_id(&"c").display_name == "Overload", "zapper tree names Arc/Voltage/Overload")
 	var probe := WeaponCatalog.get_data(&"probe")
-	_check(errors, probe != null and probe.paths.size() == 3 and probe.path_by_id(&"mark") != null, "probe mark path")
-	_check(errors, probe.base_drones == 1, "probe starts with 1 drone")
-	_check(errors, probe.max_path_sum == 6 and probe.path_by_id(&"drones").display_name == "Swarm", "probe 6-cap Swarm tree")
+	_check(errors, probe != null and probe.paths.size() == 3 and probe.path_by_id(&"c") != null, "probe Tag path")
+	_check(errors, probe.base_drones == 2, "probe starts with 2 drones")
+	_check(errors, probe.max_path_sum == 6 and probe.path_by_id(&"a").display_name == "Swarm", "probe 6-cap Swarm tree")
 	var dis := WeaponCatalog.get_data(&"disintegrator")
-	_check(errors, dis != null and dis.kill_effect_id == &"disintegrate" and dis.path_by_id(&"execute") != null, "disintegrator execute path")
-	_check(errors, dis.max_path_sum == 6 and dis.path_by_id(&"blast").display_name == "Blast" and dis.path_by_id(&"execute").display_name == "Shatter", "disintegrator Blast/Payload/Shatter")
+	_check(errors, dis != null and dis.kill_effect_id == &"disintegrate" and not dis.enabled, "disintegrator on hold")
+	_check(errors, dis.exclusive_group == &"heavy", "disintegrator heavy group")
 	var cryo := WeaponCatalog.get_data(&"cryo")
-	_check(errors, cryo != null and cryo.path_by_id(&"pierce") != null and cryo.path_by_id(&"freeze") != null, "cryo pierce + freeze paths")
-	_check(errors, cryo.max_path_sum == 6 and cryo.path_by_id(&"pierce").display_name == "Hail" and cryo.path_by_id(&"freeze").display_name == "Permafrost", "cryo Hail/Frost/Permafrost")
+	_check(errors, cryo != null and cryo.path_by_id(&"a") != null and cryo.path_by_id(&"c") != null, "cryo Hail + Permafrost paths")
+	_check(errors, cryo.max_path_sum == 6 and cryo.path_by_id(&"a").display_name == "Hail" and cryo.path_by_id(&"c").display_name == "Permafrost", "cryo Hail/Frost/Permafrost")
 
 	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
 	var zrt := WeaponCatalog.resolve(&"zapper")
-	_check(errors, zrt.chain_hops == 0 and not zrt.fork_arcs, "resolve: default zapper is a single spark")
+	_check(errors, zrt.chain_hops == 2 and not zrt.has_flag(&"zapper.fork"), "resolve: default zapper is a 2-hop spark")
 	_check(errors, Tuning.data.stun_time > 0.0, "stun duration tunable")
 
 	for path in [
@@ -202,15 +202,15 @@ func _run() -> void:
 		offers = Game.build_offers()
 	_check(errors, not tree_card.is_empty() and String(tree_card.get("tree_name", "")) != "", "zapper cards carry tree_name")
 	_check(errors, int(tree_card.get("weapon_cap", 0)) == 6 and int(tree_card.get("weapon_level", -1)) == 0, "cards show weapon x/6")
-	_check(errors, zapper.path_by_id(&"targets").line_for(2).find("★") >= 0, "Chain tier 3 milestone on card")
-	_check(errors, zapper.path_by_id(&"targets").line_for(5).find("FORK") >= 0, "Chain tier 6 milestone on card")
+	_check(errors, zapper.path_by_id(&"a").line_for(0).find("Hop Skip") >= 0, "Arc T1 Hop Skip on card")
+	_check(errors, zapper.path_by_id(&"a").line_for(4).find("Live Wires") >= 0, "Arc T5 Live Wires on card")
 	Game.apply_offer({
 		"id": &"zapper",
 		"is_new": false,
-		"path_id": &"stun",
+		"path_id": &"c",
 		"next": 1,
 	})
-	_check(errors, Game.path_rank(&"zapper", &"stun") == 1, "path pick writes stun rank")
+	_check(errors, Game.path_rank(&"zapper", &"c") == 1, "path pick writes Overload rank")
 	_check(errors, Game.weapon_level(&"zapper") == 1, "weapon level is sum of path ranks")
 	Game.apply_offer({
 		"id": &"probe",
@@ -221,26 +221,28 @@ func _run() -> void:
 	_check(errors, Game.owns_weapon(&"probe") and Game.weapon_level(&"probe") == 0, "new-weapon card owns at path 0")
 	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
 	for i in 5:
-		Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"targets", "next": i + 1})
-	Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"damage", "next": 1})
+		Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"a", "next": i + 1})
+	Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"b", "next": 1})
 	_check(errors, Game.weapon_level(&"zapper") == 6, "weapon caps at 6 combined picks")
-	_check(errors, Game.path_rank(&"zapper", &"targets") == 5, "path tiers cap at 5")
+	_check(errors, Game.path_rank(&"zapper", &"a") == 5, "path tiers cap at 5")
 	var maxed := WeaponCatalog.resolve(&"zapper")
-	_check(errors, maxed.fork_arcs and maxed.chain_hops >= 5, "Chain tier 5 forks arcs")
+	_check(errors, maxed.has_flag(&"zapper.fork") and maxed.chain_hops >= 4, "Arc T5 forks + hops")
 	var capped := Game.build_offers()
 	var still_zap := false
 	for o2 in capped:
-		if StringName(o2.get("id", &"")) == &"zapper" and not bool(o2.get("is_new", false)):
+		if StringName(o2.get("id", &"")) == &"zapper" and not bool(o2.get("is_new", false)) and not bool(o2.get("is_epic", false)):
 			still_zap = true
 	_check(errors, not still_zap, "6/6 zapper stops offering its trees")
 	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
-	Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"damage", "next": 5})
+	for i in 5:
+		Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"b", "next": i + 1})
 	var volt6 := WeaponCatalog.resolve(&"zapper")
-	_check(errors, volt6.hit_shake > 0.0 and volt6.arc_width >= 2.0 and volt6.crackling, "Voltage 6 crackle + shake")
+	_check(errors, volt6.has_flag(&"zapper.skyfall") and volt6.has_flag(&"zapper.lane"), "Voltage T5 Skyfall + Thick Bolt")
 	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
-	Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"stun", "next": 5})
+	for i in 5:
+		Game.apply_offer({"id": &"zapper", "is_new": false, "path_id": &"c", "next": i + 1})
 	var over6 := WeaponCatalog.resolve(&"zapper")
-	_check(errors, over6.overload_pop and over6.chain_explode, "Overload 6 chain explosions")
+	_check(errors, over6.has_flag(&"zapper.hair") and over6.has_flag(&"zapper.tingle"), "Overload T5 Hair Trigger")
 	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
 
 	var farmer := (load("res://scenes/entities/farmer.tscn") as PackedScene).instantiate() as Farmer
@@ -355,15 +357,15 @@ func _run() -> void:
 	boss_l1.queue_free()
 	var hp_l1 := 2.0 * Tuning.data.boss_hp_per_bar
 	var volt := WeaponCatalog.blank_entry(&"zapper")
-	volt["paths"]["damage"] = 6
+	volt["paths"]["b"] = 5
 	Game.run_loadout = {&"zapper": volt}
 	var v6 := WeaponCatalog.resolve(&"zapper")
 	var v6_dps := v6.damage * v6.fire_rate
 	var ttk_v6 := hp_l1 / maxf(v6_dps, 0.01)
 	var mix := WeaponCatalog.blank_entry(&"zapper")
-	mix["paths"]["targets"] = 2
-	mix["paths"]["damage"] = 2
-	mix["paths"]["stun"] = 2
+	mix["paths"]["a"] = 2
+	mix["paths"]["b"] = 2
+	mix["paths"]["c"] = 2
 	Game.run_loadout = {&"zapper": mix}
 	var mst := WeaponCatalog.resolve(&"zapper")
 	var mix_dps := mst.damage * mst.fire_rate
@@ -609,7 +611,7 @@ func _run() -> void:
 			icons_ok = false
 			break
 	_check(errors, icons_ok, "all upgrade icons exist")
-	_check(errors, Game.upgrade_icon(&"zapper", &"targets", false).ends_with("zapper_targets.png"), "Chain uses unique tree icon")
+	_check(errors, Game.upgrade_icon(&"zapper", &"a", false).ends_with("zapper_targets.png"), "Arc uses unique tree icon")
 	_check(errors, Game.upgrade_icon(&"zapper", &"", true).ends_with("zapper.png"), "new-weapon zapper icon")
 	_check(errors, Game.upgrade_icon(&"heal").ends_with("heal.png"), "heal card icon")
 	var chain_tex := load(Game.upgrade_icon(&"zapper", &"targets", false)) as Texture2D
@@ -795,32 +797,31 @@ func _run() -> void:
 	Game.is_run_active = false
 	var gren := WeaponCatalog.get_data(&"grenade")
 	_check(errors, gren != null and gren.max_path_sum == 6 and gren.paths.size() == 3, "grenade 3-tree 6-cap")
-	_check(errors, gren.path_by_id(&"blast").display_name == "Blast" and gren.path_by_id(&"trigger").display_name == "Trigger" and gren.path_by_id(&"barrage").display_name == "Barrage", "grenade Blast/Trigger/Barrage")
+	_check(errors, gren.path_by_id(&"b").display_name == "Blast" and gren.path_by_id(&"c").display_name == "Trigger" and gren.path_by_id(&"a").display_name == "Barrage", "grenade Blast/Trigger/Barrage")
 	Game.run_loadout = {&"grenade": WeaponCatalog.blank_entry(&"grenade")}
 	var gr0 := WeaponCatalog.resolve(&"grenade")
 	_check(errors, is_equal_approx(gr0.splash_radius, 70.0) and is_equal_approx(gr0.damage, 22.0) and gr0.grenade_count == 1, "grenade base 70 splash / 22 dmg / 1 ball")
 	_check(errors, is_equal_approx(gr0.blink_time, 1.2) and is_equal_approx(gr0.pool_time, 0.0), "grenade base blink 1.2s, no pool")
-	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"blast": 3, "trigger": 0, "barrage": 0}}
+	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"a": 0, "b": 3, "c": 0}}
 	var gr3b := WeaponCatalog.resolve(&"grenade")
-	_check(errors, is_equal_approx(gr3b.splash_radius, 116.0) and is_equal_approx(gr3b.damage, 36.0), "grenade blast r3 116/36")
-	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"blast": 0, "trigger": 3, "barrage": 0}}
+	_check(errors, is_equal_approx(gr3b.splash_radius, 95.0) and gr3b.has_flag(&"grenade.concussive"), "grenade Blast T3 concussive")
+	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"a": 0, "b": 0, "c": 1}}
 	var gr3t := WeaponCatalog.resolve(&"grenade")
-	_check(errors, is_equal_approx(gr3t.blink_time, 0.8) and is_equal_approx(gr3t.pool_time, 2.0) and is_equal_approx(gr3t.pool_dps, 6.0), "trigger r3 blink 0.8s pool 2.0s/6")
-	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"blast": 0, "trigger": 0, "barrage": 3}}
+	_check(errors, is_equal_approx(gr3t.blink_time, 0.8) and is_equal_approx(gr3t.pool_time, 1.4), "trigger T1 blink 0.8s + ember pool")
+	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"a": 1, "b": 0, "c": 0}}
 	var gr3a := WeaponCatalog.resolve(&"grenade")
-	_check(errors, gr3a.grenade_count == 2, "barrage r3 two balls")
-	# Force ranks for table check (resolve still reads a single path at cap):
-	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"blast": 6, "trigger": 0, "barrage": 0}}
+	_check(errors, gr3a.grenade_count == 2, "barrage T1 two balls")
+	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"a": 0, "b": 5, "c": 0}}
 	var gb6 := WeaponCatalog.resolve(&"grenade")
-	_check(errors, is_equal_approx(gb6.splash_radius, 170.0) and is_equal_approx(gb6.damage, 53.0), "blast r6 170 splash / 53 dmg")
-	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"blast": 0, "trigger": 6, "barrage": 0}}
+	_check(errors, is_equal_approx(gb6.splash_radius, 130.0) and gb6.has_flag(&"grenade.bigone"), "blast T5 Mega Boom + The Big One")
+	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"a": 0, "b": 0, "c": 5}}
 	var gt6 := WeaponCatalog.resolve(&"grenade")
-	_check(errors, is_equal_approx(gt6.blink_time, 0.4) and is_equal_approx(gt6.pool_time, 3.0) and is_equal_approx(gt6.pool_dps, 10.0), "trigger r6 blink 0.4s pool 3.0s/10")
-	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"blast": 0, "trigger": 0, "barrage": 6}}
+	_check(errors, is_equal_approx(gt6.pool_time, 3.0) and gt6.has_flag(&"grenade.react"), "trigger T5 napalm + chain reaction")
+	Game.run_loadout[&"grenade"] = {"owned": true, "paths": {"a": 5, "b": 0, "c": 0}}
 	var gbar6 := WeaponCatalog.resolve(&"grenade")
-	_check(errors, gbar6.grenade_count == 3, "barrage r6 three balls")
+	_check(errors, gbar6.grenade_count == 2 and gbar6.has_flag(&"grenade.airstrike"), "barrage T5 airstrike, still twin toss")
 	var disc := WeaponCatalog.get_data(&"disc")
-	_check(errors, disc != null and disc.max_path_sum == 6 and disc.path_by_id(&"volley") != null, "disc Volley/Orbit/Edge 6-cap")
+	_check(errors, disc != null and disc.max_path_sum == 6 and disc.path_by_id(&"a") != null, "disc Volley/Orbit/Edge 6-cap")
 	_check(errors, WeaponCatalog.offer_ids().has(&"grenade") and WeaponCatalog.offer_ids().has(&"disc") and not WeaponCatalog.offer_ids().has(&"disintegrator"), "pool is grenade default + disc, no plasma")
 	Meta.plasma_unlocked = true
 	Meta.heavy_weapon = "disintegrator"
@@ -844,8 +845,8 @@ func _run() -> void:
 	_check(errors, UfoRide.ABDUCT_CAP == 6 and is_equal_approx(UfoRide.FOOT_RX, 56.0), "UFO beam footprint + abduct cap 6")
 	_check(errors, is_equal_approx(PinkDisc.ORBIT_RX, 180.0) and is_equal_approx(PinkDisc.ORBIT_RATIO, 0.82), "disc orbit 180 x 0.82")
 	_check(errors, is_equal_approx(WeaponCatalog.resolve(&"disc").orbit_radius, 180.0), "disc base orbit radius 180")
-	Game.run_loadout[&"disc"] = {"owned": true, "paths": {"volley": 0, "orbit": 6, "edge": 0}}
-	_check(errors, is_equal_approx(WeaponCatalog.resolve(&"disc").orbit_radius, 260.0), "disc Orbit r6 radius 260")
+	Game.run_loadout[&"disc"] = {"owned": true, "paths": {"a": 0, "b": 5, "c": 0}}
+	_check(errors, is_equal_approx(WeaponCatalog.resolve(&"disc").orbit_radius, 215.0), "disc Orbit T1 Wide Loop 215")
 	Game.run_loadout.erase(&"disc")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/combat/pink_disc.gd").find("rotation += delta") < 0, "disc does not spin the Area2D")
 	_check(errors, is_equal_approx(AudioMgr.BUBBLE_POP_DB, -17.0) and AudioMgr.BUBBLE_POP_MAX == 3, "bubble pop -17 dB, 3/50ms")
@@ -877,13 +878,13 @@ func _run() -> void:
 	_check(errors, FileAccess.get_file_as_string("res://scripts/enemies/chick.gd").find("add_child.call_deferred") >= 0, "chick spawn defers CollisionShape2D in physics")
 	var goo := WeaponCatalog.get_data(&"goo")
 	_check(errors, goo != null and goo.display_name == "Goo Blaster" and goo.max_path_sum == 6 and goo.paths.size() == 3, "goo 3-tree 6-cap")
-	_check(errors, goo.path_by_id(&"gloop") != null and goo.path_by_id(&"stickier") != null and goo.path_by_id(&"splatter") != null, "goo Gloop/Stickier/Splatter")
+	_check(errors, goo.path_by_id(&"b") != null and goo.path_by_id(&"c") != null and goo.path_by_id(&"a") != null, "goo Gloop/Sticky/Splatter")
 	var rain := WeaponCatalog.get_data(&"probe_rain")
 	_check(errors, rain != null and rain.display_name == "Probe Rain" and rain.max_path_sum == 6, "Probe Rain named distinctly, 6-cap")
-	_check(errors, rain.path_by_id(&"volley") != null and rain.path_by_id(&"homing") != null and rain.path_by_id(&"impact") != null, "rain Volley/Homing/Impact")
+	_check(errors, rain.path_by_id(&"a") != null and rain.path_by_id(&"c") != null and rain.path_by_id(&"b") != null, "rain Volley/Homing/Impact")
 	var sau := WeaponCatalog.get_data(&"saucer")
 	_check(errors, sau != null and sau.display_name == "Saucer Shadow" and sau.max_path_sum == 6, "Saucer Shadow 6-cap")
-	_check(errors, sau.path_by_id(&"beam") != null and sau.path_by_id(&"squadron") != null and sau.path_by_id(&"abduct") != null, "saucer Beam/Squadron/Abduct")
+	_check(errors, sau.path_by_id(&"b") != null and sau.path_by_id(&"a") != null and sau.path_by_id(&"c") != null, "saucer Beam/Squadron/Abduct")
 	var pool := WeaponCatalog.offer_ids()
 	_check(errors, pool.has(&"goo") and pool.has(&"probe_rain") and pool.has(&"saucer"), "new weapons in offer pool")
 	_check(errors, pool.has(&"zapper") and pool.has(&"disc") and pool.has(&"probe"), "zapper/disc/probe still in pool")
@@ -891,35 +892,35 @@ func _run() -> void:
 	Game.run_loadout = {&"goo": WeaponCatalog.blank_entry(&"goo")}
 	var gb := WeaponCatalog.resolve(&"goo")
 	_check(errors, gb.blob_count == 1 and is_equal_approx(gb.slow_remain, 0.70) and not gb.acid, "goo base 1 blob / 30% slow")
-	Game.run_loadout[&"goo"] = {"owned": true, "paths": {"gloop": 6, "stickier": 0, "splatter": 0}}
+	Game.run_loadout[&"goo"] = {"owned": true, "paths": {"a": 0, "b": 5, "c": 0}}
 	var goo6 := WeaponCatalog.resolve(&"goo")
-	_check(errors, goo6.acid and goo6.puddle_radius > 50.0, "gloop r6 Acid Goo")
-	Game.run_loadout[&"goo"] = {"owned": true, "paths": {"gloop": 0, "stickier": 6, "splatter": 0}}
+	_check(errors, goo6.has_flag(&"goo.acid") and goo6.puddle_radius > 50.0, "gloop T5 Acid + lagoon")
+	Game.run_loadout[&"goo"] = {"owned": true, "paths": {"a": 0, "b": 0, "c": 5}}
 	var gs6 := WeaponCatalog.resolve(&"goo")
-	_check(errors, is_equal_approx(gs6.slow_remain, 0.40) and gs6.stuck_bonus >= 0.6, "stickier r6 60% slow + amp")
-	Game.run_loadout[&"goo"] = {"owned": true, "paths": {"gloop": 0, "stickier": 0, "splatter": 6}}
-	_check(errors, WeaponCatalog.resolve(&"goo").blob_count == 5, "splatter r6 five blobs")
+	_check(errors, is_equal_approx(gs6.slow_remain, 0.5) and gs6.has_flag(&"goo.magnet"), "sticky T5 magnet + 50% slow cap")
+	Game.run_loadout[&"goo"] = {"owned": true, "paths": {"a": 5, "b": 0, "c": 0}}
+	_check(errors, WeaponCatalog.resolve(&"goo").blob_count == 3 and WeaponCatalog.resolve(&"goo").has_flag(&"goo.mortar"), "splatter T5 glob mortar, 3 blobs")
 	Game.run_loadout = {&"probe_rain": WeaponCatalog.blank_entry(&"probe_rain")}
 	var pr0 := WeaponCatalog.resolve(&"probe_rain")
-	_check(errors, pr0.dart_count == 1 and not pr0.uplink and is_equal_approx(pr0.splash_radius, 28.0), "rain base 1 dart")
-	Game.run_loadout[&"probe_rain"] = {"owned": true, "paths": {"volley": 6, "homing": 0, "impact": 0}}
-	_check(errors, WeaponCatalog.resolve(&"probe_rain").dart_count == 3, "rain volley r6 three darts")
-	Game.run_loadout[&"probe_rain"] = {"owned": true, "paths": {"volley": 0, "homing": 6, "impact": 0}}
+	_check(errors, pr0.dart_count == 1 and not pr0.uplink and is_equal_approx(pr0.splash_radius, 40.0), "rain base 1 dart")
+	Game.run_loadout[&"probe_rain"] = {"owned": true, "paths": {"a": 5, "b": 0, "c": 0}}
+	_check(errors, WeaponCatalog.resolve(&"probe_rain").dart_count == 3, "rain volley T5 three darts")
+	Game.run_loadout[&"probe_rain"] = {"owned": true, "paths": {"a": 0, "b": 0, "c": 5}}
 	var prh := WeaponCatalog.resolve(&"probe_rain")
-	_check(errors, prh.homing and prh.uplink and prh.crit_chance > 0.2, "rain homing r6 crits + uplink")
-	Game.run_loadout[&"probe_rain"] = {"owned": true, "paths": {"volley": 0, "homing": 0, "impact": 6}}
-	_check(errors, WeaponCatalog.resolve(&"probe_rain").splash_radius >= 54.0, "rain impact r6 fat splash")
+	_check(errors, prh.has_flag(&"rain.seek") and prh.has_flag(&"rain.uplink") and prh.crit_chance >= 0.2, "rain homing T5 seek + uplink + crit")
+	Game.run_loadout[&"probe_rain"] = {"owned": true, "paths": {"a": 0, "b": 5, "c": 0}}
+	_check(errors, WeaponCatalog.resolve(&"probe_rain").splash_radius >= 54.0, "rain impact T1 fat splash")
 	Game.run_loadout = {&"saucer": WeaponCatalog.blank_entry(&"saucer")}
 	var sc0 := WeaponCatalog.resolve(&"saucer")
 	_check(errors, sc0.saucer_count == 1 and not sc0.linger_burn, "saucer base 1 craft")
-	Game.run_loadout[&"saucer"] = {"owned": true, "paths": {"beam": 6, "squadron": 0, "abduct": 0}}
+	Game.run_loadout[&"saucer"] = {"owned": true, "paths": {"a": 0, "b": 5, "c": 0}}
 	var scb := WeaponCatalog.resolve(&"saucer")
-	_check(errors, scb.linger_burn and scb.beam_width >= 28.0, "saucer beam r6 linger + width")
-	Game.run_loadout[&"saucer"] = {"owned": true, "paths": {"beam": 0, "squadron": 6, "abduct": 0}}
-	_check(errors, WeaponCatalog.resolve(&"saucer").saucer_count == 3, "squadron r6 three saucers")
-	Game.run_loadout[&"saucer"] = {"owned": true, "paths": {"beam": 0, "squadron": 0, "abduct": 6}}
+	_check(errors, scb.has_flag(&"saucer.sun") and scb.beam_width >= 50.0, "saucer beam T5 sunbeam + width")
+	Game.run_loadout[&"saucer"] = {"owned": true, "paths": {"a": 5, "b": 0, "c": 0}}
+	_check(errors, WeaponCatalog.resolve(&"saucer").saucer_count == 5, "squadron T5 five saucers")
+	Game.run_loadout[&"saucer"] = {"owned": true, "paths": {"a": 0, "b": 0, "c": 5}}
 	var sca := WeaponCatalog.resolve(&"saucer")
-	_check(errors, sca.abduct_on_kill and sca.abduct_chance >= 0.4, "abduct r6 mint lift")
+	_check(errors, sca.abduct_on_kill and sca.has_flag(&"saucer.harvest"), "abduct T5 harvest")
 	Game.run_main = &"grenade"
 	Game.run_loadout = {&"grenade": WeaponCatalog.blank_entry(&"grenade")}
 	_check(errors, Game.extra_weapon_count() == 0 and Game.can_own_new_weapon(), "main grenade is free, extras 0/3")
@@ -942,10 +943,11 @@ func _run() -> void:
 	_check(errors, Meta.has_method("set_main_weapon") and Meta.has_method("main_weapon_id"), "meta persists main weapon")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/ui/title_screen.gd").find("MAIN WEAPON") >= 0, "title has Main Weapon picker")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/ui/hud.gd").find("%d/3") >= 0, "HUD shows extra x/3")
-	_check(errors, zapper.path_by_id(&"targets").max_rank == 5, "paths are 5 tiers")
+	_check(errors, zapper.path_by_id(&"a").max_rank == 5, "paths are 5 tiers")
 	_check(errors, FileAccess.file_exists("res://scripts/data/weapon_tier.gd") and FileAccess.file_exists("res://scripts/data/weapon_epic.gd"), "tier + epic data scripts")
-	_check(errors, is_equal_approx(Tuning.data.main_weapon_damage_mult, 1.3) and is_equal_approx(Tuning.data.extra_weapon_damage_mult, 0.82), "main/extra damage tuning")
-	Game.run_loadout = {&"zapper": {"owned": true, "paths": {"targets": 4, "damage": 2, "stun": 0}, "epic": false}}
+	_check(errors, is_equal_approx(Tuning.data.main_weapon_damage_mult, 2.4) and is_equal_approx(Tuning.data.extra_weapon_damage_mult, 1.0), "main/extra damage tuning")
+	_check(errors, Tuning.data.main_dmg_curve.size() == 7 and is_equal_approx(Tuning.data.main_dmg_curve[0], 2.40), "main dmg curve 0–6")
+	Game.run_loadout = {&"zapper": {"owned": true, "paths": {"a": 2, "b": 2, "c": 2}, "epic": false}}
 	var epic := WeaponCatalog.epic_of(&"zapper")
 	_check(errors, epic != null and epic.met(Game.run_loadout[&"zapper"]["paths"]) and not epic.counts_as_pick, "Epic prereqs met, bonus pick")
 	var saw_epic := false

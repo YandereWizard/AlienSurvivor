@@ -22,7 +22,8 @@ func _go() -> void:
 		&"zapper": WeaponCatalog.blank_entry(&"zapper"),
 		&"disc": WeaponCatalog.blank_entry(&"disc"),
 	}
-	Game.apply_offer({"id": &"disc", "is_new": false, "path_id": &"volley", "next": 6})
+	for i in 2:
+		Game.apply_offer({"id": &"disc", "is_new": false, "path_id": &"a", "next": i + 1})
 	if Game.current_level:
 		Tuning.data.arena_size = Game.current_level.arena_size
 	var game := (load("res://scenes/game/game.tscn") as PackedScene).instantiate()
