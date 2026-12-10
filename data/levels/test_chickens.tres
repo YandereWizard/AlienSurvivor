@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="LevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_lv"]
+
+[resource]
+script = ExtResource("1_lv")
+id = &"test_chickens"
+index = 5
+display_name = "TEST Chickens"
+subtitle = "Cluck Only"
+blurb = "Chicks only. No Betsy mid-boss — Big Cluck is the whole fantasy."
+duration = 270.0
+boss_bars = 2
+boss_name = "BIG CLUCK"
+boss_id = &"chicken"
+mid_boss_id = &""
+mid_boss_time = -1.0
+hp_mult = 1.15
+dmg_mult = 1.0
+speed_mult = 1.10
+spawn_interval_mult = 0.84
+wave_size_mult = 1.20
+max_alive = 36
+big_wave_times = PackedFloat32Array(90, 180)
+big_wave_warn = 4.0
+big_wave_size = 16
+arena_size = 12000.0
+music_id = &"level_2"
+show_police_cars = false
+mix_ids = Array[StringName]([&"chick"])
+mix_weights = Array[float]([1.0])
+cow_count = 8
+cow_health_drop_chance = 0.1
+test_level = true
+chick_cap_override = 32
+bubble_2_intro = 0.0
+bubble_3_intro = 0.0

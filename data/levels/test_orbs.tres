@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="LevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_lv"]
+
+[resource]
+script = ExtResource("1_lv")
+id = &"test_orbs"
+index = 6
+display_name = "TEST Orbs"
+subtitle = "Soap Only"
+blurb = "Cyan, pink, and gold bubbles. Survive until Ol' Betsy."
+duration = 300.0
+boss_bars = 2
+boss_name = "OL' BETSY"
+boss_id = &"betsy"
+mid_boss_id = &""
+mid_boss_time = -1.0
+hp_mult = 1.20
+dmg_mult = 1.0
+speed_mult = 1.08
+spawn_interval_mult = 0.86
+wave_size_mult = 1.18
+max_alive = 72
+big_wave_times = PackedFloat32Array(100, 200)
+big_wave_warn = 4.0
+big_wave_size = 22
+arena_size = 12000.0
+music_id = &"level_1"
+show_police_cars = false
+mix_ids = Array[StringName]([&"bubble_1", &"bubble_2", &"bubble_3"])
+mix_weights = Array[float]([0.46, 0.32, 0.22])
+cow_count = 8
+cow_health_drop_chance = 0.1
+test_level = true
+chick_cap_override = -1
+bubble_2_intro = 69.0
+bubble_3_intro = 105.0

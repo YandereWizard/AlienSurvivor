@@ -34,6 +34,28 @@ if [[ $PROBE_RC -ne 0 ]] || ! grep -q "PROBE_SPAWN PASS" "$PROBE_LOG"; then
   echo "PROBE_SPAWN FAIL"
   exit 1
 fi
+echo "Pink disc orbit..."
+DISC_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/disc_orbit_test.tscn >"$DISC_LOG" 2>&1
+DISC_RC=$?
+set -e
+cat "$DISC_LOG"
+if [[ $DISC_RC -ne 0 ]] || ! grep -q "DISC_ORBIT PASS" "$DISC_LOG"; then
+  echo "DISC_ORBIT FAIL"
+  exit 1
+fi
+echo "TEST levels mix + boss..."
+TL_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/test_levels_test.tscn >"$TL_LOG" 2>&1
+TL_RC=$?
+set -e
+cat "$TL_LOG"
+if [[ $TL_RC -ne 0 ]] || ! grep -q "TEST_LEVELS PASS" "$TL_LOG"; then
+  echo "TEST_LEVELS FAIL"
+  exit 1
+fi
 echo "Booting main scene for 90 frames..."
 "$GODOT" --headless --path "$ROOT" --quit-after 90
 echo "All smoke steps finished."

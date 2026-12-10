@@ -114,6 +114,9 @@ func configure(p_data: EnemyData, on_out: Callable) -> void:
 	visible = true
 	layers_left = maxi(p_data.bubble_layers, 1) if p_data else 1
 	_apply_layer(true)
+	var lv := Game.current_level
+	if lv and lv.test_level:
+		hp *= lv.hp_mult
 	set_physics_process(true)
 
 
@@ -194,7 +197,7 @@ func abduct() -> void:
 	Game.add_run_xp(float(maxi(xp, 6)))
 	Game.register_kill()
 	AudioMgr.play_at(&"beam", global_position, 0.08, -8.0)
-	AudioMgr.play_at(&"bubble_pop", global_position, 0.06, -6.0)
+	AudioMgr.play_bubble_pop(layers_left)
 	Vfx.sparks(global_position, 4)
 	var tw := create_tween()
 	tw.tween_property(self, "global_position", global_position + Vector2(0, -70), 0.24)
@@ -227,7 +230,7 @@ func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: Str
 
 func _pop(from: Vector2) -> void:
 	_burst()
-	AudioMgr.play_at(&"bubble_pop", global_position, 0.06, -4.0)
+	AudioMgr.play_bubble_pop(layers_left)
 	var xp := 6
 	var d := _layer_data(layers_left)
 	if d:

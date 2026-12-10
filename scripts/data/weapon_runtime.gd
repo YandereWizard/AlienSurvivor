@@ -24,6 +24,7 @@ var chain_explode: bool = false
 var double_shot: bool = false
 var burst_count: int = 3
 var orbit_speed: float = 2.8
+var orbit_radius: float = 180.0
 var charge_time: float = 0.0
 var blink_time: float = 1.2
 var grenade_count: int = 1

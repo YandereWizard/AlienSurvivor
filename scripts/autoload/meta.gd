@@ -148,6 +148,13 @@ func is_level_unlocked(idx: int) -> bool:
 	return unlocked_levels.has(idx) or unlocked_levels.has(float(idx))
 
 
+func is_level_open(id: StringName) -> bool:
+	var d := LevelCatalog.get_data(id)
+	if d != null and d.test_level:
+		return true
+	return is_level_unlocked(d.index if d else 1)
+
+
 func unlock_next(cleared_id: StringName) -> void:
 	var d := LevelCatalog.get_data(cleared_id)
 	if d == null:

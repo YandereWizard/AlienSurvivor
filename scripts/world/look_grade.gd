@@ -6,11 +6,17 @@ const GRADE := {
 	&"level_1": Color(1.08, 0.98, 0.86), ## warm afternoon
 	&"level_2": Color(1.14, 0.90, 0.64), ## golden hour
 	&"level_3": Color(0.74, 0.80, 1.10), ## dusk
+	&"test_farmers": Color(1.08, 0.98, 0.86),
+	&"test_chickens": Color(1.14, 0.90, 0.64),
+	&"test_orbs": Color(0.92, 0.88, 1.12),
 }
 const AMBIENT := {
 	&"level_1": {"tex": "res://art/vfx/pollen.png", "col": Color("F3C75E"), "count": 8, "grav": Vector2(6, 8)},
 	&"level_2": {"tex": "res://art/vfx/leaf.png", "col": Color("EF765E"), "count": 7, "grav": Vector2(12, 18)},
 	&"level_3": {"tex": "res://art/vfx/firefly.png", "col": Color("8CE8FF"), "count": 9, "grav": Vector2(0, -6)},
+	&"test_farmers": {"tex": "res://art/vfx/pollen.png", "col": Color("F3C75E"), "count": 8, "grav": Vector2(6, 8)},
+	&"test_chickens": {"tex": "res://art/vfx/leaf.png", "col": Color("EF765E"), "count": 7, "grav": Vector2(12, 18)},
+	&"test_orbs": {"tex": "res://art/vfx/firefly.png", "col": Color("F48FB1"), "count": 9, "grav": Vector2(0, -4)},
 }
 
 var _mod: CanvasModulate

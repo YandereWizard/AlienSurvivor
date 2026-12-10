@@ -87,6 +87,9 @@ func configure(p_data: EnemyData, on_out: Callable) -> void:
 	_dead = false
 	visible = true
 	hp = p_data.max_hp if p_data else (Tuning.data.chick_hp if Tuning.data else 6.0)
+	var lv := Game.current_level
+	if lv and lv.test_level:
+		hp *= lv.hp_mult
 	set_physics_process(true)
 
 

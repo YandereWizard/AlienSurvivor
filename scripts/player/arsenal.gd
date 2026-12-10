@@ -139,6 +139,9 @@ func _sync_emitter(id: StringName) -> void:
 		var path := data.emitter_sprite if data else ""
 		if path != "" and ResourceLoader.exists(path):
 			node.texture = load(path) as Texture2D
+		if id == &"disc":
+			node.texture = PinkDisc.pod_texture()
+			node.scale = Vector2(1.05, 1.05)
 		node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		node.z_index = 5
 		node.scale = Vector2(0.5, 0.5)
@@ -478,7 +481,7 @@ func _fire_discs(st: WeaponRuntime, origin: Vector2, host: Node2D) -> void:
 		PinkDisc.launch(get_tree(), origin, ang, dmg, {
 			"life": st.arc_time if st.arc_time > 0.4 else 2.2,
 			"pierce": st.pierce,
-			"radius": 88.0 + float(st.pierce) * 6.0,
+			"radius": st.orbit_radius if st.orbit_radius > 40.0 else PinkDisc.ORBIT_RX,
 			"spin": 4.0,
 		})
 

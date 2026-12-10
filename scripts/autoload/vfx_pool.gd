@@ -534,11 +534,16 @@ func muzzle_bloom(kind: StringName, at: Vector2) -> void:
 		s.modulate = Color(1.0, 0.38, 0.18, 0.85)
 	elif kind == &"disc":
 		s.modulate = Color(1.0, 0.55, 0.78, 0.85)
+		s.rotation = 0.0
+		s.scale = Vector2(0.42, 0.16)
 	else:
 		s.modulate = Color(0.45, 0.95, 0.78, 0.8)
 	s.visible = true
 	var tw := s.create_tween()
-	tw.tween_property(s, "scale", Vector2(0.7, 0.7), 0.08)
+	if kind == &"disc":
+		tw.tween_property(s, "scale", Vector2(1.05, 0.38), 0.08)
+	else:
+		tw.tween_property(s, "scale", Vector2(0.7, 0.7), 0.08)
 	tw.parallel().tween_property(s, "modulate:a", 0.0, 0.12)
 	tw.tween_callback(func() -> void:
 		_recycle_splash(s)
@@ -592,18 +597,20 @@ func disc_spark(at: Vector2) -> void:
 	var s := _take_splash()
 	if s == null:
 		return
+	s.set_meta("tex_bak", s.texture)
+	s.texture = PinkDisc.spark_texture()
 	s.global_position = at
-	s.rotation = randf() * TAU
-	s.scale = Vector2(0.16, 0.16)
-	s.modulate = Color(1.0, 0.55, 0.82, 0.9)
+	s.rotation = 0.0
+	s.scale = Vector2(1.7, 0.55)
+	s.modulate = Color(1.0, 0.62, 0.84, 0.95)
 	s.visible = true
 	var tw := s.create_tween()
-	tw.tween_property(s, "scale", Vector2(0.55, 0.55), 0.1)
+	tw.tween_property(s, "scale", Vector2(2.4, 0.7), 0.1)
 	tw.parallel().tween_property(s, "modulate:a", 0.0, 0.14)
 	tw.tween_callback(func() -> void:
 		_recycle_splash(s)
 	)
-	sparks(at, 3)
+	sparks(at, 4)
 
 
 func frost_shards(at: Vector2, count: int = 5) -> void:
@@ -671,6 +678,9 @@ func _recycle_splash(s: Sprite2D) -> void:
 	if s == null or not is_instance_valid(s):
 		return
 	s.visible = false
+	if s.has_meta("tex_bak"):
+		s.texture = s.get_meta("tex_bak")
+		s.remove_meta("tex_bak")
 	if s not in _splash_pool:
 		_splash_pool.append(s)
 

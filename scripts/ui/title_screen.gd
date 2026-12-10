@@ -6,6 +6,9 @@ extends Control
 @onready var l1_btn: Button = $Menu/Level1
 @onready var l2_btn: Button = $Menu/Level2
 @onready var l3_btn: Button = $Menu/Level3
+@onready var test_farmers_btn: Button = $Menu/TestFarmers
+@onready var test_chickens_btn: Button = $Menu/TestChickens
+@onready var test_orbs_btn: Button = $Menu/TestOrbs
 @onready var upgrades_btn: Button = $Menu/Upgrades
 @onready var settings_btn: Button = $Menu/Settings
 @onready var quit_btn: Button = $Menu/Quit
@@ -22,6 +25,9 @@ func _ready() -> void:
 	l1_btn.pressed.connect(func() -> void: _start(&"level_1"))
 	l2_btn.pressed.connect(func() -> void: _start(&"level_2"))
 	l3_btn.pressed.connect(func() -> void: _start(&"level_3"))
+	test_farmers_btn.pressed.connect(func() -> void: _start(&"test_farmers"))
+	test_chickens_btn.pressed.connect(func() -> void: _start(&"test_chickens"))
+	test_orbs_btn.pressed.connect(func() -> void: _start(&"test_orbs"))
 	upgrades_btn.pressed.connect(_on_upgrades)
 	settings_btn.pressed.connect(_on_settings)
 	quit_btn.pressed.connect(_on_quit)
@@ -70,7 +76,7 @@ func _sync_heavy_toggle() -> void:
 	if row == null:
 		row = HBoxContainer.new()
 		row.name = "HeavyToggle"
-		row.position = Vector2(780, 168)
+		row.position = Vector2(780, 144)
 		row.add_theme_constant_override("separation", 8)
 		add_child(row)
 		var lab := Label.new()

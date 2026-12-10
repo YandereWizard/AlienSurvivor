@@ -33,6 +33,14 @@ extends Resource
 @export var mix_weights: Array[float] = [1.0]
 @export var cow_count: int = 6
 @export var cow_health_drop_chance: float = 0.10
+## Always-unlocked sandbox. Skips intro spawn gates so the mix plays immediately.
+@export var test_level: bool = false
+## `-1` uses Tuning.chick_alive_cap. Chicken-only tests raise this so chicks can fill the map.
+@export var chick_cap_override: int = -1
+## Seconds until pink (bubble_2) / gold (bubble_3) may spawn. `< 0` uses duration×0.23 / 0.35
+## (30% earlier than the old duration/3 and duration/2 unlocks). `0` = from the start.
+@export var bubble_2_intro: float = -1.0
+@export var bubble_3_intro: float = -1.0
 
 
 func mid_boss_at() -> float:
@@ -75,6 +83,18 @@ func is_human(id: StringName) -> bool:
 	return k != &"bubble" and k != &"chick"
 
 
+func pink_unlock_at() -> float:
+	if bubble_2_intro >= 0.0:
+		return bubble_2_intro
+	return duration * 0.23
+
+
+func gold_unlock_at() -> float:
+	if bubble_3_intro >= 0.0:
+		return bubble_3_intro
+	return duration * 0.35
+
+
 func _phase_mult(id: StringName, elapsed: float) -> float:
 	var t: GameTuning = Tuning.data if Tuning else null
 	var fade := 55.0
@@ -94,8 +114,13 @@ func _phase_mult(id: StringName, elapsed: float) -> float:
 		bubble_bonus = t.bubble_early_bonus
 	var kind := mix_kind(id)
 	if kind == &"bubble":
-		var early := 1.0 - _smooth_gate(elapsed, farmer_intro, fade, 0.0)
-		return 1.0 + early * bubble_bonus
+		var bonus := 1.0
+		if not test_level:
+			var early := 1.0 - _smooth_gate(elapsed, farmer_intro, fade, 0.0)
+			bonus = 1.0 + early * bubble_bonus
+		return bonus * _bubble_tier_gate(id, elapsed, fade)
+	if test_level:
+		return 1.0
 	if kind == &"farmer":
 		return _smooth_gate(elapsed, farmer_intro, fade, early_w)
 	if kind == &"chick":
@@ -103,6 +128,19 @@ func _phase_mult(id: StringName, elapsed: float) -> float:
 	if kind == &"armed":
 		return _smooth_gate(elapsed, armed_intro, fade, 0.0)
 	return _smooth_gate(elapsed, police_intro, fade, 0.0)
+
+
+func _bubble_tier_gate(id: StringName, elapsed: float, fade: float) -> float:
+	var intro := 0.0
+	if id == &"bubble_2":
+		intro = pink_unlock_at()
+	elif id == &"bubble_3":
+		intro = gold_unlock_at()
+	else:
+		return 1.0
+	if intro <= 0.0:
+		return 1.0
+	return _smooth_gate(elapsed, intro, maxf(fade * 0.65, 24.0), 0.0)
 
 
 func _smooth_gate(elapsed: float, intro: float, fade: float, early: float) -> float:
@@ -120,6 +158,9 @@ func farmer_alive_cap(elapsed: float) -> int:
 	if t:
 		intro = t.farmer_intro_seconds
 		early = maxi(t.farmer_early_cap, 0)
+	if test_level:
+		intro = 0.0
+		early = maxi(early, 10)
 	if elapsed <= intro:
 		return early
 	var peak_t := maxf(duration * 0.82, intro + 1.0)
@@ -148,7 +189,7 @@ func _fallback_bubble() -> StringName:
 	return mix_ids[0]
 
 
-func _bump_bubble(id: StringName, rng: RandomNumberGenerator, elite_chance: float) -> StringName:
+func _bump_bubble(id: StringName, rng: RandomNumberGenerator, elite_chance: float, elapsed: float = 0.0) -> StringName:
 	if elite_chance <= 0.0 or mix_kind(id) != &"bubble":
 		return id
 	if rng.randf() > elite_chance:
@@ -160,9 +201,13 @@ func _bump_bubble(id: StringName, rng: RandomNumberGenerator, elite_chance: floa
 		nxt = &"bubble_3"
 	else:
 		return id
-	if mix_ids.has(nxt):
-		return nxt
-	return id
+	if not mix_ids.has(nxt):
+		return id
+	if nxt == &"bubble_2" and pink_unlock_at() > 0.0 and elapsed < pink_unlock_at():
+		return id
+	if nxt == &"bubble_3" and gold_unlock_at() > 0.0 and elapsed < gold_unlock_at():
+		return id
+	return nxt
 
 
 func pick_enemy_id(rng: RandomNumberGenerator, elapsed: float = 0.0, farmer_alive: int = 0, elite_chance: float = 0.0, chick_alive: int = 0) -> StringName:
@@ -177,7 +222,9 @@ func pick_enemy_id(rng: RandomNumberGenerator, elapsed: float = 0.0, farmer_aliv
 	var cap := farmer_alive_cap(elapsed)
 	var humans_blocked := farmer_alive >= cap
 	var chick_cap := 10
-	if Tuning and Tuning.data:
+	if chick_cap_override >= 0:
+		chick_cap = chick_cap_override
+	elif Tuning and Tuning.data:
 		chick_cap = maxi(Tuning.data.chick_alive_cap, 0)
 	var chicks_blocked := chick_alive >= chick_cap
 	for i in mix_ids.size():
@@ -193,7 +240,7 @@ func pick_enemy_id(rng: RandomNumberGenerator, elapsed: float = 0.0, farmer_aliv
 		weighted[i] = maxf(w, 0.0)
 		total += weighted[i]
 	if total <= 0.001:
-		return _bump_bubble(_fallback_bubble(), rng, elite_chance)
+		return _bump_bubble(_fallback_bubble(), rng, elite_chance, elapsed)
 	var r := rng.randf() * total
 	var acc := 0.0
 	var picked: StringName = mix_ids[mix_ids.size() - 1]
@@ -202,4 +249,4 @@ func pick_enemy_id(rng: RandomNumberGenerator, elapsed: float = 0.0, farmer_aliv
 		if r <= acc:
 			picked = mix_ids[i]
 			break
-	return _bump_bubble(picked, rng, elite_chance)
+	return _bump_bubble(picked, rng, elite_chance, elapsed)

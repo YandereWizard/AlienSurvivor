@@ -80,7 +80,7 @@ const CAP := {
 	&"magnet_chime": 6,
 	&"corn_rustle": 2,
 	&"kill_pop": 4,
-	&"bubble_pop": 5,
+	&"bubble_pop": 3,
 	&"cow_moo": 2,
 	&"chicken_cluck": 3,
 	&"buff_channel": 1,
@@ -96,10 +96,16 @@ const MUSIC := {
 	&"boss": "res://audio/music/dfs_demolition_race.ogg",
 }
 
+## Quiet layer pop. -17 dB vs default SFX (0 dB on the SFX bus).
+const BUBBLE_POP_DB := -17.0
+const BUBBLE_POP_WINDOW_MS := 50
+const BUBBLE_POP_MAX := 3
+
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _cursor: int = 0
 var _voices: Dictionary = {}
+var _bubble_pop_ms: PackedInt32Array = PackedInt32Array()
 var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _music: AudioStreamPlayer
@@ -157,6 +163,25 @@ func play_at(id: StringName, at: Vector2, pitch_var: float = 0.08, volume_db: fl
 		var d: float = at.distance_to(Game.player.global_position)
 		extra = clampf((d - 80.0) / 900.0, 0.0, 1.0) * -12.0
 	_play(id, pitch_var, volume_db + extra, 1.0)
+
+
+func play_bubble_pop(layers_left: int = 1) -> void:
+	var now := Time.get_ticks_msec()
+	var keep := PackedInt32Array()
+	for t in _bubble_pop_ms:
+		if now - t < BUBBLE_POP_WINDOW_MS:
+			keep.append(t)
+	_bubble_pop_ms = keep
+	if _bubble_pop_ms.size() >= BUBBLE_POP_MAX:
+		return
+	_bubble_pop_ms.append(now)
+	# Smaller remaining layers sit higher. ±8% via pitch_var.
+	var mul := 1.16
+	if layers_left >= 3:
+		mul = 0.94
+	elif layers_left == 2:
+		mul = 1.05
+	_play(&"bubble_pop", 0.08, BUBBLE_POP_DB, mul)
 
 
 func _play(id: StringName, pitch_var: float, volume_db: float, pitch_mul: float) -> void:

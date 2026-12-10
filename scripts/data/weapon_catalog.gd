@@ -212,6 +212,9 @@ static func _apply_milestones(id: StringName, rt: WeaponRuntime) -> void:
 			var ed_r := Game.path_rank(id, &"edge")
 			rt.burst_count = 1
 			rt.arc_time = 2.2
+			rt.orbit_radius = PinkDisc.ORBIT_RX + 10.0 * float(orb_r)
+			if orb_r >= 6:
+				rt.orbit_radius += 20.0
 			if vol_r >= 3:
 				rt.burst_count = 2
 			if vol_r >= 6:

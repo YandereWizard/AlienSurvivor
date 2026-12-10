@@ -2,10 +2,14 @@ class_name LevelCatalog
 extends RefCounted
 
 const ORDER: Array[StringName] = [&"level_1", &"level_2", &"level_3"]
+const TEST_IDS: Array[StringName] = [&"test_farmers", &"test_chickens", &"test_orbs"]
 const PATHS := {
 	&"level_1": "res://data/levels/level_1.tres",
 	&"level_2": "res://data/levels/level_2.tres",
 	&"level_3": "res://data/levels/level_3.tres",
+	&"test_farmers": "res://data/levels/test_farmers.tres",
+	&"test_chickens": "res://data/levels/test_chickens.tres",
+	&"test_orbs": "res://data/levels/test_orbs.tres",
 }
 
 static var _cache: Dictionary = {}

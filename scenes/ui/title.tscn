@@ -77,10 +77,10 @@ text = "Prototype — zap pitchfork farmers. Level up. Stay adorable."
 [node name="Menu" type="VBoxContainer" parent="."]
 layout_mode = 0
 offset_left = 780.0
-offset_top = 250.0
+offset_top = 218.0
 offset_right = 1100.0
-offset_bottom = 520.0
-theme_override_constants/separation = 14
+offset_bottom = 680.0
+theme_override_constants/separation = 10
 
 [node name="Level1" type="Button" parent="Menu"]
 custom_minimum_size = Vector2(260, 44)
@@ -96,6 +96,27 @@ text = "LEVEL 2  ·  ARMED FARM"
 custom_minimum_size = Vector2(260, 44)
 layout_mode = 2
 text = "LEVEL 3  ·  POLICE"
+
+[node name="TestTag" type="Label" parent="Menu"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.956863, 0.564706, 0.721569, 1)
+theme_override_font_sizes/font_size = 12
+text = "TEST"
+
+[node name="TestFarmers" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(260, 36)
+layout_mode = 2
+text = "TEST  ·  FARMERS"
+
+[node name="TestChickens" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(260, 36)
+layout_mode = 2
+text = "TEST  ·  CHICKENS"
+
+[node name="TestOrbs" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(260, 36)
+layout_mode = 2
+text = "TEST  ·  ORBS"
 
 [node name="Upgrades" type="Button" parent="Menu"]
 custom_minimum_size = Vector2(260, 44)
@@ -135,9 +156,9 @@ mouse_filter = 2
 [node name="MetaLabel" type="Label" parent="."]
 layout_mode = 0
 offset_left = 780.0
-offset_top = 200.0
+offset_top = 176.0
 offset_right = 1100.0
-offset_bottom = 236.0
+offset_bottom = 212.0
 theme_override_colors/font_color = Color(0.686275, 0.807843, 0.858824, 1)
 theme_override_font_sizes/font_size = 16
 text = "PLAYER LV 1   ·   0 UPGRADE POINTS"
