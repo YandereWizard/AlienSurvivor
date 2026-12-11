@@ -49,10 +49,9 @@ void fragment() {
 	vec3 rgb = jelly.rgb;
 	float alpha = jelly.a;
 	if (jelly.a >= 0.02) {
-		vec2 centered = uv - vec2(0.5);
-		float dist = length(centered * vec2(1.0, 1.05));
-		float rim = smoothstep(0.28, 0.52, dist);
-		float inner = 1.0 - rim;
+		// Solid body vs thin outer halo. Interior stays fully opaque.
+		float solid = smoothstep(0.82, 0.97, jelly.a);
+		float halo = (1.0 - solid) * step(0.02, jelly.a);
 
 		float n = noise(uv * 7.0 + vec2(TIME * 0.35 + phase, TIME * 0.22));
 		float n2 = noise(uv * 13.0 - vec2(TIME * 0.55, phase * 0.4));
@@ -60,12 +59,11 @@ void fragment() {
 		vec2 vel = clamp(velocity * 0.004, vec2(-0.4), vec2(0.4));
 
 		vec3 back = jelly.rgb;
-		if (use_screen > 0.5 && refraction > 0.0001) {
-			vec2 off = (wob * 1.4 + vel) * refraction * (0.35 + rim * 1.4);
+		if (use_screen > 0.5 && refraction > 0.0001 && halo > 0.01) {
+			vec2 off = (wob * 1.4 + vel) * refraction * (0.6 + halo * 1.2);
 			vec3 sampled = texture(screen_tex, SCREEN_UV + off).rgb;
-			// Headless / missing backbuffer reads near-black — skip the mix.
 			float lum = dot(sampled, vec3(0.299, 0.587, 0.114));
-			float screen_mix = step(0.02, lum) * (0.22 + rim * 0.28);
+			float screen_mix = step(0.02, lum) * halo * 0.55;
 			back = mix(jelly.rgb, sampled, screen_mix);
 		}
 
@@ -75,10 +73,11 @@ void fragment() {
 			0.55 + 0.45 * sin(hue_t + 2.094),
 			0.55 + 0.45 * sin(hue_t + 4.188)
 		);
-		rgb = mix(back, jelly.rgb, 0.55 + inner * 0.25);
-		rgb = mix(rgb, rainbow, rim * iridescence * 0.42);
-		rgb += vec3(0.18, 0.22, 0.26) * inner * 0.12;
-		alpha = jelly.a * (0.78 + rim * 0.18);
+		rgb = mix(jelly.rgb, back, halo);
+		rgb = mix(rgb, rainbow, halo * iridescence * 0.55);
+		rgb += vec3(0.22, 0.26, 0.30) * halo * 0.18;
+		// Force the filled body opaque; only the fringe keeps texture AA.
+		alpha = mix(jelly.a, 1.0, solid);
 	}
 	COLOR = vec4(rgb, alpha);
 }

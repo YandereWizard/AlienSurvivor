@@ -58,14 +58,19 @@ def put(im: Image.Image, x: int, y: int, col: tuple[int, int, int, int]) -> None
 
 
 def jelly_shade(base: tuple, u: float, v: float, edge: float) -> tuple:
-    """Radial glass: bright top-left, darker bottom-right, translucent rim."""
+    """Glossy jelly: solid opaque body, brighter rim, AA only at the fringe."""
     lit = max(0.0, 1.0 - ((u + 0.32) ** 2 + (v + 0.42) ** 2) * 1.15)
     shade = max(0.0, (u * 0.28 + v * 0.55) * 0.42)
     rim = max(0.0, 1.0 - edge)  # 1 at surface
     r = clamp(base[0] + lit * 78 - shade * 52 + rim * 38)
     g = clamp(base[1] + lit * 70 - shade * 40 + rim * 44)
     b = clamp(base[2] + lit * 62 - shade * 28 + rim * 50)
-    a = clamp(base[3] * (0.72 + rim * 0.28 + lit * 0.08), 0, 230)
+    # Interior is fully opaque so nothing shows through. Only the outermost
+    # pixels fall off for a soft halo / anti-alias.
+    if edge > 0.16:
+        a = 255
+    else:
+        a = clamp(int(255.0 * (0.45 + edge / 0.16 * 0.55)), 0, 255)
     return (r, g, b, a)
 
 
@@ -284,7 +289,16 @@ def paint_one_grape(im: Image.Image, gx: float, gy: float, r: float, base: tuple
 def draw_grapes() -> Image.Image:
     """Rounded-triangle bunch of glossy purple grape bubbles + a little stem."""
     im = blank()
-    base = (132, 48, 168, 220)
+    # Opaque bunch fill so gaps between berries never punch through.
+    under = (118, 42, 152, 255)
+    s = 46.0
+    for y in range(W):
+        for x in range(W):
+            u = (x - CX) / s
+            v = (y - CY) / s
+            if sd_bunch(u, v) <= 0.02:
+                put(im, x, y, under)
+    base = (132, 48, 168, 255)
     # Back-to-front so overlaps read as a cluster. (x, y, radius)
     grapes = [
         (40, 78, 11.5),
@@ -322,11 +336,11 @@ def glyph_grape() -> Image.Image:
 
 def draw_fruit(kind: str) -> Image.Image:
     pal = {
-        "strawberry": ((214, 52, 78, 210), (255, 190, 190, 50)),
-        "blueberry": ((48, 78, 186, 210), (170, 200, 255, 45)),
-        "lime": ((92, 196, 62, 210), (210, 255, 150, 45)),
-        "lemon": ((244, 214, 48, 215), (255, 255, 190, 50)),
-        "grapes": ((132, 48, 168, 220), (230, 170, 255, 45)),
+        "strawberry": ((214, 52, 78, 255), (255, 190, 190, 50)),
+        "blueberry": ((48, 78, 186, 255), (170, 200, 255, 45)),
+        "lime": ((92, 196, 62, 255), (210, 255, 150, 45)),
+        "lemon": ((244, 214, 48, 255), (255, 255, 190, 50)),
+        "grapes": ((132, 48, 168, 255), (230, 170, 255, 45)),
     }
     if kind == "grapes":
         return draw_grapes()

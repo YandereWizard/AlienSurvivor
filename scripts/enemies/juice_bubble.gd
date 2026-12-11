@@ -33,7 +33,6 @@ var _dead: bool = false
 var _abducted: bool = false
 var _on_out: Callable
 var _body: JuiceFx
-var _inner: Sprite2D
 var _visual: Node2D
 var _col: CollisionShape2D
 var _shadow: Sprite2D
@@ -69,12 +68,6 @@ func _ensure_visuals() -> void:
 	_visual = Node2D.new()
 	_visual.name = "Visual"
 	add_child(_visual)
-	_inner = Sprite2D.new()
-	_inner.centered = true
-	_inner.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_inner.z_index = 1
-	_inner.modulate = Color(1, 1, 1, 0.72)
-	_visual.add_child(_inner)
 	_body = JuiceFx.new()
 	_body.z_index = 2
 	_visual.add_child(_body)
@@ -145,14 +138,9 @@ func _apply_layer(snap: bool = false) -> void:
 	_radius = (18.0 * sc + 6.0) * sm
 	if _col and _col.shape is CircleShape2D:
 		(_col.shape as CircleShape2D).radius = _radius
-	_paint(_body, n, 1.0, 1.0)
+	_paint(_body, n, 1.0)
 	if _body:
 		_body.bind_motion(Vector2.ZERO)
-	if n >= 2:
-		_paint(_inner, n - 1, 0.55, 0.7)
-		_inner.visible = true
-	else:
-		_inner.visible = false
 	if _shadow:
 		_shadow.scale = Vector2.ONE * sm * sc
 		_shadow.position = Vector2(0, 14.0 * sm * sc)
@@ -165,14 +153,14 @@ func _apply_layer(snap: bool = false) -> void:
 		tw.tween_property(_visual, "scale", goal, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func _paint(spr: Sprite2D, layer: int, sc: float, alpha: float) -> void:
+func _paint(spr: Sprite2D, layer: int, sc: float) -> void:
 	if spr == null:
 		return
 	var path: String = TEX.get(clampi(layer, 1, 5), TEX[1])
 	if ResourceLoader.exists(path):
 		spr.texture = load(path) as Texture2D
 	spr.scale = Vector2.ONE * sc
-	spr.modulate.a = alpha
+	spr.modulate = Color(1, 1, 1, 1)
 	spr.visible = true
 	if spr is JuiceFx:
 		var fx := spr as JuiceFx
