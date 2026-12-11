@@ -66,5 +66,5 @@ requires_id = &"quick_dispatch"
 script = ExtResource("1")
 id = &"support"
 display_name = "Support"
-accent = Color(0.318, 0.749, 0.706, 1)
+accent = Color(0.494, 0.851, 0.69, 1)
 perks = Array[CompanionPerk]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])

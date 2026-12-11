@@ -169,7 +169,17 @@ func _live_spawn_checks(errors: PackedStringArray) -> void:
 
 
 func _ring_checks(errors: PackedStringArray) -> void:
-	_ok(errors, is_equal_approx(CompanionHost.RING_R, 80.0), "ring radius 80")
+	_ok(errors, is_equal_approx(CompanionAlien.HEIGHT_RATIO, 0.62) and CompanionAlien.HEIGHT_RATIO >= 0.60 and CompanionAlien.HEIGHT_RATIO <= 0.65, "Mini Pebbles are 60–65% of Pebble height")
+	_ok(errors, is_equal_approx(CompanionAlien.LAG, 0.15), "follow lag is 0.15s")
+	_ok(errors, is_equal_approx(CompanionAlien.ART_SCALE, 0.5 * CompanionAlien.HEIGHT_RATIO), "art scale is Pebble scale × height ratio")
+	_ok(errors, is_equal_approx(CompanionHost.RING_R, 75.0), "ring radius ~1.3× Pebble width")
+	_ok(errors, CompanionHost.RING_R >= 70.0 and CompanionHost.RING_R <= 80.0, "ring still a tight triangle")
+	_ok_accent(errors, &"support", Color("7ED9B0"))
+	_ok_accent(errors, &"firepower", Color("EF6B4A"))
+	_ok_accent(errors, &"psychic", Color("9B7ED4"))
+	for div in [&"support", &"firepower", &"psychic"]:
+		_ok(errors, FileAccess.file_exists("res://art/characters/companion/%s/blink_0.png" % String(div)), "%s blink frame" % String(div))
+	_ok(errors, FileAccess.file_exists("res://art/characters/companion/helmet_glow.png"), "helmet glow overlay")
 	_ok(errors, CompanionHost.RING_SPIN >= deg_to_rad(40.0) and CompanionHost.RING_SPIN <= deg_to_rad(60.0), "spin 40–60 deg/s")
 	_load_extras([&"goo"])
 	if Game.player:
@@ -219,6 +229,40 @@ func _ring_checks(errors: PackedStringArray) -> void:
 		Game.player.velocity = Vector2.ZERO
 	await _frames(24)
 	_ok(errors, host._spin_rate < 0.12, "spin eases down after stop")
+
+
+func _ok_accent(errors: PackedStringArray, div: StringName, want: Color) -> void:
+	var got := CompanionAlien.accent_for(div)
+	_ok(errors, _color_near(got, want), "%s accent matches Mini Pebble palette" % String(div))
+	var cc := CompanionCatalog.div_class(div)
+	_ok(errors, cc != null and _color_near(cc.accent, want), "%s class resource uses the same accent" % String(div))
+	var path := "res://art/characters/companion/%s.png" % String(div)
+	_ok(errors, ResourceLoader.exists(path), "%s portrait exists" % String(div))
+	var tex := load(path) as Texture2D
+	_ok(errors, tex != null and tex.get_width() >= 128, "%s portrait is Pebble-sized" % String(div))
+	var img := tex.get_image() if tex else null
+	_ok(errors, img != null and _sprite_has_accent(img, want), "%s sprite carries the class accent" % String(div))
+
+
+func _color_near(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.08 and absf(a.g - b.g) < 0.08 and absf(a.b - b.b) < 0.08
+
+
+func _sprite_has_accent(img: Image, accent: Color) -> bool:
+	if img == null:
+		return false
+	var hits := 0
+	var step := 2
+	for y in range(0, img.get_height(), step):
+		for x in range(0, img.get_width(), step):
+			var c := img.get_pixel(x, y)
+			if c.a < 0.5:
+				continue
+			if absf(c.r - accent.r) < 0.22 and absf(c.g - accent.g) < 0.22 and absf(c.b - accent.b) < 0.22:
+				hits += 1
+				if hits >= 8:
+					return true
+	return false
 
 
 func _ok_ring(errors: PackedStringArray, n: int, msg: String) -> void:
