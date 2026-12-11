@@ -338,4 +338,4 @@ func _physics_process(delta: float) -> void:
 	if player and is_instance_valid(player) and player.has_method("is_alive") and player.is_alive():
 		if _touch_cd <= 0.0 and global_position.distance_to(player.global_position) < _radius + 8.0:
 			_touch_cd = 0.45
-			player.take_hit(1.0, global_position)
+			player.take_damage(1.0, global_position)

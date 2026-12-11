@@ -21,6 +21,7 @@ func _go() -> void:
 	_chain(errors, world)
 	_xp_payout(errors, world)
 	_spawn_ladder(errors, world)
+	_temp_showcase(errors, world)
 	_sounds(errors, world)
 	await _freed_mid_pop(errors, world)
 	_no_old_bubbles(errors)
@@ -227,6 +228,60 @@ func _spawn_ladder(errors: PackedStringArray, world: Node) -> void:
 	_ok(errors, l1._bump_bubble(&"juice_lime", rng, 1.0, 200.0) == &"juice_lemon", "elite bump lime → lemon")
 	_ok(errors, l1._bump_bubble(&"juice_lemon", rng, 1.0, 200.0) == &"juice_grape", "elite bump lemon → grape")
 	_ok(errors, l1._bump_bubble(&"juice_grape", rng, 1.0, 200.0) == &"juice_grape", "grape is the top of the ladder")
+
+
+func _count_juice(root: Node) -> Dictionary:
+	var by_layer: Dictionary = {}
+	for c in root.get_children():
+		if not (c is JuiceBubble):
+			continue
+		var b := c as JuiceBubble
+		if not is_instance_valid(b) or b._dead or b.is_queued_for_deletion():
+			continue
+		var n: int = b.spawn_layers
+		by_layer[n] = int(by_layer.get(n, 0)) + 1
+	return by_layer
+
+
+func _free_juice(root: Node) -> void:
+	for c in root.get_children():
+		if c is JuiceBubble:
+			c.queue_free()
+
+
+func _temp_showcase(errors: PackedStringArray, world: Node) -> void:
+	var src := FileAccess.get_file_as_string("res://scripts/world/wave_spawner.gd")
+	_ok(errors, src.find("TEMP_TEST_SPAWN_ALL_JUICE_TIERS") >= 0, "temp showcase flag exists")
+	_ok(errors, src.find("TEMPORARY TEST CODE") >= 0, "temp showcase is marked for removal")
+	_ok(errors, WaveSpawner.TEMP_TEST_SPAWN_ALL_JUICE_TIERS, "temp showcase flag is on for playtesting")
+	var layer := Node2D.new()
+	layer.name = "ShowcaseLayer"
+	world.add_child(layer)
+	var sp := WaveSpawner.new()
+	world.add_child(sp)
+	sp.entity_layer = layer
+	var saved_lv := Game.current_level
+	var saved_player := Game.player
+	Game.player = null
+	for lv_id in [&"level_1", &"level_2", &"level_3", &"test_orbs"]:
+		_free_juice(layer)
+		Game.current_level = LevelCatalog.get_data(lv_id)
+		sp._temp_spawn_all_juice_tiers()
+		var got := _count_juice(layer)
+		_ok(errors, int(got.get(1, 0)) == 1 and int(got.get(2, 0)) == 1 and int(got.get(3, 0)) == 1, "%s showcase 1 strawberry/blueberry/lime" % lv_id)
+		_ok(errors, int(got.get(4, 0)) == 1 and int(got.get(5, 0)) == 1, "%s showcase 1 lemon + 1 grape" % lv_id)
+	_free_juice(layer)
+	Game.current_level = LevelCatalog.get_data(&"test_farmers")
+	sp._temp_spawn_all_juice_tiers()
+	_ok(errors, _count_juice(layer).is_empty(), "test_farmers does not get the juice showcase")
+	Game.current_level = LevelCatalog.get_data(&"test_chickens")
+	sp._temp_spawn_all_juice_tiers()
+	_ok(errors, _count_juice(layer).is_empty(), "test_chickens does not get the juice showcase")
+	Game.current_level = saved_lv
+	Game.player = saved_player
+	_free_juice(layer)
+	layer.queue_free()
+	sp.queue_free()
 
 
 func _sounds(errors: PackedStringArray, world: Node) -> void:
