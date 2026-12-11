@@ -302,8 +302,8 @@ func _walk_sample() -> Vector3:
 func _update_facing(input_vec: Vector2) -> void:
 	var want := _flip
 	if is_instance_valid(zapper) and zapper.visible:
-		var tgt: Node2D = zapper._target
-		if is_instance_valid(tgt):
+		var tgt := Foes.as_live(zapper._target)
+		if tgt:
 			var dx := tgt.global_position.x - global_position.x
 			if absf(dx) > 10.0:
 				want = dx < 0.0

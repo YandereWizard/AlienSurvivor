@@ -90,7 +90,7 @@ func _activate(origin: Vector2, target: Node2D, damage: float, speed: float, opt
 	_speed = speed
 	_life = float(opts.get("life", 0.55))
 	_spent = false
-	_target = target
+	_target = Foes.as_live(target)
 	_kind = opts.get("kind", &"zapper")
 	_effect = opts.get("effect", WeaponCatalog.effect_of(_kind))
 	_slow = float(opts.get("slow", 0.0))
@@ -131,7 +131,7 @@ func _activate(origin: Vector2, target: Node2D, damage: float, speed: float, opt
 		_dir = (opts["dir"] as Vector2)
 		if _dir.length_squared() > 0.0001:
 			_dir = _dir.normalized()
-	elif target and is_instance_valid(target):
+	elif is_instance_valid(target):
 		_dir = (target.global_position - origin).normalized()
 	if _dir == Vector2.ZERO:
 		_dir = Vector2.RIGHT
@@ -190,7 +190,7 @@ func _ensure_tracer() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _home and _target and is_instance_valid(_target):
+	if _home and is_instance_valid(_target):
 		var desired := (_target.global_position - global_position).normalized()
 		_dir = _dir.lerp(desired, 0.35).normalized()
 		rotation = _dir.angle()
@@ -209,7 +209,7 @@ func _on_body(body: Node) -> void:
 
 
 func _try_hit(node: Node) -> void:
-	if _spent or node == null:
+	if _spent or not is_instance_valid(node):
 		return
 	if not node.is_in_group("enemies"):
 		return

@@ -146,10 +146,10 @@ func _physics_process(delta: float) -> void:
 		return
 	visible = true
 	var st := WeaponCatalog.resolve(&"zapper")
-	_target = _find_nearest(global_position, st.attack_range)
+	_target = Foes.as_live(_find_nearest(global_position, st.attack_range))
 	var want := fire_angle()
 	var node := _aim_node()
-	var k := 12.0 if _target and is_instance_valid(_target) else 8.0
+	var k := 12.0 if is_instance_valid(_target) else 8.0
 	if node == self:
 		rotation = lerp_angle(rotation, want + _kick, 1.0 - exp(-delta * k))
 	else:
@@ -175,12 +175,12 @@ func _physics_process(delta: float) -> void:
 		if _charge_left <= 0.0:
 			_finish_charge(st)
 		return
-	if _target and _cooldown <= 0.0 and not _firing:
+	if is_instance_valid(_target) and _cooldown <= 0.0 and not _firing:
 		_try_fire(st)
 
 
 func fire_angle() -> float:
-	if _target and is_instance_valid(_target):
+	if is_instance_valid(_target):
 		return (_target.global_position - global_position).angle()
 	return _rest_angle()
 
@@ -212,8 +212,9 @@ func hush() -> void:
 
 
 func _try_fire(st: WeaponRuntime) -> void:
-	if Game.player and Game.player.has_method("companion_play_use"):
-		Game.player.companion_play_use(&"zapper")
+	var p := Game.live_player()
+	if p and p.has_method("companion_play_use"):
+		p.companion_play_use(&"zapper")
 	var charge := _charge_duration(st)
 	_pending = st
 	# Cooldown starts with the charge so 2.15 rps is preserved — charge overlaps
@@ -308,7 +309,7 @@ func _commit_shot() -> void:
 	_play_muzzle_flash()
 	_flare_bulb()
 	var origin := muzzle.global_position
-	var first := _target
+	var first: Node2D = _target if is_instance_valid(_target) else null
 	var big := false
 	var every := int(st.param("big_every", 0.0))
 	if every <= 0:
@@ -513,6 +514,9 @@ func _arc_opts(st: WeaponRuntime, life: float) -> Dictionary:
 
 
 func _chain_from(first: Node2D, st: WeaponRuntime, start_dmg: float = -1.0) -> void:
+	first = Foes.as_live(first)
+	if first == null:
+		return
 	var used: Array[Node2D] = [first]
 	var current := first
 	var dmg := start_dmg if start_dmg > 0.0 else st.damage * Game.buff_damage_mult()
@@ -523,9 +527,11 @@ func _chain_from(first: Node2D, st: WeaponRuntime, start_dmg: float = -1.0) -> v
 	var forks_left := int(st.param("fork_cap", 3.0))
 	var looped := false
 	for i in hops:
+		if not is_instance_valid(current):
+			break
 		var nxt := _find_nearest(current.global_position, hop_r, used)
 		if nxt == null and st.has_flag(&"zapper.loop") and not looped:
-			nxt = first
+			nxt = first if is_instance_valid(first) else null
 			looped = true
 			dmg *= st.param("loop_dmg_pct", 0.5)
 		if nxt == null:
@@ -656,5 +662,5 @@ func _find_nearest(from: Vector2, radius: float, exclude: Array[Node2D] = []) ->
 		var d: float = from.distance_squared_to(n.global_position)
 		if d < best_d:
 			best_d = d
-			best = n
+			best = Foes.as_live(n)
 	return best

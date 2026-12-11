@@ -196,7 +196,7 @@ func _place_sparks() -> void:
 
 
 func _abduct_near(delta: float = 0.016) -> void:
-	var player := Game.player
+	var player := Game.live_player()
 	if player == null:
 		return
 	_prune_lifting()
@@ -230,6 +230,8 @@ func _in_footprint(at: Vector2) -> bool:
 
 
 func _pull_boss(n: Node, center: Vector2, delta: float) -> void:
+	if not is_instance_valid(n):
+		return
 	if n is Node2D:
 		var node := n as Node2D
 		var to_c: Vector2 = Vector2(center.x, node.global_position.y) - node.global_position
@@ -289,7 +291,7 @@ func _start_land() -> void:
 
 func _finish_land() -> void:
 	stage = Stage.DONE
-	var player := Game.player
+	var player := Game.live_player()
 	_shockwave()
 	_hide_pebble(false)
 	Game.ufo_active = false
@@ -301,7 +303,7 @@ func _finish_land() -> void:
 
 
 func _shockwave() -> void:
-	var player := Game.player
+	var player := Game.live_player()
 	if player == null:
 		return
 	Vfx.impulse_shake(3.0)

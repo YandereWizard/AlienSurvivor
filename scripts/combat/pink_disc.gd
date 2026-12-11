@@ -296,7 +296,7 @@ func _draw_ribbon(_center: Vector2, _rx: float, _ry: float) -> void:
 
 
 func _on_body(body: Node) -> void:
-	if _spent or body == null:
+	if _spent or not is_instance_valid(body):
 		return
 	if not body.is_in_group("enemies"):
 		return
@@ -321,8 +321,11 @@ func _on_body(body: Node) -> void:
 		Knock.apply(body, (body.global_position - global_position).normalized() * float(_opts.get("rim_knock", 60.0)))
 	if bool(_opts.get("vacuum", false)):
 		for g in get_tree().get_nodes_in_group("xp_gem"):
+			if not is_instance_valid(g):
+				continue
 			if g is Node2D and global_position.distance_squared_to(g.global_position) < 36.0 * 36.0:
-				g.global_position = g.global_position.move_toward(Game.player.global_position if Game.player else g.global_position, 40.0)
+				var pnode := Game.live_player()
+				g.global_position = g.global_position.move_toward(pnode.global_position if pnode else g.global_position, 40.0)
 	Vfx.disc_spark(global_position)
 	AudioMgr.play(&"disc_hit", 0.1, -12.0)
 

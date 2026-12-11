@@ -530,7 +530,7 @@ func _on_death_flags() -> void:
 		var n := int(st.param("contagion_n", 3.0))
 		var used: Array = [self]
 		for i in n:
-			var nxt := Foes.nearest(global_position, st.param("contagion_px", 120.0), used)
+			var nxt := Foes.as_live(Foes.nearest(global_position, st.param("contagion_px", 120.0), used))
 			if nxt == null:
 				break
 			used.append(nxt)

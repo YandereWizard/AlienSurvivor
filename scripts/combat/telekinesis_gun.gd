@@ -21,11 +21,20 @@ func _ready() -> void:
 	set_process(true)
 
 
+func _exit_tree() -> void:
+	_clear_lifts()
+	_boss = null
+
+
 func _process(delta: float) -> void:
-	if Game.ufo_active or Game.player == null or Game.is_dead or get_tree().paused:
+	if Game.ufo_active or Game.live_player() == null or Game.is_dead or not Game.is_run_active:
+		_clear_lifts()
+		_boss = null
+		return
+	if get_tree() == null or get_tree().paused:
 		return
 	if not Game.owns_weapon(&"telekinesis"):
-		_lifts.clear()
+		_clear_lifts()
 		_boss = null
 		return
 	var st := WeaponCatalog.resolve(&"telekinesis")
@@ -34,10 +43,40 @@ func _process(delta: float) -> void:
 	_cd -= delta
 	if _cd <= 0.0:
 		_cd = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.12)
-		if Game.player and Game.player.has_method("companion_play_use"):
-			Game.player.companion_play_use(&"telekinesis")
+		var p := Game.live_player()
+		if p and p.has_method("companion_play_use"):
+			p.companion_play_use(&"telekinesis")
 		_fire(st)
 	queue_redraw()
+
+
+func _lift_node(g: Dictionary) -> Node2D:
+	var raw: Variant = g.get("n")
+	var n := Foes.as_live(raw)
+	if n == null:
+		_kill_lift_tween(g)
+		return null
+	if n.is_queued_for_deletion():
+		_kill_lift_tween(g)
+		return null
+	if Foes.is_boss(n):
+		return null
+	if n.has_method("is_dying") and n.is_dying():
+		return null
+	return n
+
+
+func _kill_lift_tween(g: Dictionary) -> void:
+	var raw: Variant = g.get("tw")
+	if is_instance_valid(raw) and raw is Tween:
+		(raw as Tween).kill()
+	g.erase("tw")
+
+
+func _clear_lifts() -> void:
+	for g in _lifts:
+		_kill_lift_tween(g)
+	_lifts.clear()
 
 
 func _fire(st: WeaponRuntime) -> void:
@@ -53,7 +92,7 @@ func _fire(st: WeaponRuntime) -> void:
 		n += 1
 	var used: Array = []
 	for g in _lifts:
-		var node: Node = g.get("n")
+		var node := _lift_node(g)
 		if node:
 			used.append(node)
 	var grabbed := 0
@@ -80,7 +119,8 @@ func _nearest_liftable(from: Vector2, radius: float, exclude: Array) -> Node2D:
 
 
 func _tick_boss(st: WeaponRuntime, delta: float) -> void:
-	if _boss == null or not is_instance_valid(_boss) or not Foes.is_boss(_boss):
+	_boss = Foes.as_live(_boss)
+	if _boss == null or not Foes.is_boss(_boss):
 		_boss = null
 		_boss_acc = 0.0
 		return
@@ -99,7 +139,10 @@ func _tick_boss(st: WeaponRuntime, delta: float) -> void:
 
 
 func _start_lift(st: WeaponRuntime, t: Node2D, origin: Vector2, primary: bool) -> void:
+	t = Foes.as_live(t)
 	if t == null or Foes.is_boss(t):
+		return
+	if t.has_method("is_dying") and t.is_dying():
 		return
 	var dest := Foes.densest_point(t.global_position, 280.0)
 	if dest.x > 900000.0:
@@ -126,16 +169,15 @@ func _start_lift(st: WeaponRuntime, t: Node2D, origin: Vector2, primary: bool) -
 		"phase": 0,
 	})
 	if _lifts.size() > 6:
-		_lifts.pop_front()
+		var dropped: Dictionary = _lifts.pop_front()
+		_kill_lift_tween(dropped)
 
 
 func _tick_lifts(st: WeaponRuntime, delta: float) -> void:
 	var keep: Array[Dictionary] = []
 	for g in _lifts:
-		var n: Node2D = g.get("n") as Node2D
-		if n == null or not is_instance_valid(n) or Foes.is_boss(n):
-			continue
-		if n.has_method("is_dying") and n.is_dying():
+		var n := _lift_node(g)
+		if n == null:
 			continue
 		g["t"] = float(g["t"]) + delta
 		var lift_t := float(g["lift"])
@@ -143,24 +185,29 @@ func _tick_lifts(st: WeaponRuntime, delta: float) -> void:
 		if phase == 0:
 			var u := clampf(float(g["t"]) / maxf(lift_t, 0.05), 0.0, 1.0)
 			var from: Vector2 = g["from"]
-			n.global_position = from + Vector2(0, -28.0 * u)
+			if is_instance_valid(n):
+				n.global_position = from + Vector2(0, -28.0 * u)
 			if u >= 1.0:
 				g["phase"] = 1
 				g["t"] = 0.0
-				g["from"] = n.global_position
+				if is_instance_valid(n):
+					g["from"] = n.global_position
 		else:
 			var dest: Vector2 = g["dest"]
 			var u2 := clampf(float(g["t"]) / 0.28, 0.0, 1.0)
-			n.global_position = (g["from"] as Vector2).lerp(dest, u2 * u2)
+			if is_instance_valid(n):
+				n.global_position = (g["from"] as Vector2).lerp(dest, u2 * u2)
 			if u2 >= 1.0:
-				_slam(st, n, dest, float(g["dmg"]))
+				if is_instance_valid(n):
+					_slam(st, n, dest, float(g["dmg"]))
 				continue
 		keep.append(g)
 	_lifts = keep
 
 
 func _slam(st: WeaponRuntime, n: Node2D, at: Vector2, dmg: float) -> void:
-	if n == null or not is_instance_valid(n) or Foes.is_boss(n):
+	n = Foes.as_live(n)
+	if n == null or Foes.is_boss(n):
 		return
 	var splash := st.splash_radius if st.splash_radius > 4.0 else 36.0
 	if st.has_flag(&"tk.meteor"):
@@ -175,29 +222,35 @@ func _slam(st: WeaponRuntime, n: Node2D, at: Vector2, dmg: float) -> void:
 		land["stun_time"] = st.param("land_stun", 0.5)
 	Foes.hit(n, dmg, at, &"cooked", land)
 	for o in Foes.in_radius(at, splash):
-		if o == n or Foes.is_boss(o):
+		var other := Foes.as_live(o)
+		if other == null or other == n or Foes.is_boss(other):
 			continue
-		Foes.hit(o, splash_dmg, at, &"cooked")
+		Foes.hit(other, splash_dmg, at, &"cooked")
 	Vfx.explosion(at, 0.35, VIOLET)
 	if st.has_flag(&"tk.pinball"):
 		var nxt := Foes.nearest(at, st.param("pin_px", 140.0), [n])
+		nxt = Foes.as_live(nxt)
 		if nxt and not Foes.is_boss(nxt):
 			Foes.hit(nxt, dmg * 0.45, at, &"cooked")
 	if st.has_flag(&"tk.hive"):
 		var i := 0
 		for o in Foes.in_radius(at, 90.0):
-			if o == n or Foes.is_boss(o):
+			var other := Foes.as_live(o)
+			if other == null or other == n or Foes.is_boss(other):
 				continue
-			o.global_position = o.global_position.move_toward(at, 50.0)
+			other.global_position = other.global_position.move_toward(at, 50.0)
 			i += 1
 			if i >= 3:
 				break
 	if st.has_flag(&"tk.panic"):
-		var panic := Foes.nearest(at, 80.0, [n])
+		var panic := Foes.as_live(Foes.nearest(at, 80.0, [n]))
 		if panic and not Foes.is_boss(panic) and randf() < st.param("panic_ch", 0.25) and panic.has_method("apply_stun"):
 			panic.apply_stun(0.7)
 	var died := false
-	if n.has_method("is_dying"):
+	n = Foes.as_live(n)
+	if n == null:
+		died = true
+	elif n.has_method("is_dying"):
 		died = n.is_dying()
 	elif "hp" in n:
 		died = float(n.hp) <= 0.0
@@ -213,13 +266,14 @@ func _draw() -> void:
 		draw_texture(_aura, origin - _aura.get_size() * 0.5)
 	else:
 		draw_arc(origin, 22.0, 0.0, TAU, 20, Color(0.62, 0.48, 0.91, 0.35), 1.4, true)
-	if _boss and is_instance_valid(_boss):
+	_boss = Foes.as_live(_boss)
+	if _boss:
 		var bp := to_local(_boss.global_position)
 		draw_arc(bp, 28.0, 0.0, TAU, 22, Color(0.62, 0.48, 0.91, 0.55), 2.0, true)
 		draw_circle(bp, 14.0, VIOLET_A)
 	for g in _lifts:
-		var n: Node2D = g.get("n") as Node2D
-		if n == null or not is_instance_valid(n):
+		var n := _lift_node(g)
+		if n == null:
 			continue
 		var p := to_local(n.global_position)
 		draw_arc(p, 18.0, 0.0, TAU, 18, Color(0.62, 0.48, 0.91, 0.55), 1.6, true)

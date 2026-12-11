@@ -14,7 +14,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if Game.ufo_active or Game.player == null or Game.is_dead or get_tree().paused:
+	if Game.ufo_active or Game.live_player() == null or Game.is_dead or get_tree().paused:
 		return
 	_tick_zapper(delta)
 	_tick_probe(delta)
@@ -100,7 +100,7 @@ func _tick_probe(delta: float) -> void:
 		return
 	var st := _st(&"probe")
 	if st.has_flag(&"probe.dive") and _due("dive", st.param("dive_cd", 6.0), delta):
-		var origin := Game.player.global_position
+		var origin := Game.weapon_origin(&"probe")
 		var at := Foes.densest_point(origin, 320.0)
 		if at.x < 900000.0:
 			Foes.splash(at, st.param("dive_px", 60.0), st.param("dive_dmg", 30.0) * Game.buff_damage_mult(), origin, &"electric")
@@ -110,15 +110,16 @@ func _tick_probe(delta: float) -> void:
 		if acc >= st.param("tether_tick", 0.3):
 			_cd["tether_acc"] = 0.0
 			var drones: Array = []
-			var ars := Game.player.get_node_or_null("Arsenal")
+			var pnode := Game.live_player()
+			var ars := pnode.get_node_or_null("Arsenal") if pnode else null
 			if ars:
 				var raw: Variant = ars.get("_probe_drones")
 				if raw is Array:
 					drones = raw
 			for i in drones.size() - 1:
-				var a: Node2D = drones[i]
-				var b: Node2D = drones[i + 1]
-				if a == null or b == null or not is_instance_valid(a) or not is_instance_valid(b):
+				var a := Foes.as_live(drones[i])
+				var b := Foes.as_live(drones[i + 1])
+				if a == null or b == null:
 					continue
 				for n in Foes.living():
 					if _seg_dist(n.global_position, a.global_position, b.global_position) < 12.0:
@@ -151,7 +152,7 @@ func _tick_grenade(delta: float) -> void:
 		return
 	var st := _st(&"grenade")
 	if st.has_flag(&"grenade.airstrike") and _due("air", st.param("air_cd", 10.0), delta):
-		var origin := Game.player.global_position
+		var origin := Game.weapon_origin(&"grenade")
 		var dir := _pvel().normalized() if _pvel().length_squared() > 16.0 else Vector2.RIGHT
 		var at := origin + dir * 120.0
 		var n := int(st.param("air_n", 8.0))
@@ -171,25 +172,28 @@ func _tick_cryo(delta: float) -> void:
 	if not Game.owns_weapon(&"cryo"):
 		return
 	var st := _st(&"cryo")
+	var pnode := Game.live_player()
 	if st.has_flag(&"cryo.hail") and _due("hail", st.param("hail_cd", 4.0) if not st.params.has("hail_cd_set") else st.param("hail_cd_set", 3.0), delta):
-		var t := Foes.nearest(Game.player.global_position, st.attack_range)
-		var at := t.global_position if t else Game.player.global_position + Vector2(40, 0)
+		var t := Foes.as_live(Foes.nearest(pnode.global_position if pnode else Vector2.ZERO, st.attack_range))
+		var at := t.global_position if t else (pnode.global_position + Vector2(40, 0) if pnode else Vector2.ZERO)
 		var n := int(st.param("hail_n", 8.0))
 		for i in n:
 			var p := at + Vector2(randf_range(-st.param("hail_px", 140.0), st.param("hail_px", 140.0)), randf_range(-40, 40))
 			Foes.splash(p, 18.0, st.damage * st.param("hail_pct", 0.5) * Game.buff_damage_mult(), p, &"ice", {"slow": 1.2})
 	if st.has_flag(&"cryo.skates"):
-		if Game.player and _pvel().length_squared() > 40.0 and _due("skate", 0.35, delta):
-			_frost_patch(Game.player.global_position, 28.0, st.param("skate_t", 2.0), st.param("skate_slow", 0.65))
+		if pnode and _pvel().length_squared() > 40.0 and _due("skate", 0.35, delta):
+			_frost_patch(pnode.global_position, 28.0, st.param("skate_t", 2.0), st.param("skate_slow", 0.65))
 	if st.has_flag(&"cryo.aura"):
-		for foe in Foes.in_radius(Game.player.global_position, st.param("aura_px", 110.0)):
+		if pnode == null:
+			return
+		for foe in Foes.in_radius(pnode.global_position, st.param("aura_px", 110.0)):
 			if foe.has_method("apply_slow"):
 				foe.apply_slow(st.param("aura_slow", 0.7), 0.3)
 		if _due("aura", st.param("aura_cd", 8.0), delta):
-			for foe in Foes.in_radius(Game.player.global_position, st.param("aura_px", 110.0)):
+			for foe in Foes.in_radius(pnode.global_position, st.param("aura_px", 110.0)):
 				if Foes.is_boss(foe):
 					continue
-				Foes.hit(foe, 1.0, Game.player.global_position, &"ice", {"freeze": true})
+				Foes.hit(foe, 1.0, pnode.global_position, &"ice", {"freeze": true})
 
 
 func _frost_patch(at: Vector2, r: float, life: float, remain: float) -> void:
@@ -291,9 +295,11 @@ func _tick_rain(delta: float) -> void:
 		return
 	var st := _st(&"probe_rain")
 	if st.has_flag(&"rain.constellation") and _due("const", st.param("const_cd", 10.0), delta):
-		var at := Foes.densest_point(Game.player.global_position, 400.0)
+		var pnode := Game.live_player()
+		var origin := pnode.global_position if pnode else Vector2.ZERO
+		var at := Foes.densest_point(origin, 400.0)
 		if at.x > 900000.0:
-			at = Game.player.global_position + Vector2(80, 0)
+			at = origin + Vector2(80, 0)
 		var n := int(st.param("const_n", 12.0))
 		for i in n:
 			var p := at + Vector2.from_angle(TAU * float(i) / float(n)) * 70.0
@@ -305,7 +311,7 @@ func _tick_saucer(delta: float) -> void:
 		return
 	var st := _st(&"saucer")
 	if st.has_flag(&"saucer.fleet") and _due("fleet", st.param("sweep_cd", 12.0), delta):
-		var origin := Game.player.global_position
+		var origin := Game.weapon_origin(&"saucer")
 		var dir := _pvel().normalized() if _pvel().length_squared() > 16.0 else Vector2.RIGHT
 		var along := dir * st.param("sweep_px", 400.0)
 		var steps := 8
@@ -322,23 +328,25 @@ func _fleet_strip(at: Vector2, dmg: float, w: float) -> void:
 
 
 func _draw() -> void:
-	if Game.player == null:
+	var pnode := Game.live_player()
+	if pnode == null:
 		return
 	for w in _wires:
 		var a: Vector2 = to_local(w["a"])
 		var b: Vector2 = to_local(w["b"])
 		draw_line(a, b, Color(0.55, 0.9, 1.0, 0.45), 1.6, true)
 	if Game.owns_weapon(&"probe") and _st(&"probe").has_flag(&"probe.tether"):
-		var ars := Game.player.get_node_or_null("Arsenal")
+		var ars := pnode.get_node_or_null("Arsenal")
 		var drones: Array = []
 		if ars:
 			var raw: Variant = ars.get("_probe_drones")
 			if raw is Array:
 				drones = raw
 		for i in drones.size() - 1:
-			var a: Node2D = drones[i]
-			var b: Node2D = drones[i + 1]
-			if a and b and is_instance_valid(a) and is_instance_valid(b):
-				draw_line(to_local(a.global_position), to_local(b.global_position), Color(0.45, 0.85, 1.0, 0.35), 1.4, true)
+			var a := Foes.as_live(drones[i])
+			var b := Foes.as_live(drones[i + 1])
+			if a == null or b == null:
+				continue
+			draw_line(to_local(a.global_position), to_local(b.global_position), Color(0.45, 0.85, 1.0, 0.35), 1.4, true)
 	if Game.owns_weapon(&"cryo") and _st(&"cryo").has_flag(&"cryo.aura"):
-		draw_arc(to_local(Game.player.global_position), _st(&"cryo").param("aura_px", 110.0), 0.0, TAU, 36, Color(0.7, 0.9, 1.0, 0.28), 1.6, true)
+		draw_arc(to_local(pnode.global_position), _st(&"cryo").param("aura_px", 110.0), 0.0, TAU, 36, Color(0.7, 0.9, 1.0, 0.28), 1.6, true)

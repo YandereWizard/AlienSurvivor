@@ -3,13 +3,20 @@ extends RefCounted
 ## Shared enemy queries and hits for weapon flags + Epics.
 
 
+static func as_live(raw: Variant) -> Node2D:
+	if not is_instance_valid(raw):
+		return null
+	return raw as Node2D
+
+
 static func living() -> Array[Node2D]:
 	var out: Array[Node2D] = []
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
 		return out
-	for n in tree.get_nodes_in_group("enemies"):
-		if n == null or not is_instance_valid(n):
+	for raw in tree.get_nodes_in_group("enemies"):
+		var n := as_live(raw)
+		if n == null:
 			continue
 		if n.has_method("is_targetable") and not n.is_targetable():
 			continue
@@ -18,9 +25,11 @@ static func living() -> Array[Node2D]:
 
 
 static func is_boss(n: Node) -> bool:
-	if n == null:
+	if not is_instance_valid(n):
 		return false
-	return n.is_in_group("boss") or n is TractorBoss or n is ChickenBoss
+	if n.is_in_group("boss"):
+		return true
+	return n is TractorBoss or n is ChickenBoss
 
 
 static func nearest(from: Vector2, radius: float, exclude: Array = []) -> Node2D:
@@ -88,7 +97,7 @@ static func in_radius(at: Vector2, radius: float) -> Array[Node2D]:
 
 
 static func hit(n: Node, dmg: float, from: Vector2, effect: StringName = &"cooked", status: Dictionary = {}) -> void:
-	if n == null or not is_instance_valid(n):
+	if not is_instance_valid(n):
 		return
 	if n.has_method("take_hit"):
 		n.take_hit(dmg, from, true, effect, status)

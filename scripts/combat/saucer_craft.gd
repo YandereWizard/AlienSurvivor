@@ -45,7 +45,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if Game.ufo_active or Game.player == null or not is_instance_valid(Game.player) or Game.is_dead:
+	if Game.ufo_active or Game.live_player() == null or Game.is_dead:
 		visible = false
 		return
 	if not Game.owns_weapon(&"saucer"):
@@ -123,8 +123,11 @@ func _nearest(radius: float) -> Node2D:
 
 
 func _fire(st: WeaponRuntime, target: Node2D) -> void:
-	if Game.player and Game.player.has_method("companion_play_use"):
-		Game.player.companion_play_use(&"saucer")
+	if not is_instance_valid(target):
+		return
+	var p := Game.live_player()
+	if p and p.has_method("companion_play_use"):
+		p.companion_play_use(&"saucer")
 	_beam_on = 1.2 if st.has_flag(&"saucer.sun") else 0.16
 	_aim = target.global_position
 	AudioMgr.play(&"zap_shot", 0.1, -14.0, 0.7)
@@ -148,12 +151,12 @@ func _fire(st: WeaponRuntime, target: Node2D) -> void:
 			continue
 		if n.has_method("is_targetable") and not n.is_targetable():
 			continue
-		var p: Vector2 = n.global_position
-		if absf(p.x - foot.x) > half + 8.0:
+		var at: Vector2 = n.global_position
+		if absf(at.x - foot.x) > half + 8.0:
 			continue
-		if p.y < global_position.y - 4.0 or p.y > foot.y + 18.0:
+		if at.y < global_position.y - 4.0 or at.y > foot.y + 18.0:
 			# also allow slightly above foot
-			if p.distance_squared_to(foot) > (half + 14.0) * (half + 14.0):
+			if at.distance_squared_to(foot) > (half + 14.0) * (half + 14.0):
 				continue
 		hit_any = true
 		var lethal := false
@@ -179,6 +182,8 @@ func _fire(st: WeaponRuntime, target: Node2D) -> void:
 
 
 func _abduct(n: Node, st: WeaponRuntime) -> void:
+	if not is_instance_valid(n):
+		return
 	if n.has_method("abduct"):
 		n.abduct()
 	elif n.has_method("take_hit"):
@@ -188,7 +193,10 @@ func _abduct(n: Node, st: WeaponRuntime) -> void:
 	if st.abduct_chance >= 0.28:
 		if randf() < 0.5:
 			var kinds: Array[StringName] = [&"speed", &"damage", &"rapid", &"double_xp"]
-			BuffPickup.spawn(get_tree(), n.global_position if n is Node2D else global_position, kinds[randi() % kinds.size()])
+			var at: Vector2 = global_position
+			if is_instance_valid(n) and n is Node2D:
+				at = (n as Node2D).global_position
+			BuffPickup.spawn(get_tree(), at, kinds[randi() % kinds.size()])
 		else:
 			XpGem.spawn(get_tree(), global_position + Vector2(0, 20), 8.0)
 

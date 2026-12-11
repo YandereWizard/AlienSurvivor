@@ -93,6 +93,21 @@ if ! grep -q "SCENE_RELOAD PASS" "$SR_LOG"; then
   echo "SCENE_RELOAD FAIL (missing PASS line)"
   exit 1
 fi
+echo "Telekinesis freed-object stress..."
+TK_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/tk_freed_test.tscn >"$TK_LOG" 2>&1
+TK_RC=$?
+set -e
+cat "$TK_LOG"
+if [[ $TK_RC -ne 0 ]] || grep -E "SCRIPT ERROR|freed object|Trying to cast" "$TK_LOG"; then
+  echo "TK_FREED FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "TK_FREED PASS" "$TK_LOG"; then
+  echo "TK_FREED FAIL (missing PASS line)"
+  exit 1
+fi
 echo "Pebble walk blend + gun aim..."
 PF_LOG="$(mktemp)"
 set +e

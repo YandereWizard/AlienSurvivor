@@ -208,7 +208,8 @@ func _on_flash_done(flash: AnimatedSprite2D) -> void:
 func _physics_process(delta: float) -> void:
 	if Game.ufo_active:
 		return
-	if Game.player == null or not Game.player.is_alive() or Game.is_dead:
+	var pnode := Game.live_player()
+	if pnode == null or not pnode.is_alive() or Game.is_dead:
 		return
 	if get_tree().paused:
 		return
@@ -367,7 +368,7 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 		if _probe_drones.is_empty():
 			return
 		var rate := st.fire_rate * Game.buff_fire_mult()
-		if Game.player and _pvel().length_squared() < 40.0:
+		if Game.live_player() and _pvel().length_squared() < 40.0:
 			_still_t += 1.0 / 60.0
 		else:
 			_still_t = maxf(_still_t - 0.3, 0.0)
@@ -380,7 +381,7 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 		for drone in _probe_drones:
 			_fire_probe_burst(drone, st)
 		return
-	var host: Node2D = _emitters.get(id) as Node2D
+	var host := Foes.as_live(_emitters.get(id))
 	if not Game.has_companion_for(id) and host:
 		origin = host.global_position
 	if id == &"grenade":
@@ -394,7 +395,7 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
 		_kick[id] = 4.0
 		_notify_use(id)
-		if st.has_flag(&"grenade.carpet") and Game.player:
+		if st.has_flag(&"grenade.carpet") and Game.live_player():
 			var dir := _pvel().normalized() if _pvel().length_squared() > 16.0 else Vector2.RIGHT
 			var n := int(st.param("carpet_n", 4.0))
 			var gap := st.param("carpet_gap", 60.0)
@@ -428,9 +429,9 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 		_fire_discs(st, origin, host)
 		return
 	if id == &"disintegrator":
-		target = _strongest_or_nearest(origin, st.attack_range)
+		target = Foes.as_live(_strongest_or_nearest(origin, st.attack_range))
 	else:
-		target = _nearest(origin, st.attack_range)
+		target = Foes.as_live(_nearest(origin, st.attack_range))
 	if target == null:
 		return
 	_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
@@ -682,12 +683,13 @@ func _fire_rain(st: WeaponRuntime) -> void:
 		var mark := t.global_position
 		if st.has_flag(&"rain.salvo") and n > 1:
 			var move := Vector2.RIGHT
-			if t is CharacterBody2D:
+			if is_instance_valid(t) and t is CharacterBody2D:
 				var vel := (t as CharacterBody2D).velocity
 				if vel.length_squared() > 4.0:
 					move = vel.normalized()
-			mark = t.global_position + move * st.param("salvo_gap", 50.0) * float(i)
-		if st.has_flag(&"rain.lock") and (t.is_in_group("boss") or (t.has_method("is_elite") and t.is_elite())):
+			if is_instance_valid(t):
+				mark = t.global_position + move * st.param("salvo_gap", 50.0) * float(i)
+		if is_instance_valid(t) and st.has_flag(&"rain.lock") and (t.is_in_group("boss") or (t.has_method("is_elite") and t.is_elite())):
 			dd *= 1.0 + st.param("lock_pct", 0.50)
 		ProbeDart.drop(get_tree(), mark, dd, {
 			"warn": warn,
@@ -782,8 +784,9 @@ func _sync_tk() -> void:
 
 
 func _notify_use(id: StringName) -> void:
-	if Game.player and Game.player.has_method("companion_play_use"):
-		Game.player.companion_play_use(id)
+	var p := Game.live_player()
+	if p and p.has_method("companion_play_use"):
+		p.companion_play_use(id)
 
 
 func force_fire(id: StringName) -> void:
@@ -872,7 +875,7 @@ func _cluster_point(from: Vector2, radius: float) -> Vector2:
 		var score := float(near) * 10000.0 - d2
 		if score > best_score:
 			best_score = score
-			best = n
+			best = Foes.as_live(n)
 	if best == null:
 		return Vector2(1000000, 1000000)
 	return best.global_position
@@ -890,7 +893,7 @@ func _play_muzzle(id: StringName, host: Node2D, target: Node2D, tier: float) -> 
 				break
 	if flash == null:
 		return
-	if target and host:
+	if is_instance_valid(target) and is_instance_valid(host):
 		flash.rotation = (target.global_position - host.global_position).angle()
 	flash.visible = true
 	flash.scale = Vector2.ONE * clampf(tier, 1.0, 1.8)
@@ -938,7 +941,7 @@ func _nearest(from: Vector2, radius: float, exclude: Array[Node2D] = []) -> Node
 		var d: float = from.distance_squared_to(n.global_position)
 		if d < best_d:
 			best_d = d
-			best = n
+			best = Foes.as_live(n)
 	return best
 
 
@@ -959,5 +962,5 @@ func _strongest_or_nearest(from: Vector2, radius: float) -> Node2D:
 		if hp > best_hp or (is_equal_approx(hp, best_hp) and d < best_d):
 			best_hp = hp
 			best_d = d
-			best = n
+			best = Foes.as_live(n)
 	return best

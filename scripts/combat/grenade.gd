@@ -147,7 +147,7 @@ func _process(delta: float) -> void:
 			if _shadow:
 				_shadow.global_position = _to + Vector2(0, 8)
 		return
-	if _sticky and is_instance_valid(_sticky):
+	if is_instance_valid(_sticky):
 		global_position = _sticky.global_position
 		_to = global_position
 	if bool(_opts.get("prox", false)):
