@@ -200,7 +200,7 @@ func _build() -> void:
 	_banner.offset_right = -12.0
 	_banner.offset_top = 0.0
 	_banner.offset_bottom = 0.0
-	_banner.z_index = 8
+	_banner.z_index = -1
 	add_child(_banner)
 	_flash = ColorRect.new()
 	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
