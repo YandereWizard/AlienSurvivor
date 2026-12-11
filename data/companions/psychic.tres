@@ -66,5 +66,5 @@ costs = Array[int]([1, 2])
 script = ExtResource("1")
 id = &"psychic"
 display_name = "Psychic"
-accent = Color(0.608, 0.478, 0.91, 1)
+accent = Color(0.608, 0.494, 0.831, 1)
 perks = Array[CompanionPerk]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])

@@ -433,4 +433,12 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    # Companions are Mini Pebbles now; the teardrop aliens above are legacy.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "gen_mini_pebbles", Path(__file__).with_name("gen_mini_pebbles.py")
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.main()
+    radio().save(OUT / "radio.png")

@@ -66,5 +66,5 @@ requires_id = &"hot_barrels"
 script = ExtResource("1")
 id = &"firepower"
 display_name = "Firepower"
-accent = Color(0.937, 0.459, 0.369, 1)
+accent = Color(0.937, 0.42, 0.29, 1)
 perks = Array[CompanionPerk]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])
