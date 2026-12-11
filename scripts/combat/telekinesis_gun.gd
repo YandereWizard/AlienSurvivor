@@ -216,7 +216,7 @@ func _slam(st: WeaponRuntime, n: Node2D, at: Vector2, dmg: float) -> void:
 	var splash_dmg := dmg
 	if st.has_flag(&"tk.betray"):
 		splash_dmg *= 1.0 + st.param("betray_pct", 0.4)
-	var land: Dictionary = {}
+	var land: Dictionary = WeaponCatalog.class_status(&"telekinesis", st, {})
 	if st.has_flag(&"tk.fog") or st.stun_chance > 0.0:
 		land["stun"] = true
 		land["stun_time"] = st.param("land_stun", 0.5)
@@ -225,13 +225,13 @@ func _slam(st: WeaponRuntime, n: Node2D, at: Vector2, dmg: float) -> void:
 		var other := Foes.as_live(o)
 		if other == null or other == n or Foes.is_boss(other):
 			continue
-		Foes.hit(other, splash_dmg, at, &"cooked")
+		Foes.hit(other, splash_dmg, at, &"cooked", land)
 	Vfx.explosion(at, 0.35, VIOLET)
 	if st.has_flag(&"tk.pinball"):
 		var nxt := Foes.nearest(at, st.param("pin_px", 140.0), [n])
 		nxt = Foes.as_live(nxt)
 		if nxt and not Foes.is_boss(nxt):
-			Foes.hit(nxt, dmg * 0.45, at, &"cooked")
+			Foes.hit(nxt, dmg * 0.45, at, &"cooked", land)
 	if st.has_flag(&"tk.hive"):
 		var i := 0
 		for o in Foes.in_radius(at, 90.0):

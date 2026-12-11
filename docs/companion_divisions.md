@@ -14,20 +14,35 @@ Presentation: Support with Saucer Shadow or Probe Drone holds a chunky retro rad
 
 Companions are non-colliding, can't be hurt, and use multi-frame sprites (idle breathing/blink, 6-frame walk, use/attack, beam-in pop). Use anims (radio talk / recoil / forehead glow) layer on top of walk. Extra weapons originate from the companion. Formation is a ring around Pebble (1 on the ring, 2 opposite, 3 an equilateral triangle). It stays put while idle and slowly rotates clockwise while Pebble moves.
 
-## Companion classes and permanent upgrades: foundation only
+## Companion classes and permanent upgrades
 
-Each division is a `CompanionClass` (`data/companions/{support,firepower,psychic}.tres`) with `CompanionPerk` rows (`id`, `name`, `description`, `max_rank`, `per_rank`, `permanent`, `source`). All six starter perks are `permanent = false`, `source = run` placeholders. They appear as normal random level-up cards **only after** a companion of that division has joined. They do **not** spend weapon picks or the 6-cap.
+Each division is a `CompanionClass` (`data/companions/{support,firepower,psychic}.tres`) with five `CompanionPerk` rows. Purchased ranks are `permanent = true`, `source = meta`, stored in `user://meta.json` (`class_perk_ranks`, save version 4). They apply at run start **only while a companion of that division is present**.
 
-| Division | Perk | Ranks | Effect |
-|---|---|---|---|
-| Support | Quick Dispatch | 3 | Companion weapons in this division −10% cooldown per rank |
-| Support | Field Medic | 1 | Support companion heals Pebble 1 HP every 20s |
-| Firepower | Hot Barrels | 3 | +8% damage for firepower companion weapons per rank |
-| Firepower | Covering Fire | 1 | Firepower companion fires a bonus shot when Pebble is hit (8s cooldown) |
-| Psychic | Focus | 3 | +12% area/radius for psychic companion weapons per rank |
-| Psychic | Mind Shield | 1 | Psychic companion blocks one hit every 25s |
+**Class Points** are a separate pool from shop upgrade points (helmet / pickup / XP / plasma). Account level L grants L Class Points (lv1 = 1, lv20 = 20), including retroactive grants on old saves. The title **Companions** screen (also on death/victory) spends them. Free respec refunds Class Points only.
 
-Meta stub: `Meta.class_perk_ranks`, `class_perk_meta_rank`, `can_buy_class_perk` (always false), `buy_class_perk` (no-op). The existing 20-level account shop can later sell these perks permanently per class. No permanent perks exist yet.
+Costs: 3-rank 1/2/3, 2-rank 1/2, 1-rank 3. One class to max = 18. All 15 perks = 54. Players can roughly max one class or spread.
+
+Gating: each 1-rank perk needs rank 1 of that class's first 3-rank perk (Quick Dispatch / Hot Barrels / Focus).
+
+In-run level-up cards still offer **only the original six** (Quick Dispatch, Field Medic, Hot Barrels, Covering Fire, Focus, Mind Shield) after that division's companion has joined. They add leftover ranks on top of meta, capped at `max_rank`, and do not spend weapon picks or the 6-cap.
+
+| Division | Perk | Ranks | Cost | Effect |
+|---|---|---|---|---|
+| Support | Quick Dispatch | 3 | 1/2/3 | Support companion weapons −10% cooldown / rank |
+| Support | Field Medic | 1 | 3 | Heal Pebble 1 HP / 20s. Needs Quick Dispatch 1 |
+| Support | Scrap Magnet | 2 | 1/2 | +25% XP pickup radius / rank |
+| Support | Reinforced Plating | 2 | 1/2 | +1 Pebble max HP / rank |
+| Support | Overclock | 1 | 3 | Every 15s, support weapons 2× fire rate for 3s. Needs Quick Dispatch 1 |
+| Firepower | Hot Barrels | 3 | 1/2/3 | +8% firepower companion damage / rank |
+| Firepower | Covering Fire | 1 | 3 | Bonus shot when Pebble is hit, 8s CD. Needs Hot Barrels 1 |
+| Firepower | Piercing Rounds | 2 | 1/2 | +1 pierce / rank; grenades +15% blast radius / rank instead |
+| Firepower | Big Bang | 2 | 1/2 | +20% explosion / splash radius / rank |
+| Firepower | Executioner | 1 | 3 | +50% firepower dmg vs enemies below 25% HP (bosses +20%). Needs Hot Barrels 1 |
+| Psychic | Focus | 3 | 1/2/3 | +12% psychic area / radius / rank |
+| Psychic | Mind Shield | 1 | 3 | Block one hit every 25s. Needs Focus 1 |
+| Psychic | Lingering Thoughts | 2 | 1/2 | +20% psychic duration / rank (lift, disc life, probe rain) |
+| Psychic | Mind Spike | 1 | 3 | Psychic hits slow 20% for 1s. Needs Focus 1 |
+| Psychic | Third Eye | 2 | 1/2 | +8% crit chance / rank on psychic weapons; crits ×2 |
 
 Divisions (psychic replaced "magic"):
 

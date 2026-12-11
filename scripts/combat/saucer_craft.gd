@@ -175,7 +175,7 @@ func _fire(st: WeaponRuntime, target: Node2D) -> void:
 			var status := {}
 			if st.has_flag(&"saucer.tractor"):
 				status["slow"] = 1.0
-			n.take_hit(dmg, foot, false, &"cooked", status)
+			n.take_hit(dmg, foot, false, &"cooked", WeaponCatalog.class_status(&"saucer", null, status))
 	_drop_scorch(foot, st)
 	if hit_any:
 		Vfx.sparks(foot, 3)

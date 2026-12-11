@@ -77,9 +77,9 @@ text = "Prototype — zap pitchfork farmers. Level up. Stay adorable."
 [node name="Menu" type="VBoxContainer" parent="."]
 layout_mode = 0
 offset_left = 780.0
-offset_top = 218.0
+offset_top = 200.0
 offset_right = 1100.0
-offset_bottom = 680.0
+offset_bottom = 710.0
 theme_override_constants/separation = 10
 
 [node name="Level1" type="Button" parent="Menu"]
@@ -122,6 +122,11 @@ text = "TEST  ·  ORBS"
 custom_minimum_size = Vector2(260, 44)
 layout_mode = 2
 text = "UPGRADES"
+
+[node name="Companions" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(260, 40)
+layout_mode = 2
+text = "COMPANIONS"
 
 [node name="Settings" type="Button" parent="Menu"]
 custom_minimum_size = Vector2(260, 44)

@@ -59,8 +59,7 @@ var gun_arm: Node2D
 func _ready() -> void:
 	add_to_group("player")
 	Game.player = self
-	max_hp = float(Meta.helmet_pips())
-	hp = max_hp
+	sync_class_vitals(true)
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	collision_layer = 1
 	collision_mask = 4
@@ -370,6 +369,22 @@ func set_in_corn(v: bool) -> void:
 	_in_corn = v
 	if _outline:
 		_outline.visible = v
+
+
+func sync_class_vitals(fill: bool = false) -> void:
+	var extra := Game.plating_bonus() if Game.has_method("plating_bonus") else 0
+	var want := float(Meta.helmet_pips() + extra)
+	if fill or max_hp <= 0.0:
+		max_hp = want
+		hp = want
+		return
+	var delta := want - max_hp
+	max_hp = want
+	if delta > 0.0:
+		hp += delta
+	hp = clampf(hp, 0.0, max_hp)
+	_update_helmet()
+	Game.notify_hp(hp, max_hp)
 
 
 func heal(amount: float) -> void:

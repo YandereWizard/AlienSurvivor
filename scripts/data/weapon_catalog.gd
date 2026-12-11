@@ -122,12 +122,12 @@ static func _apply_base_kit(id: StringName, rt: WeaponRuntime) -> void:
 			rt.burst_count = 1
 		"disc":
 			rt.burst_count = 1
-			rt.arc_time = 2.2
+			rt.arc_time = 2.8
 			rt.orbit_radius = 180.0
-			rt.orbit_speed = 1.0
-			rt.params["loops"] = 2.5
-			rt.params["straight"] = 88.0
-			rt.params["hit_cd"] = 0.20
+			rt.orbit_speed = 4.4
+			rt.params["loops"] = 2.2
+			rt.params["straight"] = 52.0
+			rt.params["hit_cd"] = 0.14
 		"goo":
 			rt.blob_count = 1
 			rt.slow_remain = 0.70
@@ -256,6 +256,19 @@ static func _scale_for_slot(id: StringName, rt: WeaponRuntime) -> void:
 		rt.damage *= Tuning.data.extra_weapon_damage_mult
 
 
+static func class_status(id: StringName, st: WeaponRuntime = null, extra: Dictionary = {}) -> Dictionary:
+	var out := extra.duplicate()
+	var data := get_data(id)
+	if data:
+		out["class"] = String(data.division)
+	if st == null:
+		return out
+	if st.crit_chance > 0.0:
+		out["crit"] = st.crit_chance
+		out["crit_mult"] = st.param("crit_mult", 2.0) if st.param("crit_mult", 0.0) > 0.0 else 2.0
+	return out
+
+
 static func _apply_class_perks(id: StringName, rt: WeaponRuntime) -> void:
 	if Engine.get_main_loop() == null or typeof(Game) == TYPE_NIL:
 		return
@@ -269,16 +282,37 @@ static func _apply_class_perks(id: StringName, rt: WeaponRuntime) -> void:
 			var qd := Game.class_perk_rank(&"quick_dispatch")
 			if qd > 0:
 				rt.fire_rate *= 1.0 + 0.10 * float(qd)
+			if Game.overclock_left > 0.0 and Game.class_perk_rank(&"overclock") >= 1:
+				rt.fire_rate *= 2.0
 		"firepower":
 			var hb := Game.class_perk_rank(&"hot_barrels")
 			if hb > 0:
 				rt.damage *= 1.0 + 0.08 * float(hb)
+			var pr := Game.class_perk_rank(&"piercing_rounds")
+			if pr > 0:
+				if id == &"grenade":
+					rt.splash_radius *= 1.0 + 0.15 * float(pr)
+				else:
+					rt.pierce += pr
+			var bb := Game.class_perk_rank(&"big_bang")
+			if bb > 0:
+				rt.splash_radius *= 1.0 + 0.20 * float(bb)
 		"psychic":
 			var fo := Game.class_perk_rank(&"focus")
 			if fo > 0:
 				var m := 1.0 + 0.12 * float(fo)
 				rt.splash_radius *= m
 				rt.attack_range *= m
+			var lt := Game.class_perk_rank(&"lingering_thoughts")
+			if lt > 0:
+				var dur := 1.0 + 0.20 * float(lt)
+				rt.arc_time *= dur
+				rt.params["lift_t"] = rt.param("lift_t", 0.5) * dur
+				rt.params["warn"] = rt.param("warn", 0.35) * dur
+			var te := Game.class_perk_rank(&"third_eye")
+			if te > 0:
+				rt.crit_chance += 0.08 * float(te)
+				rt.params["crit_mult"] = 2.0
 
 
 static func clear_cache() -> void:

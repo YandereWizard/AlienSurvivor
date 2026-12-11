@@ -123,6 +123,36 @@ if ! grep -q "PEBBLE_FEEL PASS" "$PF_LOG"; then
   echo "PEBBLE_FEEL FAIL (missing PASS line)"
   exit 1
 fi
+echo "Class perk shop..."
+CL_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/class_perk_test.tscn >"$CL_LOG" 2>&1
+CL_RC=$?
+set -e
+cat "$CL_LOG"
+if [[ $CL_RC -ne 0 ]] || grep -E "SCRIPT ERROR|freed object|Trying to cast" "$CL_LOG"; then
+  echo "CLASS_PERK FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "CLASS_PERK PASS" "$CL_LOG"; then
+  echo "CLASS_PERK FAIL (missing PASS line)"
+  exit 1
+fi
+echo "Boss bar layering + Cluck shockwave/eggs..."
+BF_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/boss_fx_test.tscn >"$BF_LOG" 2>&1
+BF_RC=$?
+set -e
+cat "$BF_LOG"
+if [[ $BF_RC -ne 0 ]] || grep -E "SCRIPT ERROR|freed object|Trying to cast" "$BF_LOG"; then
+  echo "BOSS_FX FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "BOSS_FX PASS" "$BF_LOG"; then
+  echo "BOSS_FX FAIL (missing PASS line)"
+  exit 1
+fi
 echo "Companion spawn + perk offers..."
 CP_LOG="$(mktemp)"
 set +e

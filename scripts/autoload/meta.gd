@@ -4,19 +4,21 @@ extends Node
 signal changed
 
 const PATH := "user://meta.json"
-const VERSION := 3
+const VERSION := 4
 
 var catalog: MetaCatalog
 var level: int = 1
 var xp: float = 0.0
 var points: int = 0
+## Separate from shop `points`. One Class Point per account level (lv1 = 1, lv20 = 20).
+var class_points: int = 1
+var class_points_granted: int = 1
 var ranks: Dictionary = {"max_health": 0, "pickup_radius": 0, "xp_value": 0}
 var unlocked_levels: Array = [1]
 var plasma_unlocked: bool = false
 var heavy_weapon: String = "grenade"
 var main_weapon: String = "zapper"
-## Permanent companion-class perk ranks. Empty until the 20-level shop sells them.
-## Keys: "support/quick_dispatch" etc. Never granted yet.
+## Permanent companion-class perk ranks. Keys: "support/quick_dispatch".
 var class_perk_ranks: Dictionary = {}
 
 
@@ -29,7 +31,8 @@ func _ready() -> void:
 
 
 ## Account XP curve: `xp_base * level^xp_per_level_scale` (36 * L^1.15), cap 20.
-## Run conversion (unchanged): `kills * 5 + seconds * 0.7`. One shop point per account level.
+## Run conversion (unchanged): `kills * 5 + seconds * 0.7`. One shop point per account level-up.
+## Class Points are a separate pool: 1 per account level (including lv1), cap 20.
 func xp_to_next(at_level: int = -1) -> float:
 	var lv := at_level if at_level > 0 else level
 	if lv >= catalog.max_level:
@@ -46,6 +49,8 @@ func grant_xp(amount: float) -> int:
 		xp -= xp_to_next()
 		level += 1
 		points += 1
+		class_points += 1
+		class_points_granted = level
 		gained += 1
 	if level >= catalog.max_level:
 		xp = 0.0
@@ -140,6 +145,8 @@ func reset_all() -> void:
 	level = 1
 	xp = 0.0
 	points = 0
+	class_points = 1
+	class_points_granted = 1
 	ranks = {"max_health": 0, "pickup_radius": 0, "xp_value": 0}
 	unlocked_levels = [1]
 	plasma_unlocked = false
@@ -221,14 +228,117 @@ func class_perk_meta_rank(class_id: StringName, perk_id: StringName) -> int:
 	return int(class_perk_ranks.get(class_perk_key(class_id, perk_id), 0))
 
 
-func can_buy_class_perk(_class_id: StringName, _perk_id: StringName) -> bool:
-	## Stub: permanent class perks are not sold in the 20-level shop yet.
-	return false
+func class_perk_of(class_id: StringName, perk_id: StringName) -> CompanionPerk:
+	var cc := CompanionCatalog.div_class(class_id)
+	return cc.perk_by_id(perk_id) if cc else null
 
 
-func buy_class_perk(_class_id: StringName, _perk_id: StringName) -> bool:
-	## Stub hook for later: spend an account point to lock a class perk permanently.
-	return false
+func class_perk_cost(class_id: StringName, perk_id: StringName) -> int:
+	var perk := class_perk_of(class_id, perk_id)
+	if perk == null:
+		return 0
+	return perk.cost_for_next(class_perk_meta_rank(class_id, perk_id))
+
+
+func class_perk_gated(class_id: StringName, perk_id: StringName) -> bool:
+	var perk := class_perk_of(class_id, perk_id)
+	if perk == null:
+		return true
+	var req := perk.requires_id
+	if req == &"" and perk.max_rank <= 1:
+		var cc := CompanionCatalog.div_class(class_id)
+		if cc:
+			for p in cc.perks:
+				if p and p.max_rank >= 3:
+					req = p.id
+					break
+	if req == &"":
+		return false
+	return class_perk_meta_rank(class_id, req) < 1
+
+
+func class_perk_points_spent() -> int:
+	var spent := 0
+	for cid in CompanionCatalog.ORDER:
+		var cc := CompanionCatalog.div_class(cid)
+		if cc == null:
+			continue
+		for perk in cc.perks:
+			if perk == null:
+				continue
+			var r := class_perk_meta_rank(cid, perk.id)
+			for i in r:
+				spent += perk.cost_for_next(i)
+	return spent
+
+
+func class_perk_cost_total() -> int:
+	var total := 0
+	for cid in CompanionCatalog.ORDER:
+		var cc := CompanionCatalog.div_class(cid)
+		if cc == null:
+			continue
+		for perk in cc.perks:
+			if perk == null:
+				continue
+			for i in perk.max_rank:
+				total += perk.cost_for_next(i)
+	return total
+
+
+func can_buy_class_perk(class_id: StringName, perk_id: StringName) -> bool:
+	var perk := class_perk_of(class_id, perk_id)
+	if perk == null:
+		return false
+	if class_perk_meta_rank(class_id, perk_id) >= perk.max_rank:
+		return false
+	if class_perk_gated(class_id, perk_id):
+		return false
+	var c := class_perk_cost(class_id, perk_id)
+	return c > 0 and class_points >= c
+
+
+func buy_class_perk(class_id: StringName, perk_id: StringName) -> bool:
+	if not can_buy_class_perk(class_id, perk_id):
+		return false
+	var c := class_perk_cost(class_id, perk_id)
+	class_points -= c
+	var key := class_perk_key(class_id, perk_id)
+	class_perk_ranks[key] = class_perk_meta_rank(class_id, perk_id) + 1
+	save_meta()
+	changed.emit()
+	return true
+
+
+func respec_class_perks() -> void:
+	class_points += class_perk_points_spent()
+	class_perk_ranks = {}
+	save_meta()
+	changed.emit()
+
+
+func seed_run_class_ranks() -> Dictionary:
+	var out := {}
+	for cid in CompanionCatalog.ORDER:
+		var cc := CompanionCatalog.div_class(cid)
+		if cc == null:
+			continue
+		for perk in cc.perks:
+			if perk == null:
+				continue
+			var r := class_perk_meta_rank(cid, perk.id)
+			if r > 0:
+				out[String(perk.id)] = mini(r, perk.max_rank)
+	return out
+
+
+func _sync_class_point_grant() -> bool:
+	var earned := clampi(level, 1, catalog.max_level if catalog else 20)
+	if class_points_granted >= earned:
+		return false
+	class_points += earned - class_points_granted
+	class_points_granted = earned
+	return true
 
 
 func run_meta_xp(kills: int, seconds: float) -> float:
@@ -308,7 +418,17 @@ func load_meta() -> void:
 	var cp: Variant = d.get("class_perk_ranks", {})
 	class_perk_ranks = {}
 	if typeof(cp) == TYPE_DICTIONARY:
-		class_perk_ranks = (cp as Dictionary).duplicate()
+		for k in (cp as Dictionary).keys():
+			class_perk_ranks[String(k)] = int((cp as Dictionary).get(k, 0))
+	var had_class_pts := d.has("class_points")
+	if had_class_pts:
+		class_points = maxi(int(d.get("class_points", 0)), 0)
+		class_points_granted = maxi(int(d.get("class_points_granted", 0)), 0)
+	else:
+		class_points = 0
+		class_points_granted = 0
+	if _sync_class_point_grant() or ver < VERSION:
+		save_meta()
 
 
 func save_meta() -> void:
@@ -322,6 +442,8 @@ func save_meta() -> void:
 		"plasma_unlocked": plasma_unlocked,
 		"heavy_weapon": heavy_weapon,
 		"main_weapon": main_weapon,
+		"class_points": class_points,
+		"class_points_granted": class_points_granted,
 		"class_perk_ranks": class_perk_ranks.duplicate(),
 	}
 	var f := FileAccess.open(PATH, FileAccess.WRITE)

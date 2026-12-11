@@ -219,7 +219,7 @@ func _splash_damage(at: Vector2) -> void:
 		if typeof(hpv) == TYPE_FLOAT or typeof(hpv) == TYPE_INT:
 			was_hp = float(hpv)
 		if n.has_method("take_hit"):
-			n.take_hit(dmg, at, false, &"cooked", {})
+			n.take_hit(dmg, at, false, &"cooked", WeaponCatalog.class_status(&"grenade"))
 		_push(n, at, _knock * fall)
 		if bool(_opts.get("react", false)) and int(_opts.get("chain_left", 3)) > 0:
 			var hpv2: Variant = n.get("hp")

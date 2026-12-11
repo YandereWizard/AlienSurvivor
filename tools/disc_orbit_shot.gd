@@ -53,8 +53,8 @@ func _go() -> void:
 	var ars: Arsenal = Game.player.arsenal if Game.player else null
 	var origin := Game.player.global_position + Vector2(18, -12) if Game.player else Vector2.ZERO
 	PinkDisc.hide_live()
-	PinkDisc.launch(get_tree(), origin, 0.15, 10.0, {"life": 4.0, "radius": 180.0, "spin": 4.2, "loops": 2.5, "straight": 88.0, "speed": 260.0})
-	PinkDisc.launch(get_tree(), origin, -0.12, 10.0, {"life": 4.0, "radius": 180.0, "spin": 4.2, "loops": 2.5, "straight": 88.0, "speed": 260.0})
+	PinkDisc.launch(get_tree(), origin, 0.15, 12.0, {"life": 4.0, "radius": 180.0, "spin": 4.4, "loops": 2.2, "straight": 52.0, "speed": 240.0})
+	PinkDisc.launch(get_tree(), origin, -0.12, 12.0, {"life": 4.0, "radius": 180.0, "spin": 4.4, "loops": 2.2, "straight": 52.0, "speed": 240.0})
 	print("DISC ORBIT SHOT frames")
 	await _frames(10)
 	await _capture("disc_straight")

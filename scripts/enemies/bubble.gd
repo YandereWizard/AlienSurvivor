@@ -230,6 +230,7 @@ func apply_slow(remain: float, duration: float, vuln: float = 1.0) -> void:
 func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: StringName = &"", _status: Dictionary = {}) -> void:
 	if _dead or _iframes > 0.0:
 		return
+	amount = Game.outgoing_hit(self, amount, _status)
 	hp = maxf(hp - amount * _vuln, 0.0)
 	_flash = 0.04
 	_nudge(from, KNOCK_HIT)

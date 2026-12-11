@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CompanionClass" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="CompanionClass" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/companion_class.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/data/companion_perk.gd" id="2"]
@@ -10,8 +10,10 @@ display_name = "Hot Barrels"
 description = "Firepower companion weapons deal 8% more damage per rank."
 max_rank = 3
 per_rank = 0.08
-permanent = false
-source = "run"
+permanent = true
+source = "meta"
+costs = Array[int]([1, 2, 3])
+in_run = true
 
 [sub_resource type="Resource" id="p2"]
 script = ExtResource("2")
@@ -20,12 +22,49 @@ display_name = "Covering Fire"
 description = "When Pebble is hit, a firepower companion fires a bonus shot. 8s cooldown."
 max_rank = 1
 per_rank = 1.0
-permanent = false
-source = "run"
+permanent = true
+source = "meta"
+costs = Array[int]([3])
+requires_id = &"hot_barrels"
+in_run = true
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+id = &"piercing_rounds"
+display_name = "Piercing Rounds"
+description = "+1 pierce per rank on firepower shots. Grenades gain +15% blast radius per rank instead."
+max_rank = 2
+per_rank = 1.0
+permanent = true
+source = "meta"
+costs = Array[int]([1, 2])
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+id = &"big_bang"
+display_name = "Big Bang"
+description = "+20% explosion / splash radius per rank on firepower weapons."
+max_rank = 2
+per_rank = 0.20
+permanent = true
+source = "meta"
+costs = Array[int]([1, 2])
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+id = &"executioner"
+display_name = "Executioner"
+description = "+50% firepower damage vs enemies below 25% HP. Bosses get +20% instead."
+max_rank = 1
+per_rank = 1.0
+permanent = true
+source = "meta"
+costs = Array[int]([3])
+requires_id = &"hot_barrels"
 
 [resource]
 script = ExtResource("1")
 id = &"firepower"
 display_name = "Firepower"
 accent = Color(0.937, 0.459, 0.369, 1)
-perks = Array[CompanionPerk]([SubResource("p1"), SubResource("p2")])
+perks = Array[CompanionPerk]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])

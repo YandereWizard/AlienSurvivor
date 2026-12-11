@@ -134,7 +134,7 @@ func _impact() -> void:
 		if _mark.distance_squared_to(n.global_position) > r2:
 			continue
 		if n.has_method("take_hit"):
-			n.take_hit(dmg, _mark, false, &"electric", {})
+			n.take_hit(dmg, _mark, false, &"electric", WeaponCatalog.class_status(&"probe_rain"))
 	if bool(_opts.get("ring", false)):
 		Foes.splash(_mark, float(_opts.get("ring_px", 90.0)), _dmg * float(_opts.get("ring_pct", 0.4)), _mark, &"electric")
 	if bool(_opts.get("after", false)):

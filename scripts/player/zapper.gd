@@ -643,10 +643,10 @@ func _chain_hop(nxt: Node, st: WeaponRuntime, skip: Array, left: int) -> void:
 
 func _status(st: WeaponRuntime) -> Dictionary:
 	var chance := st.stun_chance
-	return {
+	return WeaponCatalog.class_status(&"zapper", st, {
 		"stun": randf() < chance,
 		"stun_resist_boss": st.has_flag(&"zapper.hair"),
-	}
+	})
 
 
 func _find_nearest(from: Vector2, radius: float, exclude: Array[Node2D] = []) -> Node2D:

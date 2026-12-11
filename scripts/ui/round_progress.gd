@@ -38,6 +38,7 @@ var _lv_lab: Label
 var _xp_lab: Label
 var _total_lab: Label
 var _banner: Label
+var _class_pt: Label
 var _flash: ColorRect
 var _points_lab: Label
 var _unlock_box: VBoxContainer
@@ -202,6 +203,18 @@ func _build() -> void:
 	_banner.offset_bottom = 0.0
 	_banner.z_index = -1
 	add_child(_banner)
+	_class_pt = _label(16, MUSTARD)
+	_class_pt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_class_pt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_class_pt.modulate.a = 0.0
+	_class_pt.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_class_pt.anchor_top = 0.40
+	_class_pt.anchor_bottom = 0.48
+	_class_pt.offset_left = 12.0
+	_class_pt.offset_right = -12.0
+	_class_pt.z_index = -1
+	_class_pt.text = "Class Point earned"
+	add_child(_class_pt)
 	_flash = ColorRect.new()
 	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_flash.color = Color(0.55, 0.91, 1.0, 0.0)
@@ -269,6 +282,8 @@ func _reset_visuals() -> void:
 	_points_lab.text = ""
 	_points_lab.modulate.a = 0.0
 	_banner.modulate.a = 0.0
+	if _class_pt:
+		_class_pt.modulate.a = 0.0
 	_flash.color.a = 0.0
 	_apply_fill(0.0)
 	if _menu:
@@ -487,6 +502,8 @@ func _show_flourish(lv: int) -> void:
 	_banner.text = "ACCOUNT LEVEL %d" % lv
 	_banner.modulate.a = 1.0
 	_banner.scale = Vector2.ONE
+	_class_pt.text = "Class Point earned"
+	_class_pt.modulate.a = 1.0
 	_flash.color.a = 0.45
 	AudioMgr.play(&"level_up", 0.0, -2.0)
 	AudioMgr.play(&"title_sting", 0.04, -8.0)
@@ -497,6 +514,7 @@ func _show_flourish(lv: int) -> void:
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.tween_property(_flash, "color:a", 0.0, 0.4)
 	tw.tween_property(_banner, "modulate:a", 0.0, 0.28).set_delay(0.55)
+	tw.parallel().tween_property(_class_pt, "modulate:a", 0.0, 0.28).set_delay(0.55)
 	_lv_lab.text = "ACCOUNT LV %d" % lv
 
 
@@ -518,6 +536,8 @@ func _apply_final() -> void:
 	_total_lab.text = "META XP  +%d" % int(round(float(_report.get("award", 0.0))))
 	_total_lab.modulate.a = 1.0
 	_banner.modulate.a = 0.0
+	if _class_pt:
+		_class_pt.modulate.a = 0.0
 	_flash.color.a = 0.0
 	_place_spark()
 	if _tally.get_child_count() == 0:

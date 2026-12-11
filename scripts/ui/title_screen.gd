@@ -10,6 +10,7 @@ extends Control
 @onready var test_chickens_btn: Button = $Menu/TestChickens
 @onready var test_orbs_btn: Button = $Menu/TestOrbs
 @onready var upgrades_btn: Button = $Menu/Upgrades
+@onready var companions_btn: Button = $Menu/Companions
 @onready var settings_btn: Button = $Menu/Settings
 @onready var quit_btn: Button = $Menu/Quit
 @onready var meta_label: Label = $MetaLabel
@@ -29,6 +30,7 @@ func _ready() -> void:
 	test_chickens_btn.pressed.connect(func() -> void: _start(&"test_chickens"))
 	test_orbs_btn.pressed.connect(func() -> void: _start(&"test_orbs"))
 	upgrades_btn.pressed.connect(_on_upgrades)
+	companions_btn.pressed.connect(_on_companions)
 	settings_btn.pressed.connect(_on_settings)
 	quit_btn.pressed.connect(_on_quit)
 	l1_btn.grab_focus()
@@ -214,6 +216,11 @@ func _start(id: StringName) -> void:
 func _on_upgrades() -> void:
 	AudioMgr.play_ui()
 	Game.go_upgrades()
+
+
+func _on_companions() -> void:
+	AudioMgr.play_ui()
+	Game.go_companions()
 
 
 func _on_settings() -> void:

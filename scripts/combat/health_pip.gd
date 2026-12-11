@@ -40,7 +40,7 @@ func _process(delta: float) -> void:
 			AudioMgr.play(&"xp_pickup", 0.05, -6.0)
 			queue_free()
 			return
-		if dist <= Tuning.data.pickup_radius * Meta.pickup_mult():
+		if dist <= Game.pickup_radius():
 			_vel = to_p.normalized() * 280.0
 	global_position += _vel * delta
 	_vel = _vel.move_toward(Vector2.ZERO, 40.0 * delta)

@@ -796,14 +796,14 @@ func force_fire(id: StringName) -> void:
 
 func _disc_opts(st: WeaponRuntime, extra: Dictionary = {}) -> Dictionary:
 	var opts := {
-		"life": st.arc_time if st.arc_time > 0.4 else 2.2,
+		"life": st.arc_time if st.arc_time > 0.4 else 2.8,
 		"pierce": st.pierce,
 		"radius": st.orbit_radius if st.orbit_radius > 40.0 else PinkDisc.ORBIT_RX,
-		"spin": 4.0 + (0.4 if Game.path_rank(&"disc", &"a") >= 2 else 0.0),
-		"loops": st.param("loops", 2.5),
-		"straight": st.param("straight", 88.0),
-		"hit_cd": st.param("hit_cd", 0.20),
-		"speed": st.projectile_speed if st.projectile_speed > 40.0 else 260.0,
+		"spin": st.orbit_speed if st.orbit_speed > 1.5 else 4.4,
+		"loops": st.param("loops", 2.2),
+		"straight": st.param("straight", 52.0),
+		"hit_cd": st.param("hit_cd", 0.14),
+		"speed": st.projectile_speed if st.projectile_speed > 40.0 else 240.0,
 		"bolt_scale": st.bolt_scale,
 		"breathe": st.has_flag(&"disc.breathe"),
 		"breathe_lo": st.param("breathe_lo", 140.0),
@@ -843,7 +843,7 @@ func _disc_aim(origin: Vector2, st: WeaponRuntime) -> float:
 
 func _fire_discs(st: WeaponRuntime, origin: Vector2, host: Node2D) -> void:
 	var n := clampi(st.burst_count, 1, 6)
-	AudioMgr.play(&"disc_throw", 0.08, -14.0)
+	AudioMgr.play(&"disc_throw", 0.06, -10.0)
 	_play_muzzle(&"disc", host, null, 1.0)
 	Vfx.muzzle_bloom(&"disc", origin)
 	var dmg := st.damage * Game.buff_damage_mult()
@@ -920,7 +920,7 @@ func _status(id: StringName, st: WeaponRuntime) -> Dictionary:
 		s["slow"] = 2.0
 	if id == &"probe" and st.has_flag(&"probe.tag"):
 		s["mark"] = randf() < st.mark_chance
-	return s
+	return WeaponCatalog.class_status(id, st, s)
 
 
 func _pvel() -> Vector2:

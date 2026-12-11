@@ -20,6 +20,7 @@ signal buffs_changed
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
 const GAME_SCENE := "res://scenes/game/game.tscn"
 const UPGRADES_SCENE := "res://scenes/ui/upgrades.tscn"
+const COMPANIONS_SCENE := "res://scenes/ui/companion_upgrades.tscn"
 const SETTINGS_PATH := "user://settings.cfg"
 const MAX_WEAPON_SLOTS := 4
 const MAX_EXTRA_WEAPONS := 3
@@ -120,6 +121,7 @@ var run_seed: int = 0
 var offers_seen: int = 0
 ## In-run companion class perk ranks. Keys are perk ids (String).
 var run_class_ranks: Dictionary = {}
+var overclock_left: float = 0.0
 
 
 func _ready() -> void:
@@ -138,6 +140,7 @@ func _process(delta: float) -> void:
 		return
 	run_time += delta / maxf(ts, 0.001)
 	var real_dt := delta / maxf(ts, 0.001)
+	overclock_left = maxf(overclock_left - real_dt, 0.0)
 	if combo > 0:
 		combo_timer -= real_dt
 		if combo_timer <= 0.0:
@@ -212,7 +215,8 @@ func start_run(level_id: StringName = &"") -> void:
 	if not WeaponCatalog.picker_ids().has(run_main) or WeaponCatalog.get_data(run_main) == null:
 		run_main = &"zapper"
 	run_loadout = {run_main: WeaponCatalog.blank_entry(run_main)}
-	run_class_ranks = {}
+	run_class_ranks = Meta.seed_run_class_ranks() if Meta.has_method("seed_run_class_ranks") else {}
+	overclock_left = 0.0
 	run_seed = randi()
 	offers_seen = 0
 	run_xp = 0.0
@@ -252,6 +256,15 @@ func go_upgrades() -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	get_tree().change_scene_to_file(UPGRADES_SCENE)
+
+
+func go_companions() -> void:
+	is_run_active = false
+	player = null
+	arena = null
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	get_tree().change_scene_to_file(COMPANIONS_SCENE)
 
 
 func register_kill() -> void:
@@ -396,6 +409,53 @@ func can_own_new_weapon() -> bool:
 
 func class_perk_rank(perk_id: StringName) -> int:
 	return int(run_class_ranks.get(String(perk_id), 0))
+
+
+func scrap_magnet_mult() -> float:
+	if not has_companion_division(&"support"):
+		return 1.0
+	return 1.0 + 0.25 * float(class_perk_rank(&"scrap_magnet"))
+
+
+func pickup_radius() -> float:
+	return Tuning.data.pickup_radius * Meta.pickup_mult() * scrap_magnet_mult()
+
+
+func plating_bonus() -> int:
+	if not has_companion_division(&"support"):
+		return 0
+	return class_perk_rank(&"reinforced_plating")
+
+
+func outgoing_hit(n: Node, dmg: float, status: Dictionary) -> float:
+	if not is_instance_valid(n):
+		return dmg
+	var div := StringName(status.get("class", &""))
+	if div == &"":
+		return dmg
+	if not has_companion_division(div):
+		return dmg
+	if div == &"firepower" and class_perk_rank(&"executioner") >= 1:
+		var hp := 0.0
+		var mx := 0.0
+		var hpv: Variant = n.get("hp")
+		var mxv: Variant = n.get("max_hp")
+		if typeof(hpv) == TYPE_FLOAT or typeof(hpv) == TYPE_INT:
+			hp = float(hpv)
+		if typeof(mxv) == TYPE_FLOAT or typeof(mxv) == TYPE_INT:
+			mx = float(mxv)
+		if mx <= 0.0 and "hp_per_bar" in n:
+			mx = float(n.hp_per_bar)
+		if mx > 0.0 and hp / mx <= 0.25:
+			dmg *= 1.2 if Foes.is_boss(n) else 1.5
+	if div == &"psychic" and class_perk_rank(&"mind_spike") >= 1 and n.has_method("apply_slow"):
+		n.apply_slow(0.80, 1.0)
+	var crit := float(status.get("crit", 0.0))
+	if crit <= 0.0 and div == &"psychic" and class_perk_rank(&"third_eye") >= 1:
+		crit = 0.08 * float(class_perk_rank(&"third_eye"))
+	if crit > 0.0 and randf() < crit:
+		dmg *= float(status.get("crit_mult", 2.0))
+	return dmg
 
 
 func has_companion_division(div: StringName) -> bool:
@@ -627,7 +687,7 @@ func build_offers() -> Array[Dictionary]:
 		if cc == null:
 			continue
 		for perk in cc.perks:
-			if perk == null:
+			if perk == null or not perk.in_run:
 				continue
 			var r := class_perk_rank(perk.id)
 			if r >= perk.max_rank:
@@ -779,6 +839,8 @@ func _end_live_boss_fx() -> void:
 	if tree:
 		for n in tree.get_nodes_in_group("chicken_egg"):
 			_hide_and_free(n)
+		for n in tree.get_nodes_in_group("boss_shockwave"):
+			_hide_and_free(n)
 		for n in tree.get_nodes_in_group("boss_telegraph"):
 			if n and is_instance_valid(n) and n is CanvasItem:
 				(n as CanvasItem).visible = false
@@ -802,6 +864,8 @@ func clear_boss_visuals() -> void:
 		for n in tree.get_nodes_in_group("boss_debris"):
 			_hide_and_free(n)
 		for n in tree.get_nodes_in_group("chicken_egg"):
+			_hide_and_free(n)
+		for n in tree.get_nodes_in_group("boss_shockwave"):
 			_hide_and_free(n)
 		for n in tree.get_nodes_in_group("boss_arena"):
 			if n and is_instance_valid(n) and n.has_method("drop"):

@@ -10,9 +10,10 @@ static var _pod_tex: Texture2D
 
 const ASPECT := 2.4
 const ORBIT_RX := 180.0
-const ORBIT_RATIO := 0.82
+const ORBIT_RATIO := 0.94
 const FACE_FPS := 14.0
-const TRAIL_N := 8
+const TRAIL_N := 20
+const HIT_R := 18.0
 
 var _life: float = 2.2
 var _ang: float = 0.0
@@ -37,14 +38,17 @@ var _last_hit: float = 0.0
 var _dir: Vector2 = Vector2.RIGHT
 var _phase: int = 0
 var _straight: float = 0.0
-var _straight_len: float = 88.0
+var _straight_len: float = 52.0
 var _loop_center: Vector2 = Vector2.ZERO
 var _loop_ang: float = 0.0
-var _r_per_turn: float = 52.0
-var _hit_cd: float = 0.20
-var _speed: float = 260.0
+var _r_per_turn: float = 36.0
+var _hit_cd: float = 0.14
+var _speed: float = 240.0
 var _turns: float = 0.0
 var _path: PackedVector2Array = PackedVector2Array()
+var _world_orbit: bool = false
+var _hits: int = 0
+var _hit_r: float = HIT_R
 
 
 static func launch(tree: SceneTree, origin: Vector2, ang: float, dmg: float, opts: Dictionary = {}) -> PinkDisc:
@@ -119,7 +123,7 @@ func _ready() -> void:
 		add_child(_body)
 	if _smear == null:
 		_smear = Line2D.new()
-		_smear.width = 18.0
+		_smear.width = 22.0
 		_smear.antialiased = true
 		_smear.z_index = 4
 		_smear.joint_mode = Line2D.LINE_JOINT_ROUND
@@ -129,7 +133,7 @@ func _ready() -> void:
 		add_child(_smear)
 	if _trail == null:
 		_trail = Line2D.new()
-		_trail.width = 11.0
+		_trail.width = 14.0
 		_trail.antialiased = true
 		_trail.z_index = 5
 		_trail.joint_mode = Line2D.LINE_JOINT_ROUND
@@ -153,7 +157,7 @@ func _ready() -> void:
 		var sh := CollisionShape2D.new()
 		sh.name = "Hit"
 		var circ := CircleShape2D.new()
-		circ.radius = 11.0
+		circ.radius = HIT_R
 		sh.shape = circ
 		add_child(sh)
 
@@ -163,10 +167,10 @@ func _activate(origin: Vector2, ang: float, dmg: float, opts: Dictionary) -> voi
 	_dir = Vector2.from_angle(ang)
 	if _dir.length_squared() < 0.01:
 		_dir = Vector2.RIGHT
-	_spin = float(opts.get("spin", 4.2))
-	_goal_r = maxf(float(opts.get("radius", ORBIT_RX)), 80.0)
+	_spin = float(opts.get("spin", 4.4))
+	_goal_r = maxf(float(opts.get("radius", ORBIT_RX)), 90.0)
 	_radius = 22.0
-	_life = float(opts.get("life", 2.2))
+	_life = float(opts.get("life", 2.8))
 	_dmg = dmg
 	_pierce = int(opts.get("pierce", 8))
 	_opts = opts.duplicate()
@@ -174,21 +178,28 @@ func _activate(origin: Vector2, ang: float, dmg: float, opts: Dictionary) -> voi
 	_last_hit = 0.0
 	_spent = false
 	_hit_at.clear()
+	_hits = 0
 	_t = 0.0
 	_face_t = 0.0
 	_phase = 0
 	_straight = 0.0
-	_straight_len = maxf(float(opts.get("straight", 88.0)), 36.0)
+	_world_orbit = bool(opts.get("world_orbit", false))
+	var raw_straight := float(opts.get("straight", 52.0))
+	if _world_orbit:
+		_straight_len = maxf(raw_straight, 0.0)
+	else:
+		_straight_len = clampf(raw_straight, 28.0, 72.0)
 	_loop_center = origin
-	_loop_ang = ang + PI * 0.5
-	var loops := maxf(float(opts.get("loops", 2.5)), 1.2)
-	_r_per_turn = maxf((_goal_r - 22.0) / loops, 24.0)
+	_loop_ang = ang
+	var loops := maxf(float(opts.get("loops", 2.2)), 1.2)
+	_r_per_turn = maxf((_goal_r - 48.0) / loops, 18.0)
 	if opts.has("r_per_turn"):
-		_r_per_turn = maxf(float(opts.get("r_per_turn", _r_per_turn)), 24.0)
-	_hit_cd = maxf(float(opts.get("hit_cd", 0.20)), 0.08)
-	_speed = maxf(float(opts.get("speed", 260.0)), 80.0)
+		_r_per_turn = maxf(float(opts.get("r_per_turn", _r_per_turn)), 16.0)
+	_hit_cd = maxf(float(opts.get("hit_cd", 0.14)), 0.08)
+	_speed = maxf(float(opts.get("speed", 240.0)), 80.0)
 	_turns = 0.0
 	_path = PackedVector2Array()
+	_hit_r = HIT_R * maxf(float(opts.get("bolt_scale", 1.0)), 0.7)
 	rotation = 0.0
 	global_position = origin
 	visible = true
@@ -196,12 +207,43 @@ func _activate(origin: Vector2, ang: float, dmg: float, opts: Dictionary) -> voi
 	var scl := maxf(float(opts.get("bolt_scale", 1.0)), 0.5)
 	if _body:
 		_body.scale = Vector2(scl, scl)
+	var hit := get_node_or_null("Hit") as CollisionShape2D
+	if hit and hit.shape is CircleShape2D:
+		(hit.shape as CircleShape2D).radius = _hit_r
 	if _trail:
 		_trail.clear_points()
+		_trail.width = 14.0
 	if _smear:
 		_smear.clear_points()
+		_smear.width = 22.0
+	if _world_orbit and _straight_len <= 4.0:
+		_begin_loop()
+		_radius = _goal_r
 	set_deferred("monitoring", true)
 	set_physics_process(true)
+
+
+func _home() -> Vector2:
+	if _world_orbit:
+		return _loop_center
+	var p := Game.live_player()
+	if p and is_instance_valid(p):
+		return p.global_position
+	return _loop_center
+
+
+func _begin_loop() -> void:
+	_phase = 1
+	var home := _home()
+	var delta := global_position - home
+	if delta.length_squared() < 64.0:
+		delta = _dir * 36.0
+	_loop_ang = delta.angle()
+	if _world_orbit:
+		_radius = maxf(delta.length(), 36.0)
+		_loop_center = home
+	else:
+		_radius = clampf(delta.length(), 36.0, 80.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -217,11 +259,18 @@ func _physics_process(delta: float) -> void:
 		global_position += _dir * _speed * delta
 		_straight += _speed * delta
 		if _straight >= _straight_len:
-			_phase = 1
-			_loop_center = global_position
-			_loop_ang = _dir.angle() + PI * 0.5
-			_radius = 22.0
+			_begin_loop()
 	else:
+		var home := _home()
+		if bool(_opts.get("drift", false)) and not _world_orbit:
+			var body := Game.live_body()
+			var vel := body.velocity if body else Vector2.ZERO
+			if vel.length_squared() > 16.0:
+				home += vel.normalized() * float(_opts.get("drift_px", 60.0)) * 0.35
+		if bool(_opts.get("roam", false)):
+			var dens := Foes.densest_point(home, float(_opts.get("roam_px", 350.0)))
+			if dens.x < 900000.0:
+				home = home.lerp(dens, clampf(0.35 * delta, 0.0, 0.15))
 		_loop_ang += _spin * delta
 		_turns += absf(_spin) * delta / TAU
 		var cap := _goal_r
@@ -229,31 +278,22 @@ func _physics_process(delta: float) -> void:
 			var period := maxf(float(_opts.get("breathe_t", 3.0)), 0.4)
 			var u := 0.5 + 0.5 * sin(_t * TAU / period)
 			cap = lerpf(float(_opts.get("breathe_lo", 140.0)), float(_opts.get("breathe_hi", 270.0)), u)
-		var r := minf(22.0 + _turns * _r_per_turn, cap)
-		_radius = r
-		if bool(_opts.get("drift", false)):
-			var body := Game.live_body()
-			var vel := body.velocity if body else Vector2.ZERO
-			if vel.length_squared() > 16.0:
-				_loop_center += vel.normalized() * float(_opts.get("drift_px", 60.0)) * delta * 1.6
-		if bool(_opts.get("roam", false)):
-			var dens := Foes.densest_point(_loop_center, float(_opts.get("roam_px", 350.0)))
-			if dens.x < 900000.0:
-				_loop_center = _loop_center.lerp(dens, clampf(0.55 * delta, 0.0, 0.2))
-		var wob := 1.0 + 0.04 * sin(_t * 5.5)
-		global_position = _loop_center + Vector2(cos(_loop_ang) * r * wob, sin(_loop_ang) * r * wob * ORBIT_RATIO)
+		_radius = minf(_radius + _r_per_turn * absf(_spin) / TAU * delta, cap)
+		var wob := 1.0 + 0.03 * sin(_t * 6.0)
+		global_position = home + Vector2(cos(_loop_ang) * _radius * wob, sin(_loop_ang) * _radius * wob * ORBIT_RATIO)
 	rotation = 0.0
 	var tangent := global_position - prev
 	if tangent.length_squared() > 0.0001 and _body:
 		_body.rotation = tangent.angle()
 		if _glow:
 			_glow.rotation = _body.rotation
-			_glow.modulate.a = 0.32 + 0.12 * (0.5 + 0.5 * sin(_t * 7.0))
+			_glow.modulate.a = 0.42 + 0.16 * (0.5 + 0.5 * sin(_t * 7.0))
 	_path.append(global_position)
-	if _path.size() > TRAIL_N + 6:
+	if _path.size() > TRAIL_N + 8:
 		_path.remove_at(0)
 	_paint_face()
-	_draw_ribbon(_loop_center, _radius, _radius * ORBIT_RATIO)
+	_draw_ribbon(_home(), _radius, _radius * ORBIT_RATIO)
+	_strike()
 	if _life <= 0.0:
 		_release()
 
@@ -295,7 +335,25 @@ func _draw_ribbon(_center: Vector2, _rx: float, _ry: float) -> void:
 		sp.scale = Vector2(0.45 + (1.0 - u) * 0.25, 0.28)
 
 
+func _strike() -> void:
+	if _spent:
+		return
+	var reach := _hit_r + 12.0
+	var r2 := reach * reach
+	for n in Foes.living():
+		if global_position.distance_squared_to(n.global_position) > r2:
+			continue
+		_hit_body(n)
+	if monitoring:
+		for b in get_overlapping_bodies():
+			_hit_body(b)
+
+
 func _on_body(body: Node) -> void:
+	_hit_body(body)
+
+
+func _hit_body(body: Node) -> void:
 	if _spent or not is_instance_valid(body):
 		return
 	if not body.is_in_group("enemies"):
@@ -308,15 +366,16 @@ func _on_body(body: Node) -> void:
 		return
 	_hit_at[hid] = _t
 	_last_hit = _t
+	_hits += 1
 	var dmg := _dmg
 	if bool(_opts.get("spin_up", false)):
 		_spin_bonus = minf(_spin_bonus + float(_opts.get("spin_pct", 0.08)), float(_opts.get("spin_cap", 0.40)))
 		dmg *= 1.0 + _spin_bonus
 	if bool(_opts.get("razor", false)) and randf() < float(_opts.get("crit", 0.2)):
 		dmg *= float(_opts.get("crit_mult", 2.5))
-		Vfx.explosion(global_position, 0.4, Color(1.0, 0.55, 0.85))
+		Vfx.explosion(global_position, 0.45, Color(1.0, 0.55, 0.85))
 	if body.has_method("take_hit"):
-		body.take_hit(dmg, global_position, false, &"electric", {})
+		body.take_hit(dmg, global_position, false, &"electric", WeaponCatalog.class_status(&"disc"))
 	if bool(_opts.get("bounce", false)):
 		Knock.apply(body, (body.global_position - global_position).normalized() * float(_opts.get("rim_knock", 60.0)))
 	if bool(_opts.get("vacuum", false)):
@@ -327,7 +386,7 @@ func _on_body(body: Node) -> void:
 				var pnode := Game.live_player()
 				g.global_position = g.global_position.move_toward(pnode.global_position if pnode else g.global_position, 40.0)
 	Vfx.disc_spark(global_position)
-	AudioMgr.play(&"disc_hit", 0.1, -12.0)
+	AudioMgr.play(&"disc_hit", 0.08, -8.0)
 
 
 func _release() -> void:

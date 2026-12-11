@@ -171,7 +171,7 @@ func _process(delta: float) -> void:
 		_vacuum = true
 	_t += delta
 	var player := Game.player
-	var magnet := Tuning.data.pickup_radius * Meta.pickup_mult()
+	var magnet := Game.pickup_radius()
 	var magnetizing := _vacuum
 	if player and is_instance_valid(player) and player.is_alive():
 		var to_p: Vector2 = player.global_position - global_position

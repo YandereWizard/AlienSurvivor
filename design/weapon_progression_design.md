@@ -82,7 +82,7 @@ Base kit: 1 icicle, 8 dmg, 1.0s cycle, slow 30% for 2s, freeze chance 10% for 1.
 
 ### Pink Disc — Straight-out then widening loops
 
-Base kit: 1 disc, 10 dmg, flies straight from its companion toward a target then loops that widen each turn (max rx 180, ratio 0.82), 2.2s life, pass-through hits with a 0.2s per-enemy cooldown.
+Base kit: 1 disc, 9 dmg, flies a short throw from its companion toward a target then widening loops around Pebble (max rx 180, ratio 0.94), 2.8s life, overlap hits with a 0.14s per-enemy cooldown.
 
 | Tier | A · Volley (count / extra discs) | B · Orbit (loops / lifetime) | C · Edge (size / damage) |
 |---|---|---|---|
@@ -197,4 +197,4 @@ Three large cards. Path letter + tier + x/6. A cyan, B hot pink, C lime. T4/T5 g
 - Offer RNG is seeded with `hash([run_seed, offers_seen])`.
 - Disintegrator: `enabled = false`, `exclusive_group = heavy`. Placeholder Overdrive Epic is removed.
 - Headless coverage: `tools/progression_test.tscn` walks each weapon's recipe into its Epic, asserts the pin, apply, 6-cap, crate, and Disintegrator hold.
-- Companion divisions: see `docs/companion_divisions.md`. Support / Firepower / Psychic tags live on `WeaponData.division`. Extra-weapon companions spawn on crate pick. Companion-class perks are in-run placeholders (`permanent = false`, `source = run`) with a meta shop stub.
+- Companion divisions: see `docs/companion_divisions.md`. Support / Firepower / Psychic tags live on `WeaponData.division`. Extra-weapon companions spawn on crate pick. Fifteen class perks (5 per division) are permanent Class Point unlocks; in-run cards still offer only the original six leftover ranks.

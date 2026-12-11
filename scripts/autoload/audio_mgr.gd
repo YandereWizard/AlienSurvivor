@@ -66,6 +66,7 @@ const SFX := {
 	&"magnet_chime": "res://audio/sfx/magnet_chime.wav",
 	&"farm_alarm": "res://audio/sfx/farm_alarm.wav",
 	&"fence_thunk": "res://audio/sfx/fence_thunk.wav",
+	&"boss_shockwave": "res://audio/sfx/grenade_thump.wav",
 }
 
 const CAP := {

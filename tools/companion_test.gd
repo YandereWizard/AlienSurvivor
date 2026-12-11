@@ -55,11 +55,16 @@ func _go() -> void:
 	Game.apply_offer({"id": &"quick_dispatch", "is_class_perk": true, "perk_id": &"quick_dispatch", "max_rank": 3})
 	_ok(errors, Game.class_perk_rank(&"quick_dispatch") == 1, "class perk does not spend a weapon pick")
 	_ok(errors, Game.weapon_level(&"goo") == 0 and Game.weapon_level(&"zapper") == 0, "weapon 6-cap untouched by class perk")
-	_ok(errors, not Meta.can_buy_class_perk(&"support", &"quick_dispatch"), "meta class-perk shop is stubbed off")
-	_ok(errors, Meta.buy_class_perk(&"support", &"quick_dispatch") == false, "buy_class_perk no-op")
-	_ok(errors, Meta.class_perk_meta_rank(&"support", &"quick_dispatch") == 0, "no permanent class ranks yet")
 	var sc := CompanionCatalog.div_class(&"support")
-	_ok(errors, sc != null and sc.perks.size() == 2 and sc.perks[0].source == "run" and not sc.perks[0].permanent, "support perks are run placeholders")
+	_ok(errors, sc != null and sc.perks.size() == 5 and sc.perks[0].source == "meta" and sc.perks[0].permanent, "support has 5 permanent meta perks")
+	_ok(errors, sc.perks[0].in_run and sc.perks[1].in_run and not sc.perks[2].in_run, "only original two support perks are in-run cards")
+	var in_run_ids: Dictionary = {}
+	for i in 80:
+		for o in Game.build_offers():
+			if bool(o.get("is_class_perk", false)):
+				in_run_ids[String(o.get("perk_id", o.get("id", "")))] = true
+	_ok(errors, in_run_ids.has("quick_dispatch") and in_run_ids.has("field_medic"), "in-run still offers original support cards")
+	_ok(errors, not in_run_ids.has("scrap_magnet") and not in_run_ids.has("overclock"), "new support perks are meta-only")
 	for div in ["support", "firepower", "psychic"]:
 		_ok(errors, FileAccess.file_exists("res://art/characters/companion/%s/idle_0.png" % div), "%s idle frames" % div)
 		_ok(errors, FileAccess.file_exists("res://art/characters/companion/%s/walk_5.png" % div), "%s walk frames" % div)

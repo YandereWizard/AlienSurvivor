@@ -12,6 +12,7 @@ var _medic_cd: float = 20.0
 var _cover_cd: float = 0.0
 var _shield_cd: float = 0.0
 var _shield_ready: bool = true
+var _overclock_cd: float = 0.0
 var _ring: float = -PI / 3.0 ## slot 0 starts upper-right, not on Pebble's helmet
 var _spin_rate: float = 0.0
 
@@ -138,6 +139,9 @@ func rebuild() -> void:
 					add_child(c)
 		_mates[id] = c
 	_sync_zapper()
+	var pnode := Game.live_player()
+	if pnode and pnode.has_method("sync_class_vitals"):
+		pnode.sync_class_vitals()
 
 
 func _beam_pop(c: CompanionAlien) -> void:
@@ -217,6 +221,13 @@ func _process(delta: float) -> void:
 			_medic_cd = 20.0
 			if p.has_method("heal"):
 				p.heal(1.0)
+	if has_division(&"support") and Game.class_perk_rank(&"overclock") >= 1:
+		_overclock_cd = maxf(_overclock_cd - delta, 0.0)
+		if _overclock_cd <= 0.0:
+			Game.overclock_left = 3.0
+			_overclock_cd = 15.0
+	else:
+		_overclock_cd = 0.0
 
 
 func _sync_zapper() -> void:

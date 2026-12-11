@@ -22,6 +22,13 @@ func _ready() -> void:
 		get_tree().paused = false
 		Game.start_run()
 	)
+	var companions_btn := $Root/Menu.get_node_or_null("Companions") as Button
+	if companions_btn:
+		companions_btn.pressed.connect(func() -> void:
+			AudioMgr.play_ui()
+			get_tree().paused = false
+			Game.go_companions()
+		)
 	title_btn.pressed.connect(func() -> void:
 		AudioMgr.play_ui()
 		get_tree().paused = false

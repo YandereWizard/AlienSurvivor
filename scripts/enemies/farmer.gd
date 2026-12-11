@@ -349,6 +349,7 @@ func apply_slow(remain: float, duration: float, vuln: float = 1.0) -> void:
 func take_hit(amount: float, from: Vector2, chained: bool = false, effect: StringName = &"cooked", status: Dictionary = {}) -> void:
 	if _dying or not _targetable:
 		return
+	amount = Game.outgoing_hit(self, amount, status)
 	var t := Tuning.data
 	_pending_effect = effect
 	if bool(status.get("stun", false)):
@@ -398,7 +399,7 @@ func take_hit(amount: float, from: Vector2, chained: bool = false, effect: Strin
 			amount *= 1.0 + WeaponCatalog.resolve(&"goo").param("slow_vuln", 0.20)
 	var slow_for := float(status.get("slow", 0.0))
 	if slow_for > 0.0 and not applying_freeze:
-		apply_slow(0.42, slow_for, 1.0)
+		apply_slow(float(status.get("slow_remain", 0.42)), slow_for, 1.0)
 		Vfx.ice_crust(self, slow_for)
 		if _fx_mat:
 			_fx_mat.set_shader_parameter("tint_amount", 0.35)

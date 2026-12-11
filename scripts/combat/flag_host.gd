@@ -238,10 +238,10 @@ func _tick_disc(delta: float) -> void:
 		PinkDisc.launch(get_tree(), origin, ang, st.damage * Game.buff_damage_mult(), {
 			"life": st.arc_time + 0.8,
 			"radius": st.orbit_radius,
-			"spin": 6.0,
-			"loops": st.param("loops", 2.5) + 1.5,
-			"straight": 120.0,
-			"speed": 300.0,
+			"spin": st.orbit_speed + 1.2,
+			"loops": st.param("loops", 2.2) + 1.5,
+			"straight": 64.0,
+			"speed": 280.0,
 		})
 	if st.has_flag(&"disc.star") and _due("star", st.param("star_cd", 6.0), delta):
 		var n := clampi(st.burst_count, 1, 6)
@@ -250,17 +250,17 @@ func _tick_disc(delta: float) -> void:
 				"life": st.param("star_t", 1.2) + 0.8,
 				"radius": st.param("star_px", 300.0),
 				"spin": 7.0,
-				"loops": st.param("loops", 2.5) + 1.0,
-				"straight": 70.0,
+				"loops": st.param("loops", 2.2) + 1.0,
+				"straight": 64.0,
 			})
 	if st.has_flag(&"disc.outer") and _due("outer", 2.4, delta):
 		for i in int(st.param("outer_n", 2.0)):
 			PinkDisc.launch(get_tree(), origin, TAU * 0.5 * float(i), st.damage * st.param("outer_pct", 0.6) * Game.buff_damage_mult(), {
 				"life": st.arc_time + 0.4,
 				"radius": st.param("outer_rx", 310.0),
-				"spin": 3.2,
-				"loops": st.param("loops", 2.5) + 1.0,
-				"straight": 100.0,
+				"spin": 3.6,
+				"loops": st.param("loops", 2.2) + 1.0,
+				"straight": 64.0,
 			})
 
 

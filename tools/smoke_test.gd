@@ -51,7 +51,8 @@ func _run() -> void:
 	_check(errors, ResourceLoader.exists("res://art/characters/companion/support.png") and ResourceLoader.exists("res://art/characters/companion/firepower.png") and ResourceLoader.exists("res://art/characters/companion/psychic.png"), "companion division sprites")
 	_check(errors, ResourceLoader.exists("res://art/characters/companion/support/walk_0.png") and ResourceLoader.exists("res://art/characters/companion/psychic/use_0.png") and ResourceLoader.exists("res://art/characters/companion/firepower/spawn_0.png"), "companion idle/walk/use/spawn frames")
 	_check(errors, CompanionCatalog.div_class(&"support") != null and CompanionCatalog.div_class(&"firepower") != null and CompanionCatalog.div_class(&"psychic") != null, "companion class data")
-	_check(errors, not Meta.can_buy_class_perk(&"psychic", &"focus"), "class perk meta stub off")
+	_check(errors, CompanionCatalog.div_class(&"psychic") != null and CompanionCatalog.div_class(&"psychic").perks.size() == 5, "psychic has 5 class perks")
+	_check(errors, Game.COMPANIONS_SCENE == "res://scenes/ui/companion_upgrades.tscn", "Game.go_companions scene path")
 	var cryo := WeaponCatalog.get_data(&"cryo")
 	_check(errors, cryo != null and cryo.path_by_id(&"a") != null and cryo.path_by_id(&"c") != null, "cryo Hail + Permafrost paths")
 	_check(errors, cryo.max_path_sum == 6 and cryo.path_by_id(&"a").display_name == "Hail" and cryo.path_by_id(&"c").display_name == "Permafrost", "cryo Hail/Frost/Permafrost")
@@ -146,6 +147,7 @@ func _run() -> void:
 	# Meta save / load
 	Meta.reset_all()
 	_check(errors, Meta.level == 1 and Meta.points == 0, "meta reset to lv1")
+	_check(errors, Meta.class_points == 1, "lv1 starts with 1 class point")
 	var gained := Meta.grant_xp(200.0)
 	_check(errors, gained >= 1 and Meta.level >= 2, "meta grant_xp levels up")
 	_check(errors, FileAccess.file_exists("user://meta.json"), "meta.json written")
@@ -360,6 +362,7 @@ func _run() -> void:
 	_check(errors, is_equal_approx(Tuning.data.boss_telegraph, 1.0), "charge telegraph windup 1.0s")
 	_check(errors, ResourceLoader.exists("res://art/vfx/boss_warn_hex.png") and ResourceLoader.exists("res://art/vfx/boss_lane.png"), "Betsy hologram telegraph art")
 	_check(errors, AudioMgr.SFX.has(&"boss_telegraph"), "boss telegraph sfx mapped")
+	_check(errors, AudioMgr.SFX.has(&"boss_shockwave"), "Cluck hop shockwave sfx mapped")
 	Game.current_level = l1
 	var boss_l1 := (load("res://scenes/entities/tractor_boss.tscn") as PackedScene).instantiate() as TractorBoss
 	world.add_child(boss_l1)
@@ -676,6 +679,10 @@ func _run() -> void:
 	_check(errors, hen.hp > 0.0 and hen.bar_index == 0 and not hen._dying, "chicken survives first zap")
 	hen.take_hit(420.0, Vector2.LEFT)
 	_check(errors, hen.bar_index == 1 and hen.hp > 0.0 and not hen._dying, "chicken bar 1→2 phase shift")
+	_check(errors, hen.eggs_this_lay() == 3, "after first bar, Cluck lays 3 eggs")
+	hen.bar_index = 0
+	_check(errors, hen.eggs_this_lay() == 1, "before first bar is gone, Cluck lays 1")
+	hen.bar_index = 1
 	hen._begin_tele()
 	_check(errors, hen.phase == ChickenBoss.Phase.TELE and hen._glyph.visible, "chicken hop telegraph glyph")
 	hen.clear_telegraph()
@@ -739,6 +746,11 @@ func _run() -> void:
 	_check(errors, hud._boss_count != null and hud._boss_count.text.find("1 / 2") >= 0, "HUD BAR 1 / 2 label")
 	hud._on_boss(200.0, 420.0, 2, 6)
 	_check(errors, hud._boss_pip_dots.size() >= 6 and hud._boss_count.text.find("3 / 6") >= 0, "HUD 6-bar pips + BAR 3 / 6")
+	_check(errors, HUD.boss_bar_color(0).is_equal_approx(Color("E24B4B")) and HUD.boss_bar_color(1).is_equal_approx(Color("F08A3A")), "boss bars 1–2 are red then orange")
+	_check(errors, HUD.boss_under_color(0, 3).is_equal_approx(HUD.boss_bar_color(1)), "draining bar 1 shows bar 2 underneath")
+	_check(errors, HUD.boss_under_color(2, 3).is_equal_approx(HUD.BOSS_BAR_EMPTY), "last bar drains onto empty/dark")
+	_check(errors, hud._boss_under != null and hud._boss_under.get_index() < hud.boss_bar.get_index(), "next-bar color is layered under the fill")
+	_check(errors, hud._boss_under.color.is_equal_approx(HUD.boss_bar_color(3)), "6-bar HUD underlay is the next bar's green")
 	hud.hide_boss_chrome()
 
 	var lvup := (load("res://scenes/ui/level_up.tscn") as PackedScene).instantiate() as CanvasLayer
@@ -864,7 +876,7 @@ func _run() -> void:
 	_check(errors, is_equal_approx(XpGem.SCALE, 0.43) and is_equal_approx(XpGem.PULSE, 0.07) and is_equal_approx(XpGem.PULSE_PERIOD, 1.2), "XP gem scale 0.43 pulse 7%/1.2s")
 	_check(errors, XpGem.COL_SMALL_RIM.b > XpGem.COL_SMALL_RIM.g, "XP gems are blue not teal")
 	_check(errors, UfoRide.ABDUCT_CAP == 6 and is_equal_approx(UfoRide.FOOT_RX, 56.0), "UFO beam footprint + abduct cap 6")
-	_check(errors, is_equal_approx(PinkDisc.ORBIT_RX, 180.0) and is_equal_approx(PinkDisc.ORBIT_RATIO, 0.82), "disc orbit 180 x 0.82")
+	_check(errors, is_equal_approx(PinkDisc.ORBIT_RX, 180.0) and is_equal_approx(PinkDisc.ORBIT_RATIO, 0.94), "disc orbit 180 x 0.94")
 	_check(errors, is_equal_approx(WeaponCatalog.resolve(&"disc").orbit_radius, 180.0), "disc base orbit radius 180")
 	Game.run_loadout[&"disc"] = {"owned": true, "paths": {"a": 0, "b": 5, "c": 0}}
 	_check(errors, is_equal_approx(WeaponCatalog.resolve(&"disc").orbit_radius, 215.0), "disc Orbit T1 Wide Loop 215")

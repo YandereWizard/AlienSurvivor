@@ -38,19 +38,34 @@ var _wave_banner: Panel
 var _boss_pips: HBoxContainer
 var _boss_pip_dots: Array[Panel] = []
 var _boss_count: Label
+var _boss_under: ColorRect
 var _ufo_ring: TextureProgressBar
 var _ufo_lab: Label
 var _wep_row: HBoxContainer
 var _wep_sig: String = ""
 
+const BOSS_BAR_EMPTY := Color("1A2433")
+## Distinct stacked-bar hues: red, orange, yellow, green, purple, blue.
 const BOSS_BAR_COLORS: Array[Color] = [
-	Color("51BFB4"),
-	Color("8CE8FF"),
+	Color("E24B4B"),
+	Color("F08A3A"),
 	Color("F3C75E"),
-	Color("EF765E"),
-	Color("C45A7A"),
-	Color("8B3048"),
+	Color("3DBE72"),
+	Color("7B6CD9"),
+	Color("3A8EE2"),
 ]
+
+
+static func boss_bar_color(index: int) -> Color:
+	if BOSS_BAR_COLORS.is_empty():
+		return Color("E24B4B")
+	return BOSS_BAR_COLORS[posmod(index, BOSS_BAR_COLORS.size())]
+
+
+static func boss_under_color(index: int, bars: int) -> Color:
+	if index + 1 >= bars:
+		return BOSS_BAR_EMPTY
+	return boss_bar_color(index + 1)
 
 
 func _ready() -> void:
@@ -95,6 +110,7 @@ func _ready() -> void:
 	_build_progress()
 	_build_wave_alert()
 	_build_boss_stack()
+	_layer_boss_bar()
 	_build_weapon_row()
 
 
@@ -365,7 +381,7 @@ func _tick_buff_timers() -> void:
 func _style_bars() -> void:
 	xp_bar.show_percentage = false
 	_apply_bar(xp_bar, Color("51BFB4"), Color("1A2433"), 9.0)
-	_apply_bar(boss_bar, Color("EF765E"), Color("1A2433"), 10.0)
+	_apply_bar(boss_bar, boss_bar_color(0), Color(0, 0, 0, 0), 10.0)
 	if _xp_shine == null:
 		_xp_shine = ColorRect.new()
 		_xp_shine.color = Color(1, 1, 1, 0.22)
@@ -679,6 +695,35 @@ func _set_wave_vignette(v: float) -> void:
 		_wave_vignette_mat.set_shader_parameter("intensity", v)
 
 
+func _layer_boss_bar() -> void:
+	if _boss_under != null or boss_bar == null:
+		return
+	var parent := boss_bar.get_parent()
+	if parent == null:
+		return
+	var wrap := Control.new()
+	wrap.name = "BossBarWrap"
+	wrap.custom_minimum_size = Vector2(560, 18)
+	wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var idx := boss_bar.get_index()
+	parent.add_child(wrap)
+	parent.move_child(wrap, idx)
+	boss_bar.reparent(wrap)
+	boss_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	boss_bar.offset_left = 0.0
+	boss_bar.offset_top = 0.0
+	boss_bar.offset_right = 0.0
+	boss_bar.offset_bottom = 0.0
+	boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_under = ColorRect.new()
+	_boss_under.name = "BossUnder"
+	_boss_under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_under.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_boss_under.color = BOSS_BAR_EMPTY
+	wrap.add_child(_boss_under)
+	wrap.move_child(_boss_under, 0)
+
+
 func _build_boss_stack() -> void:
 	if _boss_pips != null:
 		return
@@ -727,6 +772,7 @@ func _on_boss(current: float, per_bar: float, bar_index: int, bars: int) -> void
 	if Game.run_cleared or Game.is_dead or not Game.is_run_active:
 		hide_boss_chrome()
 		return
+	_layer_boss_bar()
 	boss_root.visible = true
 	timer.visible = false
 	if _track:
@@ -741,15 +787,18 @@ func _on_boss(current: float, per_bar: float, bar_index: int, bars: int) -> void
 	boss_name.text = _boss_title()
 	if _boss_count:
 		_boss_count.text = "BAR %d / %d" % [bar_index + 1, bars]
-	var col: Color = BOSS_BAR_COLORS[clampi(bar_index, 0, BOSS_BAR_COLORS.size() - 1)]
-	_apply_bar(boss_bar, col, Color("1A2433"), 10.0)
+	var col: Color = boss_bar_color(bar_index)
+	var under: Color = boss_under_color(bar_index, bars)
+	if _boss_under:
+		_boss_under.color = under
+	_apply_bar(boss_bar, col, Color(0, 0, 0, 0), 10.0)
 	boss_bar.modulate = Color.WHITE
 	_ensure_boss_pips(bars)
 	for i in bars:
 		var pip := _boss_pip_dots[i]
 		var spent := i < bar_index
 		var cur := i == bar_index
-		var pc: Color = BOSS_BAR_COLORS[clampi(i, 0, BOSS_BAR_COLORS.size() - 1)]
+		var pc: Color = boss_bar_color(i)
 		if spent:
 			pip.add_theme_stylebox_override("panel", _boss_pip_style(Color("1A2433"), Color("6A7A88")))
 		elif cur:

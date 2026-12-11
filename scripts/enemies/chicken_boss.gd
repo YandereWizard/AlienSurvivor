@@ -119,6 +119,7 @@ func apply_slow(_remain: float, _duration: float, _vuln: float = 1.0) -> void:
 func take_hit(amount: float, from: Vector2, _chained: bool = false, _effect: StringName = &"", _status: Dictionary = {}) -> void:
 	if _dying:
 		return
+	amount = Game.outgoing_hit(self, amount, _status)
 	hp = maxf(hp - amount, 0.0)
 	_flash = 0.1
 	_body.modulate = Color(1.7, 1.4, 1.2)
@@ -307,6 +308,7 @@ func _begin_land() -> void:
 	Vfx.smoke(global_position, 5)
 	Vfx.sparks(global_position, 4)
 	AudioMgr.play(&"fence_thunk", 0.04, -8.0)
+	BossShockwave.spawn(get_tree(), global_position)
 	_land_hit()
 	var tw := create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_STOP)
@@ -343,11 +345,24 @@ func _can_lay() -> bool:
 	return eggs < ecap and babies < bcap
 
 
+func eggs_this_lay() -> int:
+	return 3 if bar_index >= 1 else 1
+
+
 func _drop_egg() -> void:
 	_lay_cd = Tuning.data.chicken_lay_cd if Tuning.data else 2.2
-	if not _can_lay():
-		return
-	ChickenEgg.spawn(get_tree(), global_position + Vector2(-_dir.x * 36.0, 18.0))
+	var n := eggs_this_lay()
+	for i in n:
+		if not _can_lay():
+			break
+		ChickenEgg.spawn(get_tree(), _egg_pos(i, n))
+
+
+func _egg_pos(i: int, n: int) -> Vector2:
+	if n <= 1:
+		return global_position + Vector2(-_dir.x * 36.0, 18.0)
+	var ang := TAU * float(i) / float(n) + _dir.angle() + 0.35
+	return _clamp_point(global_position + Vector2.from_angle(ang) * 54.0)
 
 
 func _clamp_point(p: Vector2) -> Vector2:

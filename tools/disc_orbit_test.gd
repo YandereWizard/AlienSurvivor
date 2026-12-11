@@ -9,7 +9,7 @@ func _ready() -> void:
 func _go() -> void:
 	var errors: PackedStringArray = []
 	_ok(errors, is_equal_approx(PinkDisc.ORBIT_RX, 180.0), "base rx 180")
-	_ok(errors, is_equal_approx(PinkDisc.ORBIT_RATIO, 0.82), "orbit ratio 0.82")
+	_ok(errors, is_equal_approx(PinkDisc.ORBIT_RATIO, 0.94), "orbit ratio 0.94")
 	_ok(errors, PinkDisc.ASPECT >= 2.2 and PinkDisc.ASPECT <= 2.6, "sprite aspect 2.2–2.6")
 	Meta.unlock_all()
 	Game.selected_level_id = &"level_1"
@@ -40,21 +40,21 @@ func _go() -> void:
 	PinkDisc.hide_live()
 	if ars:
 		ars._cd[&"disc"] = 999.0
-		PinkDisc.launch(get_tree(), origin, launch_ang, 10.0, {
+		PinkDisc.launch(get_tree(), origin, launch_ang, 12.0, {
 			"life": 4.0,
 			"radius": 180.0,
-			"spin": 4.2,
-			"loops": 2.5,
-			"straight": 88.0,
-			"speed": 260.0,
+			"spin": 4.4,
+			"loops": 2.2,
+			"straight": 52.0,
+			"speed": 240.0,
 		})
-		PinkDisc.launch(get_tree(), origin, 0.22, 10.0, {
+		PinkDisc.launch(get_tree(), origin, 0.22, 12.0, {
 			"life": 4.0,
 			"radius": 180.0,
-			"spin": 4.2,
-			"loops": 2.5,
-			"straight": 88.0,
-			"speed": 260.0,
+			"spin": 4.4,
+			"loops": 2.2,
+			"straight": 52.0,
+			"speed": 240.0,
 		})
 	await _frames(12)
 	var discs: Array = []
@@ -67,8 +67,8 @@ func _go() -> void:
 		_ok(errors, is_equal_approx(disc.rotation, 0.0), "Area2D rotation stays 0")
 		_ok(errors, disc._trail != null and disc._trail.width >= 8.0, "ribbon trail width")
 		var traveled := disc.global_position.distance_to(origin)
-		_ok(errors, traveled >= 36.0, "straight-out travel (%.1f)" % traveled)
-		_ok(errors, disc._phase == 0 or traveled >= 70.0, "still throwing or already looping")
+		_ok(errors, traveled >= 24.0, "straight-out travel (%.1f)" % traveled)
+		_ok(errors, disc._phase == 0 or traveled >= 40.0, "still throwing or already looping")
 		if disc._body and disc._body.texture:
 			var sz := disc._body.texture.get_size()
 			var asp := sz.x / maxf(sz.y, 1.0)
@@ -84,8 +84,29 @@ func _go() -> void:
 		_ok(errors, disc._phase == 1, "entered widening-loop phase")
 		_ok(errors, disc._radius >= 28.0, "loop radius grew (r=%.1f)" % disc._radius)
 		_ok(errors, disc._turns >= 0.15, "completed part of a turn (%.2f)" % disc._turns)
-		var around_player := disc.global_position.distance_to(Game.player.global_position if Game.player else Vector2.ZERO)
-		_ok(errors, around_player > 40.0, "not glued to Pebble (d=%.1f)" % around_player)
+		var home := Game.player.global_position if Game.player else Vector2.ZERO
+		var around_player := disc.global_position.distance_to(home)
+		_ok(errors, around_player > 28.0, "not glued to Pebble (d=%.1f)" % around_player)
+		_ok(errors, absf(around_player - disc._radius) < 48.0, "loop is centered on Pebble (d=%.1f r=%.1f)" % [around_player, disc._radius])
+	PinkDisc.hide_live()
+	var dummy := _Dummy.new()
+	var elayer := get_tree().get_first_node_in_group("entity_layer")
+	(elayer if elayer else game).add_child(dummy)
+	dummy.global_position = Vector2(70, 0)
+	var probe := PinkDisc.launch(get_tree(), Vector2.ZERO, 0.0, 12.0, {
+		"life": 2.4,
+		"radius": 140.0,
+		"spin": 4.4,
+		"loops": 2.2,
+		"straight": 52.0,
+		"speed": 240.0,
+		"hit_cd": 0.14,
+	})
+	await _frames(90)
+	_ok(errors, dummy.hits >= 2, "loop re-hits the same enemy (hits=%d)" % dummy.hits)
+	_ok(errors, dummy.taken >= 18.0, "noticeable contact damage (%.1f)" % dummy.taken)
+	_ok(errors, probe != null and probe._hits >= 2, "disc recorded multiple strikes")
+	dummy.queue_free()
 	var src := FileAccess.get_file_as_string("res://scripts/combat/pink_disc.gd")
 	_ok(errors, src.find("rotation += delta") < 0, "no whole-node spin")
 	_ok(errors, src.find("_phase") >= 0 and src.find("_hit_cd") >= 0, "straight-then-loop + hit cooldown")
@@ -110,3 +131,28 @@ func _frames(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame
 		await get_tree().physics_frame
+
+
+class _Dummy extends CharacterBody2D:
+	var hp: float = 10000.0
+	var taken: float = 0.0
+	var hits: int = 0
+
+	func _ready() -> void:
+		add_to_group("enemies")
+		collision_layer = 2
+		collision_mask = 0
+		motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+		var sh := CollisionShape2D.new()
+		var circ := CircleShape2D.new()
+		circ.radius = 20.0
+		sh.shape = circ
+		add_child(sh)
+
+	func is_targetable() -> bool:
+		return true
+
+	func take_hit(amount: float, _from: Vector2, _chained: bool = false, _effect: StringName = &"", _status: Dictionary = {}) -> void:
+		hits += 1
+		taken += amount
+		hp -= amount

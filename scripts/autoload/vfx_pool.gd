@@ -607,12 +607,12 @@ func disc_spark(at: Vector2) -> void:
 	s.texture = PinkDisc.spark_texture()
 	s.global_position = at
 	s.rotation = 0.0
-	s.scale = Vector2(1.7, 0.55)
-	s.modulate = Color(1.0, 0.62, 0.84, 0.95)
+	s.scale = Vector2(2.2, 0.7)
+	s.modulate = Color(1.0, 0.72, 0.9, 1.0)
 	s.visible = true
 	var tw := s.create_tween()
-	tw.tween_property(s, "scale", Vector2(2.4, 0.7), 0.1)
-	tw.parallel().tween_property(s, "modulate:a", 0.0, 0.14)
+	tw.tween_property(s, "scale", Vector2(3.2, 1.0), 0.12)
+	tw.parallel().tween_property(s, "modulate:a", 0.0, 0.18)
 	tw.tween_callback(func() -> void:
 		_recycle_splash(s)
 	)
