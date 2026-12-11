@@ -56,7 +56,7 @@ func _process(delta: float) -> void:
 	_blink += delta
 	var st := WeaponCatalog.resolve(&"saucer")
 	_beam_w = st.beam_width
-	var origin: Vector2 = Game.player.global_position
+	var origin: Vector2 = Game.weapon_origin(&"saucer")
 	var slot := _slot_offset(st.saucer_count)
 	if st.has_flag(&"saucer.lead") and Game.player is CharacterBody2D:
 		var vel := (Game.player as CharacterBody2D).velocity
@@ -123,6 +123,8 @@ func _nearest(radius: float) -> Node2D:
 
 
 func _fire(st: WeaponRuntime, target: Node2D) -> void:
+	if Game.player and Game.player.has_method("companion_play_use"):
+		Game.player.companion_play_use(&"saucer")
 	_beam_on = 1.2 if st.has_flag(&"saucer.sun") else 0.16
 	_aim = target.global_position
 	AudioMgr.play(&"zap_shot", 0.1, -14.0, 0.7)

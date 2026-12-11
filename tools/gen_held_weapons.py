@@ -183,6 +183,34 @@ def disintegrator() -> Image.Image:
     return outline(im)
 
 
+def tk_aura() -> Image.Image:
+    """Soft violet ring used as throw/lock VFX. Not a held gun."""
+    size = 48
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    cx = cy = size / 2.0
+    vio = (155, 122, 232, 255)
+    for y in range(size):
+        for x in range(size):
+            dx = x + 0.5 - cx
+            dy = y + 0.5 - cy
+            d = math.sqrt(dx * dx + dy * dy)
+            ring = abs(d - 16.0)
+            a = 0
+            if ring < 6.0:
+                a = int(200 * (1.0 - ring / 6.0))
+            elif d < 16.0:
+                a = int(40 * (1.0 - d / 16.0))
+            if a > 0:
+                hi = max(0.0, 1.0 - ((dx + 6) ** 2 + (dy + 8) ** 2) / 400.0)
+                put(im, x, y, (
+                    min(255, int(vio[0] + hi * 40)),
+                    min(255, int(vio[1] + hi * 36)),
+                    min(255, int(vio[2] + hi * 20)),
+                    a,
+                ))
+    return im
+
+
 def sheet(items: list[tuple[str, Image.Image]]) -> Image.Image:
     cols, rows = 3, 3
     pad, label_h = 16, 22
@@ -229,6 +257,15 @@ def main() -> None:
     sh = sheet([(n, made[n]) for n in order])
     sh.save(SHEET)
     print("wrote", SHEET.relative_to(ROOT))
+    aura_dir = ROOT / "art/weapons/telekinesis"
+    aura_dir.mkdir(parents=True, exist_ok=True)
+    aura_path = aura_dir / "aura.png"
+    tk_aura().save(aura_path)
+    print("wrote", aura_path.relative_to(ROOT))
+    held_tk = OUT / "telekinesis.png"
+    if held_tk.exists():
+        held_tk.unlink()
+        print("removed", held_tk.relative_to(ROOT))
 
 
 if __name__ == "__main__":

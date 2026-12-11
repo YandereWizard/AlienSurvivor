@@ -23,6 +23,7 @@ func _go() -> void:
 		&"goo": WeaponCatalog.blank_entry(&"goo"),
 		&"probe_rain": WeaponCatalog.blank_entry(&"probe_rain"),
 		&"saucer": WeaponCatalog.blank_entry(&"saucer"),
+		&"telekinesis": WeaponCatalog.blank_entry(&"telekinesis"),
 	}
 	var game := (load("res://scenes/game/game.tscn") as PackedScene).instantiate()
 	add_child(game)
@@ -50,6 +51,9 @@ func _go() -> void:
 		ars._sync_saucers()
 		if not ars._saucers.is_empty():
 			ars._saucers[0]._fire(WeaponCatalog.resolve(&"saucer"), farmers[0])
+		ars._sync_tk()
+		if ars._tk:
+			ars._tk._fire(WeaponCatalog.resolve(&"telekinesis"))
 	await _frames(20)
 	var blobs := 0
 	var puddles := 0
@@ -66,6 +70,13 @@ func _go() -> void:
 	_ok(errors, blobs + puddles >= 1, "goo fired (blob or puddle live)")
 	_ok(errors, darts >= 1, "probe rain dart/reticle live")
 	_ok(errors, ars != null and ars._saucers.size() >= 1, "saucer craft spawned")
+	_ok(errors, ars != null and ars._tk != null, "telekinesis gun spawned")
+	_ok(errors, farmers[0].hp > 0.0 and not farmers[0].is_dying(), "tk throw does not insta-kill a tough farmer")
+	var ch := Game.player.get_node_or_null("CompanionHost") if Game.player else null
+	_ok(errors, ch != null, "companion host exists")
+	if ch:
+		_ok(errors, int(ch._mates.size()) >= 3, "extras spawned companions")
+		_ok(errors, not ch._mates.has(&"zapper"), "main zapper has no companion node")
 	Game.run_loadout[&"goo"] = {"owned": true, "paths": {"a": 0, "b": 3, "c": 0}}
 	_ok(errors, WeaponCatalog.resolve(&"goo").acid or WeaponCatalog.resolve(&"goo").has_flag(&"goo.acid"), "goo upgrades to Acid Goo at B3")
 	Game.run_loadout[&"probe_rain"] = {"owned": true, "paths": {"a": 5, "b": 0, "c": 0}}

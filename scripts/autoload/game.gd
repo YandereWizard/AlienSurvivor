@@ -51,6 +51,7 @@ func _path_icon_alias(id: StringName, path_id: StringName) -> String:
 		"goo:a": "goo_splatter", "goo:b": "goo_gloop", "goo:c": "goo_stickier",
 		"probe_rain:a": "probe_rain_volley", "probe_rain:b": "probe_rain_impact", "probe_rain:c": "probe_rain_homing",
 		"saucer:a": "saucer_squadron", "saucer:b": "saucer_beam", "saucer:c": "saucer_abduct",
+		"telekinesis:a": "telekinesis_lift", "telekinesis:b": "telekinesis_hurl", "telekinesis:c": "telekinesis_mind",
 	}
 	return String(map.get(key, ""))
 
@@ -75,6 +76,8 @@ func upgrade_accent(id: StringName) -> Color:
 			return Color("3EC8E8")
 		&"saucer":
 			return Color("F3C75E")
+		&"telekinesis":
+			return Color("9B7AE8")
 		_:
 			return Color("F3C75E")
 
@@ -115,6 +118,8 @@ var ufo_active: bool = false
 var active_boss_name: String = ""
 var run_seed: int = 0
 var offers_seen: int = 0
+## In-run companion class perk ranks. Keys are perk ids (String).
+var run_class_ranks: Dictionary = {}
 
 
 func _ready() -> void:
@@ -169,6 +174,7 @@ func start_run(level_id: StringName = &"") -> void:
 	if not WeaponCatalog.picker_ids().has(run_main) or WeaponCatalog.get_data(run_main) == null:
 		run_main = &"zapper"
 	run_loadout = {run_main: WeaponCatalog.blank_entry(run_main)}
+	run_class_ranks = {}
 	run_seed = randi()
 	offers_seen = 0
 	run_xp = 0.0
@@ -347,8 +353,41 @@ func can_own_new_weapon() -> bool:
 	return extra_weapon_count() < MAX_EXTRA_WEAPONS
 
 
+func class_perk_rank(perk_id: StringName) -> int:
+	return int(run_class_ranks.get(String(perk_id), 0))
+
+
+func has_companion_division(div: StringName) -> bool:
+	for id in run_loadout.keys():
+		if not owns_weapon(id) or id == run_main:
+			continue
+		var d := WeaponCatalog.get_data(id)
+		if d and d.division == div:
+			return true
+	return false
+
+
+func has_companion_for(id: StringName) -> bool:
+	return owns_weapon(id) and id != run_main
+
+
+func weapon_origin(id: StringName) -> Vector2:
+	if player == null:
+		return Vector2.ZERO
+	if has_companion_for(id) and player.has_method("companion_origin"):
+		var p: Vector2 = player.companion_origin(id)
+		if p.x < 900000.0:
+			return p
+	return player.global_position
+
+
 func apply_offer(offer: Dictionary) -> void:
 	var id: StringName = offer.get("id", &"")
+	if bool(offer.get("is_class_perk", false)):
+		var pid := String(offer.get("perk_id", id))
+		var mx := int(offer.get("max_rank", 1))
+		run_class_ranks[pid] = mini(class_perk_rank(StringName(pid)) + 1, mx)
+		return
 	if id == &"heal" or bool(offer.get("is_snack", false)):
 		if player and player.has_method("heal"):
 			var mx := float(player.max_hp) if player is Pebble9 else 5.0
@@ -464,6 +503,32 @@ func _tier_card(id: StringName, data: WeaponData, p: WeaponPath, r: int, epic: W
 	}
 
 
+func _perk_card(cc: CompanionClass, perk: CompanionPerk, rank: int) -> Dictionary:
+	var icon := "res://art/characters/companion/%s.png" % String(cc.id)
+	if not ResourceLoader.exists(icon):
+		icon = upgrade_icon(&"heal")
+	return {
+		"id": perk.id,
+		"perk_id": perk.id,
+		"is_class_perk": true,
+		"is_new": false,
+		"path_id": &"",
+		"from": rank,
+		"next": rank + 1,
+		"title": perk.display_name,
+		"body": perk.description,
+		"icon": icon,
+		"accent": cc.accent,
+		"weapon_name": cc.display_name,
+		"tree_name": perk.display_name,
+		"path_letter": "",
+		"weapon_level": rank,
+		"weapon_cap": perk.max_rank,
+		"max_rank": perk.max_rank,
+		"class_id": cc.id,
+	}
+
+
 func _snack_card() -> Dictionary:
 	return {
 		"id": &"heal",
@@ -509,6 +574,19 @@ func build_offers() -> Array[Dictionary]:
 			if r >= p.max_rank:
 				continue
 			pool.append(_tier_card(id, data, p, r, epic))
+	for cid in CompanionCatalog.ORDER:
+		if not has_companion_division(cid):
+			continue
+		var cc := CompanionCatalog.div_class(cid)
+		if cc == null:
+			continue
+		for perk in cc.perks:
+			if perk == null:
+				continue
+			var r := class_perk_rank(perk.id)
+			if r >= perk.max_rank:
+				continue
+			pool.append(_perk_card(cc, perk, r))
 	if can_own_new_weapon():
 		pool.append({
 			"id": &"crate",

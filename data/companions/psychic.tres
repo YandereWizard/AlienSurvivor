@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="CompanionClass" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/companion_class.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/companion_perk.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+id = &"focus"
+display_name = "Focus"
+description = "Psychic companion weapons gain 12% area / radius per rank."
+max_rank = 3
+per_rank = 0.12
+permanent = false
+source = "run"
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+id = &"mind_shield"
+display_name = "Mind Shield"
+description = "A psychic companion blocks one hit every 25s."
+max_rank = 1
+per_rank = 1.0
+permanent = false
+source = "run"
+
+[resource]
+script = ExtResource("1")
+id = &"psychic"
+display_name = "Psychic"
+accent = Color(0.608, 0.478, 0.91, 1)
+perks = Array[CompanionPerk]([SubResource("p1"), SubResource("p2")])

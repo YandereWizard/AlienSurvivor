@@ -198,6 +198,8 @@ func _short_name(id: StringName) -> String:
 			return "Rain"
 		&"saucer":
 			return "Saucer"
+		&"telekinesis":
+			return "Telekinesis"
 		&"disintegrator":
 			return "Plasma"
 		_:

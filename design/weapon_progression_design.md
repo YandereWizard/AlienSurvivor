@@ -2,7 +2,7 @@
 
 Phillip-approved. All numbers are **initial balance estimates** to be tuned in playtests. Inspired by the philosophy of branching tier upgrades (Bloons Blitz); no names, weapons or mechanics are copied.
 
-Scope: 8 weapons (Zapper, Probe Drone, Grenade Launcher, Cryo Blaster, Pink Disc, Goo Blaster, Probe Rain, Saucer Shadow). **Disintegrator is ON HOLD**: not in the pool, no tree. Keep it in data as `enabled = false` in the `heavy` exclusive group so it can return later.
+Scope: 9 weapons (Zapper, Probe Drone, Grenade Launcher, Cryo Blaster, Pink Disc, Goo Blaster, Probe Rain, Saucer Shadow, Telekinesis). **Disintegrator is ON HOLD**: not in the pool, no tree. Keep it in data as `enabled = false` in the `heavy` exclusive group so it can return later.
 
 Live data lives in `data/weapons/*.tres` (path names, tier names, descriptions, stats, flags, Epic prerequisites and params). This document is the source of those tables.
 
@@ -128,6 +128,20 @@ Base kit: 1 saucer 60px behind Pebble, ray 36px wide, 6 dmg per 0.25s, on 1.2s /
 | T4 | Autopilot: hunt densest cluster within 300px | Flash Pulse: every 5s ray swells to 120px ×3 for 0.5s | Buff Beam: random 6s buff, stacks to 3 |
 | T5 | Fleet Command: 5 saucers; every 12s sweep a 400px strip | Sunbeam: ray never switches off | Harvest: non-bosses under 20% HP are abducted |
 
+### Telekinesis — Psychic grab, lift, hurl
+
+No physical gun. Presentation: companion **hand-to-forehead** pose with a violet aura (`held_sprite` empty, `presentation = hand_to_forehead`). Upgrade icon + aura/throw VFX only.
+
+Base kit (extra role): every ~2.5s (`fire_rate` 0.4) grab the nearest **non-boss** within 260px, lift ~0.5s (stunned / helpless), then hurl at the densest nearby cluster. Impact damage = current Telekinesis damage (after upgrades/buffs), applied to the thrown enemy **and** as splash in 36px. Thrown enemies do **not** auto-die — tougher foes survive. Bosses cannot be lifted; while the aura targets a boss it deals a small DoT tick (~3 dmg / 0.4s, scales with TK damage).
+
+| Tier | A · Lift | B · Hurl | C · Mind |
+|---|---|---|---|
+| T1 | Twin Grip: grab 2 per pulse | Hard Toss: +35% impact | Brain Fog: stunned 0.5s after landing |
+| T2 | Long Arm: range 260→330px; lift 0.5→0.7s | Shockwave: splash 36→55px | Panic: 25% a nearby unlifted foe is stunned 0.7s |
+| T3 | Crowd Pull: +1 nearby yank at 70% throw dmg | Pinball: ricochet once within 140px (45% dmg) | Betrayal: splash +40% vs other enemies |
+| T4 | Titan Hands: grab 3; +25% dmg | Meteor Toss: impact ×2; splash 90px | Puppet: thrown enemy homes on the densest cluster |
+| T5 | Mind Orbit: lifted foes circle 0.4s extra, then slam together | Chain Fling: a throw-kill immediately grabs and hurls a new target | Hive Mind: after a slam, 3 nearest foes yanked 50px in |
+
 ## 5. Epic prerequisites
 
 | Weapon | Epic | Exact prerequisite | Picks |
@@ -140,6 +154,7 @@ Base kit: 1 saucer 60px behind Pebble, ray 36px wide, 6 dmg per 0.25s, on 1.2s /
 | Goo Blaster | Big Blob Buddy | B2 + C4 | 6 |
 | Probe Rain | Starfall Station | A3 + B3 | 6 |
 | Saucer Shadow | Harvest Moon Mothership | A3 + C3 | 6 |
+| Telekinesis | Gravity Well | A4 + C2 | 6 |
 
 A prerequisite reads "path tier ≥ n". Order of picks doesn't matter. The Epic is then pinned in offers.
 
@@ -153,6 +168,7 @@ A prerequisite reads "path tier ≥ n". Order of picks doesn't matter. The Epic 
 - **Big Blob Buddy:** every 15s Gloopy spawns on the biggest puddle for 9s, absorbs puddles (max r130), 20 dmg/s, slow 60%. Pops into 6 puddles.
 - **Starfall Station:** every 10s the station sweeps 18 Mega-grade probes in a line across 3s (×1.5 dmg, 70px AoE). A single cyan guide line, not 18 reticles.
 - **Harvest Moon Mothership:** every 14s the fleet merges over the densest cluster for 5s. 220px tractor field lifts non-bosses at 25 dmg/s; bosses slowed 50%. On release 6 cows drop.
+- **Gravity Well:** every 12s a 160px psychic vortex parks on the densest cluster for 4s, lifts a crowd (non-bosses only) and slams them every 0.8s (~11 dmg). Bosses in the well take a small DoT and are not lifted. ~+14 DPS-equivalent; ×0.75 on main.
 
 Epic damage params ×0.75 on the main weapon.
 
@@ -168,7 +184,7 @@ Readability: at most 24 concurrent hit effects per weapon, at most 3 lightning s
 
 ## 8. Example builds
 
-See the tables in the original spec (Storm Chaser, Hive Queen, Festival Planner, Frost Farmer, Planetarium, Blob Buddy, Starfall, Harvest Moon).
+See the tables in the original spec (Storm Chaser, Hive Queen, Festival Planner, Frost Farmer, Planetarium, Blob Buddy, Starfall, Harvest Moon). Telekinesis example: **Gravity Tactician** A4 + C2 (Titan Hands + Panic) into Gravity Well.
 
 ## 9. Upgrade UI
 
@@ -181,4 +197,4 @@ Three large cards. Path letter + tier + x/6. A cyan, B hot pink, C lime. T4/T5 g
 - Offer RNG is seeded with `hash([run_seed, offers_seen])`.
 - Disintegrator: `enabled = false`, `exclusive_group = heavy`. Placeholder Overdrive Epic is removed.
 - Headless coverage: `tools/progression_test.tscn` walks each weapon's recipe into its Epic, asserts the pin, apply, 6-cap, crate, and Disintegrator hold.
-- Companion divisions (data only): see `docs/companion_divisions.md`. Support / Firepower / Psychic tags live on `WeaponData.division`.
+- Companion divisions: see `docs/companion_divisions.md`. Support / Firepower / Psychic tags live on `WeaponData.division`. Extra-weapon companions spawn on crate pick. Companion-class perks are in-run placeholders (`permanent = false`, `source = run`) with a meta shop stub.

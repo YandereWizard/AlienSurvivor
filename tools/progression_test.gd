@@ -11,6 +11,7 @@ const RECIPES := {
 	&"goo": {"b": 2, "c": 4},
 	&"probe_rain": {"a": 3, "b": 3},
 	&"saucer": {"a": 3, "c": 3},
+	&"telekinesis": {"a": 4, "c": 2},
 }
 
 

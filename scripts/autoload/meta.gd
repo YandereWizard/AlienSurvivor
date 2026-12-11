@@ -15,6 +15,9 @@ var unlocked_levels: Array = [1]
 var plasma_unlocked: bool = false
 var heavy_weapon: String = "grenade"
 var main_weapon: String = "zapper"
+## Permanent companion-class perk ranks. Empty until the 20-level shop sells them.
+## Keys: "support/quick_dispatch" etc. Never granted yet.
+var class_perk_ranks: Dictionary = {}
 
 
 func _ready() -> void:
@@ -142,6 +145,7 @@ func reset_all() -> void:
 	plasma_unlocked = false
 	heavy_weapon = "grenade"
 	main_weapon = "zapper"
+	class_perk_ranks = {}
 	save_meta()
 	changed.emit()
 
@@ -207,6 +211,24 @@ func set_main_weapon(id: StringName) -> void:
 		heavy_weapon = "grenade"
 	save_meta()
 	changed.emit()
+
+
+func class_perk_key(class_id: StringName, perk_id: StringName) -> String:
+	return "%s/%s" % [String(class_id), String(perk_id)]
+
+
+func class_perk_meta_rank(class_id: StringName, perk_id: StringName) -> int:
+	return int(class_perk_ranks.get(class_perk_key(class_id, perk_id), 0))
+
+
+func can_buy_class_perk(_class_id: StringName, _perk_id: StringName) -> bool:
+	## Stub: permanent class perks are not sold in the 20-level shop yet.
+	return false
+
+
+func buy_class_perk(_class_id: StringName, _perk_id: StringName) -> bool:
+	## Stub hook for later: spend an account point to lock a class perk permanently.
+	return false
 
 
 func run_meta_xp(kills: int, seconds: float) -> float:
@@ -283,6 +305,10 @@ func load_meta() -> void:
 			unlocked_levels.append(int(v))
 	if unlocked_levels.is_empty():
 		unlocked_levels = [1]
+	var cp: Variant = d.get("class_perk_ranks", {})
+	class_perk_ranks = {}
+	if typeof(cp) == TYPE_DICTIONARY:
+		class_perk_ranks = (cp as Dictionary).duplicate()
 
 
 func save_meta() -> void:
@@ -296,6 +322,7 @@ func save_meta() -> void:
 		"plasma_unlocked": plasma_unlocked,
 		"heavy_weapon": heavy_weapon,
 		"main_weapon": main_weapon,
+		"class_perk_ranks": class_perk_ranks.duplicate(),
 	}
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f == null:

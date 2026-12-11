@@ -672,6 +672,46 @@ def saucer_abduct() -> Image.Image:
     return compose(outlined(m, MINT, NAVY, 13))
 
 
+VIOLET = (155, 122, 232, 255)
+VIOLET_H = (210, 190, 255, 255)
+
+
+def tk_new() -> Image.Image:
+    m, d = mask()
+    d.ellipse((CX - 70, CY - 170, CX + 70, CY - 20), fill=255)
+    d.polygon([(CX - 20, CY - 30), (CX + 20, CY - 30), (CX + 55, CY + 160), (CX - 55, CY + 160)], fill=255)
+    d.ellipse((CX + 40, CY - 40, CX + 170, CY + 90), fill=255)
+    img = compose(outlined(m, SILVER, NAVY, 13))
+    glow_m, gd = mask()
+    gd.ellipse((CX - 50, CY - 150, CX + 50, CY - 40), fill=255)
+    img = compose([img, glow(glow_m, VIOLET, 22, 190), colorize(dilate(glow_m, 5), NAVY), colorize(glow_m, VIOLET_H)])
+    return img
+
+
+def tk_lift() -> Image.Image:
+    m, d = mask()
+    d.ellipse((CX - 40, CY - 200, CX + 40, CY - 110), fill=255)
+    d.polygon([(CX - 28, CY - 120), (CX + 28, CY - 120), (CX + 48, CY + 40), (CX - 48, CY + 40)], fill=255)
+    d.ellipse((CX - 150, CY + 80, CX + 150, CY + 200), outline=255, width=22)
+    return compose(outlined(m, VIOLET, NAVY, 13))
+
+
+def tk_hurl() -> Image.Image:
+    m, d = mask()
+    d.arc((CX - 200, CY - 80, CX + 80, CY + 200), 200, 430, fill=255, width=28)
+    d.ellipse((CX + 70, CY - 160, CX + 160, CY - 70), fill=255)
+    d.ellipse((CX - 40, CY + 90, CX + 40, CY + 170), fill=255)
+    return compose(outlined(m, VIOLET, NAVY, 12))
+
+
+def tk_mind() -> Image.Image:
+    m, d = mask()
+    d.ellipse((CX - 90, CY - 140, CX + 90, CY + 60), fill=255)
+    d.arc((CX - 160, CY - 160, CX + 160, CY + 160), 30, 330, fill=255, width=24)
+    d.ellipse((CX - 24, CY + 80, CX + 24, CY + 190), fill=255)
+    return compose(outlined(m, VIOLET_H, NAVY, 13))
+
+
 ICONS = {
     "zapper.png": zapper_new,
     "zapper_targets.png": zapper_chain,
@@ -710,6 +750,10 @@ ICONS = {
     "saucer_beam.png": saucer_beam,
     "saucer_squadron.png": saucer_squadron,
     "saucer_abduct.png": saucer_abduct,
+    "telekinesis.png": tk_new,
+    "telekinesis_lift.png": tk_lift,
+    "telekinesis_hurl.png": tk_hurl,
+    "telekinesis_mind.png": tk_mind,
 }
 
 LABELS = [
@@ -750,11 +794,15 @@ LABELS = [
     ("saucer_beam.png", "Beam"),
     ("saucer_squadron.png", "Squadron"),
     ("saucer_abduct.png", "Abduct"),
+    ("telekinesis.png", "Telekinesis"),
+    ("telekinesis_lift.png", "Lift"),
+    ("telekinesis_hurl.png", "Hurl"),
+    ("telekinesis_mind.png", "Mind"),
 ]
 
 
 def contact_sheet() -> None:
-    cols, rows = 5, 8
+    cols, rows = 5, 9
     cell = 280
     pad = 24
     sheet = Image.new("RGBA", (cols * cell + pad * 2, rows * cell + pad * 2 + 20), (37, 53, 76, 255))

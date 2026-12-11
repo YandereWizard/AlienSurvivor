@@ -71,6 +71,8 @@ func _make_card(offer: Dictionary, idx: int) -> Button:
 	var tag := Label.new()
 	if bool(offer.get("is_epic", false)):
 		tag.text = "EPIC  ·  BONUS"
+	elif bool(offer.get("is_class_perk", false)):
+		tag.text = "COMPANION  ·  %s  %d/%d" % [String(offer.get("weapon_name", "")).to_upper(), int(offer.get("next", 1)), int(offer.get("max_rank", 1))]
 	elif bool(offer.get("is_crate", false)):
 		tag.text = "WEAPON CRATE  ·  EXTRAS %d/3" % int(offer.get("extras", 0))
 	elif bool(offer.get("is_new", false)):

@@ -78,6 +78,17 @@ if [[ $NW_RC -ne 0 ]] || ! grep -q "NEW_WEAPONS PASS" "$NW_LOG"; then
   echo "NEW_WEAPONS FAIL"
   exit 1
 fi
+echo "Companion spawn + perk offers..."
+CP_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/companion_test.tscn >"$CP_LOG" 2>&1
+CP_RC=$?
+set -e
+cat "$CP_LOG"
+if [[ $CP_RC -ne 0 ]] || ! grep -q "COMPANION PASS" "$CP_LOG"; then
+  echo "COMPANION FAIL"
+  exit 1
+fi
 echo "Booting main scene for 90 frames..."
 "$GODOT" --headless --path "$ROOT" --quit-after 90
 echo "All smoke steps finished."

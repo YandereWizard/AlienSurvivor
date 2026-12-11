@@ -44,6 +44,7 @@ var _motes: Array[Sprite2D] = []
 var _add_mat: CanvasItemMaterial
 var _rain_sat: Sprite2D
 var _saucers: Array[SaucerCraft] = []
+var _tk: TelekinesisGun
 var _shots: Dictionary = {}
 var _still_t: float = 0.0
 
@@ -81,6 +82,7 @@ func rebuild() -> void:
 	_sync_emitter(&"goo")
 	_sync_rain()
 	_sync_saucers()
+	_sync_tk()
 	_cd[&"probe"] = 0.0
 	_cd[&"disintegrator"] = 0.0
 	_cd[&"grenade"] = 0.0
@@ -142,7 +144,7 @@ func _sync_probes() -> void:
 
 func _sync_emitter(id: StringName) -> void:
 	var node: Sprite2D = _emitters.get(id)
-	if not Game.owns_weapon(id):
+	if not Game.owns_weapon(id) or Game.has_companion_for(id):
 		if node:
 			node.visible = false
 		return
@@ -234,8 +236,7 @@ func _place_probes() -> void:
 	var n := _probe_drones.size()
 	if n == 0:
 		return
-	var player := Game.player as Node2D
-	var origin: Vector2 = player.global_position if player and is_instance_valid(player) else global_position
+	var origin: Vector2 = Game.weapon_origin(&"probe")
 	var st := WeaponCatalog.resolve(&"probe")
 	var spin := st.orbit_speed if st.orbit_speed > 0.1 else ORBIT_SPIN
 	var rad := orbit_radius(n)
@@ -360,7 +361,7 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 	if float(_cd[id]) > 0.0:
 		return
 	var st := WeaponCatalog.resolve(id)
-	var origin := global_position
+	var origin := Game.weapon_origin(id)
 	var target: Node2D
 	if id == &"probe":
 		if _probe_drones.is_empty():
@@ -375,11 +376,13 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 			st.damage *= 1.0 + st.param("sentry_pct", 0.3)
 		_cd[id] = 1.0 / maxf(rate, 0.1)
 		_kick[id] = 3.0
+		_notify_use(id)
 		for drone in _probe_drones:
 			_fire_probe_burst(drone, st)
 		return
 	var host: Node2D = _emitters.get(id) as Node2D
-	origin = host.global_position if host else global_position
+	if not Game.has_companion_for(id) and host:
+		origin = host.global_position
 	if id == &"grenade":
 		var land := _cluster_point(origin, st.attack_range)
 		if st.has_flag(&"grenade.random"):
@@ -390,6 +393,7 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 			return
 		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
 		_kick[id] = 4.0
+		_notify_use(id)
 		if st.has_flag(&"grenade.carpet") and Game.player:
 			var dir := _pvel().normalized() if _pvel().length_squared() > 16.0 else Vector2.RIGHT
 			var n := int(st.param("carpet_n", 4.0))
@@ -409,15 +413,18 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 			return
 		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
 		_kick[id] = 3.5
+		_notify_use(id)
 		_fire_goo(st, origin, land_g, host)
 		return
 	if id == &"probe_rain":
 		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
+		_notify_use(id)
 		_fire_rain(st)
 		return
 	if id == &"disc":
 		_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
 		_kick[id] = 3.0
+		_notify_use(id)
 		_fire_discs(st, origin, host)
 		return
 	if id == &"disintegrator":
@@ -428,6 +435,7 @@ func _tick_weapon(id: StringName, delta: float) -> void:
 		return
 	_cd[id] = 1.0 / maxf(st.fire_rate * Game.buff_fire_mult(), 0.1)
 	_kick[id] = 5.0 if id == &"disintegrator" else 3.5
+	_notify_use(id)
 	if id == &"cryo":
 		_shots[&"cryo"] = int(_shots.get(&"cryo", 0)) + 1
 		var n := clampi(st.burst_count, 1, 6)
@@ -730,7 +738,10 @@ func _place_rain(_delta: float) -> void:
 	if _rain_sat == null or not _rain_sat.visible:
 		return
 	var bob := sin(_orbit_t * 2.6) * 3.0
-	_rain_sat.position = Vector2(22.0, -46.0 + bob)
+	if Game.has_companion_for(&"probe_rain"):
+		_rain_sat.global_position = Game.weapon_origin(&"probe_rain") + Vector2(0, -22.0 + bob)
+	else:
+		_rain_sat.position = Vector2(22.0, -46.0 + bob)
 	_rain_sat.rotation = sin(_orbit_t * 1.4) * 0.08
 	var glow := _rain_sat.get_node_or_null("Glow") as Sprite2D
 	if glow:
@@ -753,6 +764,31 @@ func _sync_saucers() -> void:
 		_saucers[i].index = i
 		_saucers[i].of = want
 		_saucers[i].visible = want > 0
+
+
+func _sync_tk() -> void:
+	var want := Game.owns_weapon(&"telekinesis")
+	if not want:
+		if _tk:
+			_tk.visible = false
+			_tk.set_process(false)
+		return
+	if _tk == null:
+		_tk = TelekinesisGun.new()
+		_tk.name = "Telekinesis"
+		add_child(_tk)
+	_tk.visible = true
+	_tk.set_process(true)
+
+
+func _notify_use(id: StringName) -> void:
+	if Game.player and Game.player.has_method("companion_play_use"):
+		Game.player.companion_play_use(id)
+
+
+func force_fire(id: StringName) -> void:
+	_cd[id] = 0.0
+	_tick_weapon(id, 0.0)
 
 
 func _fire_discs(st: WeaponRuntime, origin: Vector2, host: Node2D) -> void:

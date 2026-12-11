@@ -1,7 +1,7 @@
 class_name WeaponCatalog
 extends RefCounted
 
-const ORDER: Array[StringName] = [&"zapper", &"probe", &"grenade", &"disintegrator", &"cryo", &"disc", &"goo", &"probe_rain", &"saucer"]
+const ORDER: Array[StringName] = [&"zapper", &"probe", &"grenade", &"disintegrator", &"cryo", &"disc", &"goo", &"probe_rain", &"saucer", &"telekinesis"]
 const PATHS := {
 	&"zapper": "res://data/weapons/zapper.tres",
 	&"probe": "res://data/weapons/probe_drone.tres",
@@ -12,6 +12,7 @@ const PATHS := {
 	&"goo": "res://data/weapons/goo_blaster.tres",
 	&"probe_rain": "res://data/weapons/probe_rain.tres",
 	&"saucer": "res://data/weapons/saucer_shadow.tres",
+	&"telekinesis": "res://data/weapons/telekinesis.tres",
 }
 const FIELD_NUM := [
 	"damage", "fire_rate", "attack_range", "projectile_speed", "splash_radius",
@@ -35,7 +36,7 @@ static var _cache: Dictionary = {}
 
 static func offer_ids() -> Array[StringName]:
 	var out: Array[StringName] = []
-	for id in [&"zapper", &"probe", &"grenade", &"cryo", &"disc", &"goo", &"probe_rain", &"saucer"]:
+	for id in [&"zapper", &"probe", &"grenade", &"cryo", &"disc", &"goo", &"probe_rain", &"saucer", &"telekinesis"]:
 		var d := get_data(id)
 		if d and d.enabled:
 			out.append(id)
@@ -44,7 +45,7 @@ static func offer_ids() -> Array[StringName]:
 
 static func picker_ids() -> Array[StringName]:
 	var out: Array[StringName] = []
-	for id in [&"zapper", &"grenade", &"disc", &"probe", &"cryo", &"goo", &"probe_rain", &"saucer"]:
+	for id in [&"zapper", &"grenade", &"disc", &"probe", &"cryo", &"goo", &"probe_rain", &"saucer", &"telekinesis"]:
 		var d := get_data(id)
 		if d and d.enabled:
 			out.append(id)
@@ -94,6 +95,7 @@ static func resolve(id: StringName) -> WeaponRuntime:
 	rt.damage *= 1.0 + dmg_pct
 	rt.fire_rate *= rate_mult
 	_scale_for_slot(id, rt)
+	_apply_class_perks(id, rt)
 	if Tuning.data and Tuning.data.zapper_chain_enabled and id == &"zapper":
 		rt.chain_hops = maxi(rt.chain_hops, Tuning.data.zapper_chain_targets)
 	return rt
@@ -140,6 +142,12 @@ static func _apply_base_kit(id: StringName, rt: WeaponRuntime) -> void:
 			rt.beam_width = 36.0
 			rt.params["beam_on"] = 1.2
 			rt.params["beam_off"] = 1.2
+		"telekinesis":
+			rt.splash_radius = 36.0
+			rt.params["grabs"] = 1.0
+			rt.params["lift_t"] = 0.5
+			rt.params["boss_dot"] = 3.0
+			rt.params["boss_tick"] = 0.4
 		"disintegrator":
 			rt.splash_radius = 22.0
 
@@ -243,6 +251,31 @@ static func _scale_for_slot(id: StringName, rt: WeaponRuntime) -> void:
 		rt.damage *= m
 	else:
 		rt.damage *= Tuning.data.extra_weapon_damage_mult
+
+
+static func _apply_class_perks(id: StringName, rt: WeaponRuntime) -> void:
+	if Engine.get_main_loop() == null or typeof(Game) == TYPE_NIL:
+		return
+	if not Game.has_companion_for(id):
+		return
+	var data := get_data(id)
+	if data == null:
+		return
+	match String(data.division):
+		"support":
+			var qd := Game.class_perk_rank(&"quick_dispatch")
+			if qd > 0:
+				rt.fire_rate *= 1.0 + 0.10 * float(qd)
+		"firepower":
+			var hb := Game.class_perk_rank(&"hot_barrels")
+			if hb > 0:
+				rt.damage *= 1.0 + 0.08 * float(hb)
+		"psychic":
+			var fo := Game.class_perk_rank(&"focus")
+			if fo > 0:
+				var m := 1.0 + 0.12 * float(fo)
+				rt.splash_radius *= m
+				rt.attack_range *= m
 
 
 static func clear_cache() -> void:

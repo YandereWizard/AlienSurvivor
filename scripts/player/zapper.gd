@@ -185,6 +185,8 @@ func hush() -> void:
 
 
 func _try_fire(st: WeaponRuntime) -> void:
+	if Game.player and Game.player.has_method("companion_play_use"):
+		Game.player.companion_play_use(&"zapper")
 	var charge := _charge_duration(st)
 	_pending = st
 	# Cooldown starts with the charge so 2.15 rps is preserved — charge overlaps

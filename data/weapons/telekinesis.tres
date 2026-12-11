@@ -1,0 +1,262 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+[ext_resource type="Script" path="res://scripts/data/weapon_tier.gd" id="3_t"]
+[ext_resource type="Script" path="res://scripts/data/weapon_epic.gd" id="4_e"]
+
+[sub_resource type="Resource" id="t_a1"]
+script = ExtResource("3_t")
+id = &"telekinesis_a1_twin_grip"
+tier = 1
+display_name = "Twin Grip"
+description = "Grab 2 enemies per pulse."
+budget = 3
+stats = {
+"grabs_set": 2
+}
+flag = &"tk.dual"
+
+[sub_resource type="Resource" id="t_a2"]
+script = ExtResource("3_t")
+id = &"telekinesis_a2_long_arm"
+tier = 2
+display_name = "Long Arm"
+description = "Range 260→330px. Lift 0.5→0.7s."
+budget = 4
+stats = {
+"attack_range": 70.0,
+"lift_t": 0.2
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_a3"]
+script = ExtResource("3_t")
+id = &"telekinesis_a3_crowd_pull"
+tier = 3
+display_name = "Crowd Pull"
+description = "Also yanks 1 extra nearby foe at 70% throw dmg."
+budget = 6
+stats = {
+"crowd_pct": 0.7
+}
+flag = &"tk.crowd"
+
+[sub_resource type="Resource" id="t_a4"]
+script = ExtResource("3_t")
+id = &"telekinesis_a4_titan_hands"
+tier = 4
+display_name = "Titan Hands"
+description = "Grab 3. +25% dmg."
+budget = 9
+stats = {
+"grabs_set": 3,
+"damage_pct": 0.25
+}
+flag = &"tk.titan"
+
+[sub_resource type="Resource" id="t_a5"]
+script = ExtResource("3_t")
+id = &"telekinesis_a5_mind_orbit"
+tier = 5
+display_name = "Mind Orbit"
+description = "Lifted enemies circle 0.4s extra, then all slam together."
+budget = 13
+stats = {
+"orbit_t": 0.4
+}
+flag = &"tk.orbit"
+
+[sub_resource type="Resource" id="p_a"]
+script = ExtResource("2_p")
+id = &"a"
+display_name = "Lift"
+letter = "A"
+color = Color(0.318, 0.749, 0.706, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Lift"
+tiers = Array[WeaponTier]([SubResource("t_a1"), SubResource("t_a2"), SubResource("t_a3"), SubResource("t_a4"), SubResource("t_a5")])
+
+[sub_resource type="Resource" id="t_b1"]
+script = ExtResource("3_t")
+id = &"telekinesis_b1_hard_toss"
+tier = 1
+display_name = "Hard Toss"
+description = "+35% impact dmg."
+budget = 3
+stats = {
+"damage_pct": 0.35
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_b2"]
+script = ExtResource("3_t")
+id = &"telekinesis_b2_shockwave"
+tier = 2
+display_name = "Shockwave"
+description = "Splash 36→55px."
+budget = 4
+stats = {
+"splash_radius": 19.0
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_b3"]
+script = ExtResource("3_t")
+id = &"telekinesis_b3_pinball"
+tier = 3
+display_name = "Pinball"
+description = "Thrown enemy ricochets once within 140px (45% dmg)."
+budget = 6
+stats = {
+"pin_px": 140.0
+}
+flag = &"tk.pinball"
+
+[sub_resource type="Resource" id="t_b4"]
+script = ExtResource("3_t")
+id = &"telekinesis_b4_meteor_toss"
+tier = 4
+display_name = "Meteor Toss"
+description = "Impact ×2. Splash 90px. 0.25s stagger."
+budget = 9
+stats = {
+"meteor_mult": 2.0,
+"meteor_px": 90.0
+}
+flag = &"tk.meteor"
+
+[sub_resource type="Resource" id="t_b5"]
+script = ExtResource("3_t")
+id = &"telekinesis_b5_chain_fling"
+tier = 5
+display_name = "Chain Fling"
+description = "A kill from a throw immediately grabs and hurls a new target."
+budget = 13
+stats = {}
+flag = &"tk.chain"
+
+[sub_resource type="Resource" id="p_b"]
+script = ExtResource("2_p")
+id = &"b"
+display_name = "Hurl"
+letter = "B"
+color = Color(0.957, 0.561, 0.694, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Hurl"
+tiers = Array[WeaponTier]([SubResource("t_b1"), SubResource("t_b2"), SubResource("t_b3"), SubResource("t_b4"), SubResource("t_b5")])
+
+[sub_resource type="Resource" id="t_c1"]
+script = ExtResource("3_t")
+id = &"telekinesis_c1_brain_fog"
+tier = 1
+display_name = "Brain Fog"
+description = "Lifted enemies are stunned 0.5s after landing."
+budget = 3
+stats = {
+"land_stun": 0.5,
+"stun_chance": 1.0
+}
+flag = &"tk.fog"
+
+[sub_resource type="Resource" id="t_c2"]
+script = ExtResource("3_t")
+id = &"telekinesis_c2_panic"
+tier = 2
+display_name = "Panic"
+description = "25% chance a nearby unlifted enemy is stunned 0.7s."
+budget = 4
+stats = {
+"panic_ch": 0.25
+}
+flag = &"tk.panic"
+
+[sub_resource type="Resource" id="t_c3"]
+script = ExtResource("3_t")
+id = &"telekinesis_c3_betrayal"
+tier = 3
+display_name = "Betrayal"
+description = "Thrown splash +40% vs other enemies."
+budget = 6
+stats = {
+"betray_pct": 0.4
+}
+flag = &"tk.betray"
+
+[sub_resource type="Resource" id="t_c4"]
+script = ExtResource("3_t")
+id = &"telekinesis_c4_puppet"
+tier = 4
+display_name = "Puppet"
+description = "Thrown enemy homes on the densest cluster."
+budget = 9
+stats = {}
+flag = &"tk.puppet"
+
+[sub_resource type="Resource" id="t_c5"]
+script = ExtResource("3_t")
+id = &"telekinesis_c5_hive_mind"
+tier = 5
+display_name = "Hive Mind"
+description = "After a slam, the 3 nearest foes are yanked 50px inward."
+budget = 13
+stats = {}
+flag = &"tk.hive"
+
+[sub_resource type="Resource" id="p_c"]
+script = ExtResource("2_p")
+id = &"c"
+display_name = "Mind"
+letter = "C"
+color = Color(0.557, 0.878, 0.275, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Mind"
+tiers = Array[WeaponTier]([SubResource("t_c1"), SubResource("t_c2"), SubResource("t_c3"), SubResource("t_c4"), SubResource("t_c5")])
+
+[sub_resource type="Resource" id="epic"]
+script = ExtResource("4_e")
+id = &"well"
+display_name = "Gravity Well"
+blurb = "A periodic psychic vortex lifts a crowd and slams them down. Bosses are not lifted."
+requires = {
+"a": 4,
+"c": 2
+}
+flag = &"epic.well"
+params = {
+"cd": 12.0,
+"dur": 4.0,
+"px": 160.0,
+"tick": 0.8,
+"slam": 11.0,
+"boss_dot": 4.0
+}
+counts_as_pick = false
+
+[resource]
+script = ExtResource("1_w")
+id = &"telekinesis"
+display_name = "Telekinesis"
+blurb = "A violet aura grabs a nearby farmer, lifts them helpless, then hurls them into a crowd."
+enabled = true
+exclusive_group = &""
+held_sprite = ""
+division = &"psychic"
+presentation = "hand_to_forehead"
+projectile_scene = ""
+icon = "res://art/ui/upgrade_icons/telekinesis.png"
+kill_effect_id = &"cooked"
+evolution_id = &""
+max_path_sum = 6
+base_damage = 16.0
+base_fire_rate = 0.4
+base_range = 260.0
+base_speed = 220.0
+base_chain = 0
+base_drones = 0
+base_pierce = 0
+paths = Array[WeaponPath]([SubResource("p_a"), SubResource("p_b"), SubResource("p_c")])
+epic = SubResource("epic")

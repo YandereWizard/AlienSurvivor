@@ -15,6 +15,7 @@ const ANCHOR := Vector2(96, 190)
 const ART_SCALE := 0.5
 const EpicHostScript := preload("res://scripts/combat/epic_host.gd")
 const FlagHostScript := preload("res://scripts/combat/flag_host.gd")
+const CompanionHostScript := preload("res://scripts/player/companion_host.gd")
 const ZAPPER_HOLD := Vector2(18, -40) ## (114,150) - (96,190) on the 192 canvas
 ## Per-frame 2x-pixel offsets so face/glass/crack ride the walk torso (SPRITES.md).
 const WALK_HEAD := [
@@ -126,6 +127,26 @@ func rebuild_arsenal() -> void:
 		var fh: Node2D = FlagHostScript.new() as Node2D
 		fh.name = "FlagHost"
 		add_child(fh)
+	if get_node_or_null("CompanionHost") == null:
+		var ch: Node2D = CompanionHostScript.new() as Node2D
+		ch.name = "CompanionHost"
+		add_child(ch)
+	var host := get_node_or_null("CompanionHost")
+	if host and host.has_method("rebuild"):
+		host.rebuild()
+
+
+func companion_origin(id: StringName) -> Vector2:
+	var host := get_node_or_null("CompanionHost")
+	if host and host.has_method("origin_of"):
+		return host.origin_of(id)
+	return Vector2(1000000, 1000000)
+
+
+func companion_play_use(id: StringName) -> void:
+	var host := get_node_or_null("CompanionHost")
+	if host and host.has_method("play_use"):
+		host.play_use(id)
 
 
 func _physics_process(delta: float) -> void:
@@ -247,6 +268,12 @@ func take_damage(amount: float, from: Vector2) -> void:
 		_iframes = 0.2
 		AudioMgr.play(&"buff_shield", 0.04, -8.0)
 		Vfx.sparks(global_position, 3)
+		return
+	var ch := get_node_or_null("CompanionHost")
+	if ch and ch.has_method("try_mind_shield") and ch.try_mind_shield():
+		_iframes = 0.25
+		AudioMgr.play(&"buff_shield", 0.04, -8.0)
+		Vfx.sparks(global_position, 5)
 		return
 	var hits := maxi(1, int(round(amount)))
 	hp = maxf(hp - float(hits), 0.0)

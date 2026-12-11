@@ -19,6 +19,7 @@ DIVISIONS = {
     "goo": "support",
     "probe_rain": "psychic",
     "saucer": "support",
+    "telekinesis": "psychic",
 }
 
 
@@ -427,6 +428,52 @@ evolution_id = &""
             ]),
         ],
     },
+    "telekinesis": {
+        "file": "telekinesis.tres",
+        "display": "Telekinesis",
+        "blurb": "A violet aura grabs a nearby farmer, lifts them helpless, then hurls them into a crowd.",
+        "enabled": True,
+        "group": "",
+        "held": "",
+        "presentation": "hand_to_forehead",
+        "visual": """projectile_scene = ""
+icon = "res://art/ui/upgrade_icons/telekinesis.png"
+kill_effect_id = &"cooked"
+evolution_id = &""
+""",
+        "base": dict(damage=16.0, fire_rate=0.4, range=260.0, speed=220.0, chain=0, drones=0, pierce=0),
+        "epic": dict(
+            id="well",
+            name="Gravity Well",
+            blurb="A periodic psychic vortex lifts a crowd and slams them down. Bosses are not lifted.",
+            requires={"a": 4, "c": 2},
+            flag="epic.well",
+            params={"cd": 12.0, "dur": 4.0, "px": 160.0, "tick": 0.8, "slam": 11.0, "boss_dot": 4.0},
+        ),
+        "paths": [
+            ("a", "Lift", "A", CYAN, [
+                ("Twin Grip", "Grab 2 enemies per pulse.", {"grabs_set": 2}, "tk.dual"),
+                ("Long Arm", "Range 260→330px. Lift 0.5→0.7s.", {"attack_range": 70.0, "lift_t": 0.2}, ""),
+                ("Crowd Pull", "Also yanks 1 extra nearby foe at 70% throw dmg.", {"crowd_pct": 0.7}, "tk.crowd"),
+                ("Titan Hands", "Grab 3. +25% dmg.", {"grabs_set": 3, "damage_pct": 0.25}, "tk.titan"),
+                ("Mind Orbit", "Lifted enemies circle 0.4s extra, then all slam together.", {"orbit_t": 0.4}, "tk.orbit"),
+            ]),
+            ("b", "Hurl", "B", PINK, [
+                ("Hard Toss", "+35% impact dmg.", {"damage_pct": 0.35}, ""),
+                ("Shockwave", "Splash 36→55px.", {"splash_radius": 19.0}, ""),
+                ("Pinball", "Thrown enemy ricochets once within 140px (45% dmg).", {"pin_px": 140.0}, "tk.pinball"),
+                ("Meteor Toss", "Impact ×2. Splash 90px. 0.25s stagger.", {"meteor_mult": 2.0, "meteor_px": 90.0}, "tk.meteor"),
+                ("Chain Fling", "A kill from a throw immediately grabs and hurls a new target.", {}, "tk.chain"),
+            ]),
+            ("c", "Mind", "C", LIME, [
+                ("Brain Fog", "Lifted enemies are stunned 0.5s after landing.", {"land_stun": 0.5, "stun_chance": 1.0}, "tk.fog"),
+                ("Panic", "25% chance a nearby unlifted enemy is stunned 0.7s.", {"panic_ch": 0.25}, "tk.panic"),
+                ("Betrayal", "Thrown splash +40% vs other enemies.", {"betray_pct": 0.40}, "tk.betray"),
+                ("Puppet", "Thrown enemy homes on the densest cluster.", {}, "tk.puppet"),
+                ("Hive Mind", "After a slam, the 3 nearest foes are yanked 50px inward.", {}, "tk.hive"),
+            ]),
+        ],
+    },
 }
 
 
@@ -497,6 +544,9 @@ counts_as_pick = false
     held = spec.get("held", f"res://art/weapons/held/{wid}.png")
     div = spec.get("division", DIVISIONS.get(wid, "firepower"))
     extra = f'held_sprite = "{held}"\ndivision = &"{div}"\n'
+    pose = spec.get("presentation", "")
+    if pose:
+        extra += f'presentation = "{pose}"\n'
     load_steps = 4 + len(subs) + 1
     body = "\n".join(subs)
     text = f"""[gd_resource type="Resource" script_class="WeaponData" load_steps={load_steps} format=3]

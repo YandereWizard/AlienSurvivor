@@ -31,6 +31,7 @@ func _process(delta: float) -> void:
 	_tick_epic(&"goo", &"epic.blob", delta)
 	_tick_epic(&"probe_rain", &"epic.starfall", delta)
 	_tick_epic(&"saucer", &"epic.mothership", delta)
+	_tick_epic(&"telekinesis", &"epic.well", delta)
 	_tick_wasps(delta)
 	_tick_gloopy(delta)
 	queue_redraw()
@@ -80,6 +81,8 @@ func _start(id: StringName, st: WeaponRuntime) -> void:
 			_starfall(st, origin)
 		"saucer":
 			_mothership(st, at)
+		"telekinesis":
+			_well(st, at)
 
 
 func _run_active(id: StringName, st: WeaponRuntime, delta: float) -> void:
@@ -90,6 +93,8 @@ func _run_active(id: StringName, st: WeaponRuntime, delta: float) -> void:
 			_glacier_tick(st, delta)
 		"saucer":
 			_mothership_tick(st, delta)
+		"telekinesis":
+			_well_tick(st, delta)
 		"disc":
 			pass
 
@@ -348,6 +353,47 @@ func _mothership_tick(st: WeaponRuntime, delta: float) -> void:
 		_drop_cows(st, at)
 
 
+func _well(st: WeaponRuntime, at: Vector2) -> void:
+	var fx := _ensure("Well")
+	fx.global_position = at
+	fx.set_meta("r", st.param("px", 160.0))
+	fx.set_meta("acc", 0.0)
+	var r := float(fx.get_meta("r", 160.0))
+	for n in Foes.in_radius(at, r):
+		if Foes.is_boss(n):
+			continue
+		if n.has_method("apply_stun"):
+			n.apply_stun(st.param("dur", 4.0))
+		n.global_position += Vector2(0, -22)
+
+
+func _well_tick(st: WeaponRuntime, delta: float) -> void:
+	var fx: Node2D = _fx.get("Well") as Node2D
+	if fx == null or not is_instance_valid(fx):
+		return
+	var at := fx.global_position
+	var r := float(fx.get_meta("r", 160.0))
+	var acc := float(fx.get_meta("acc", 0.0)) + delta
+	for n in Foes.in_radius(at, r):
+		if Foes.is_boss(n):
+			Foes.hit(n, _scale(st, st.param("boss_dot", 4.0)) * delta, at, &"electric")
+			continue
+		n.global_position = n.global_position.lerp(at + Vector2(0, -28), 1.0 - exp(-delta * 3.0))
+		if n.has_method("apply_stun"):
+			n.apply_stun(0.35)
+	if acc < st.param("tick", 0.8):
+		fx.set_meta("acc", acc)
+		return
+	fx.set_meta("acc", 0.0)
+	var slam := _scale(st, st.param("slam", 11.0))
+	for n in Foes.in_radius(at, r):
+		if Foes.is_boss(n):
+			continue
+		Foes.hit(n, slam, at, &"cooked")
+		n.global_position = at + (n.global_position - at).normalized() * 18.0
+	Vfx.explosion(at, 0.45, Color("9B7AE8"))
+
+
 func _drop_cows(st: WeaponRuntime, at: Vector2) -> void:
 	var n := int(st.param("cows", 6.0))
 	var dmg := _scale(st, st.param("cow_dmg", 60.0))
@@ -423,6 +469,15 @@ func _draw() -> void:
 		draw_circle(gp2 + Vector2(10, -8), 6.0, Color(1, 1, 1, 0.95))
 		draw_circle(gp2 + Vector2(-10, -8), 2.4, Color(0.15, 0.2, 0.12, 0.95))
 		draw_circle(gp2 + Vector2(10, -8), 2.4, Color(0.15, 0.2, 0.12, 0.95))
+	# Gravity Well
+	var well: Node2D = _fx.get("Well") as Node2D
+	if well and is_instance_valid(well) and float(_left.get("epic.well", 0.0)) > 0.0:
+		var well_p := to_local(well.global_position)
+		var wr := float(well.get_meta("r", 160.0))
+		draw_circle(well_p, wr, Color(0.45, 0.32, 0.78, 0.16))
+		draw_arc(well_p, wr, 0.0, TAU, 36, Color(0.62, 0.48, 0.91, 0.5), 2.0, true)
+		draw_arc(well_p, wr * 0.55, 0.0, TAU, 24, Color(0.75, 0.62, 1.0, 0.4), 1.4, true)
+		draw_circle(well_p, 10.0, Color(0.62, 0.48, 0.91, 0.45))
 	# Wasps
 	for w in _wasps:
 		if w and is_instance_valid(w):

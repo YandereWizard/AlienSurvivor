@@ -40,9 +40,17 @@ func _run() -> void:
 	_check(errors, zapper.division == &"firepower" and probe.division == &"support", "companion divisions firepower/support")
 	_check(errors, WeaponCatalog.get_data(&"goo").division == &"support" and WeaponCatalog.get_data(&"cryo").division == &"support", "goo + cryo support")
 	_check(errors, WeaponCatalog.get_data(&"disc").division == &"psychic" and WeaponCatalog.get_data(&"probe_rain").division == &"psychic", "disc + rain psychic")
+	_check(errors, WeaponCatalog.get_data(&"telekinesis").division == &"psychic", "telekinesis psychic")
 	_check(errors, WeaponCatalog.get_data(&"grenade").division == &"firepower", "grenade firepower")
 	_check(errors, ResourceLoader.exists(zapper.held_sprite) and zapper.held_sprite.find("held/") >= 0, "zapper held_sprite")
 	_check(errors, ResourceLoader.exists(dis.held_sprite) and dis.division == &"firepower" and not dis.enabled, "disintegrator held_sprite while on hold")
+	var tk := WeaponCatalog.get_data(&"telekinesis")
+	_check(errors, tk != null and tk.enabled and tk.held_sprite == "" and tk.presentation == "hand_to_forehead", "telekinesis no held gun, hand-to-forehead")
+	_check(errors, not ResourceLoader.exists("res://art/weapons/held/telekinesis.png"), "no held/telekinesis.png")
+	_check(errors, ResourceLoader.exists("res://art/ui/upgrade_icons/telekinesis.png") and ResourceLoader.exists("res://art/weapons/telekinesis/aura.png"), "telekinesis icon + aura")
+	_check(errors, ResourceLoader.exists("res://art/characters/companion/support.png") and ResourceLoader.exists("res://art/characters/companion/firepower.png") and ResourceLoader.exists("res://art/characters/companion/psychic.png"), "companion division sprites")
+	_check(errors, CompanionCatalog.div_class(&"support") != null and CompanionCatalog.div_class(&"firepower") != null and CompanionCatalog.div_class(&"psychic") != null, "companion class data")
+	_check(errors, not Meta.can_buy_class_perk(&"psychic", &"focus"), "class perk meta stub off")
 	var cryo := WeaponCatalog.get_data(&"cryo")
 	_check(errors, cryo != null and cryo.path_by_id(&"a") != null and cryo.path_by_id(&"c") != null, "cryo Hail + Permafrost paths")
 	_check(errors, cryo.max_path_sum == 6 and cryo.path_by_id(&"a").display_name == "Hail" and cryo.path_by_id(&"c").display_name == "Permafrost", "cryo Hail/Frost/Permafrost")
@@ -610,6 +618,7 @@ func _run() -> void:
 		"goo.png", "goo_gloop.png", "goo_stickier.png", "goo_splatter.png",
 		"probe_rain.png", "probe_rain_volley.png", "probe_rain_homing.png", "probe_rain_impact.png",
 		"saucer.png", "saucer_beam.png", "saucer_squadron.png", "saucer_abduct.png",
+		"telekinesis.png", "telekinesis_lift.png", "telekinesis_hurl.png", "telekinesis_mind.png",
 	])
 	var icons_ok := true
 	for n in icon_files:
@@ -894,8 +903,23 @@ func _run() -> void:
 	_check(errors, sau != null and sau.display_name == "Saucer Shadow" and sau.max_path_sum == 6, "Saucer Shadow 6-cap")
 	_check(errors, sau.path_by_id(&"b") != null and sau.path_by_id(&"a") != null and sau.path_by_id(&"c") != null, "saucer Beam/Squadron/Abduct")
 	var pool := WeaponCatalog.offer_ids()
-	_check(errors, pool.has(&"goo") and pool.has(&"probe_rain") and pool.has(&"saucer"), "new weapons in offer pool")
+	_check(errors, pool.has(&"goo") and pool.has(&"probe_rain") and pool.has(&"saucer") and pool.has(&"telekinesis"), "new weapons in offer pool")
 	_check(errors, pool.has(&"zapper") and pool.has(&"disc") and pool.has(&"probe"), "zapper/disc/probe still in pool")
+	_check(errors, WeaponCatalog.picker_ids().has(&"telekinesis"), "telekinesis in title picker")
+	_check(errors, tk.path_by_id(&"a") != null and tk.path_by_id(&"a").display_name == "Lift" and tk.path_by_id(&"b").display_name == "Hurl" and tk.path_by_id(&"c").display_name == "Mind", "tk Lift/Hurl/Mind")
+	_check(errors, WeaponCatalog.epic_of(&"telekinesis") != null and WeaponCatalog.epic_of(&"telekinesis").display_name == "Gravity Well" and WeaponCatalog.epic_of(&"telekinesis").picks_needed() == 6, "tk Gravity Well 6-pick recipe")
+	var tk_src := FileAccess.get_file_as_string("res://scripts/combat/telekinesis_gun.gd")
+	_check(errors, tk_src.find("hp = 0") < 0 and tk_src.find("abduct(") < 0 and tk_src.find("disintegrate") < 0, "tk slam is not an insta-kill")
+	Game.run_loadout = {&"telekinesis": WeaponCatalog.blank_entry(&"telekinesis")}
+	var tk0 := WeaponCatalog.resolve(&"telekinesis")
+	_check(errors, is_equal_approx(tk0.fire_rate, 0.4) and is_equal_approx(tk0.attack_range, 260.0) and is_equal_approx(tk0.splash_radius, 36.0), "tk base 2.5s / 260px / 36 splash")
+	Game.run_loadout[&"telekinesis"] = {"owned": true, "paths": {"a": 4, "b": 0, "c": 0}}
+	var tka := WeaponCatalog.resolve(&"telekinesis")
+	_check(errors, int(tka.param("grabs", 1.0)) == 3 and tka.has_flag(&"tk.titan"), "tk Lift T4 grab 3")
+	Game.run_loadout[&"telekinesis"] = {"owned": true, "paths": {"a": 0, "b": 4, "c": 0}}
+	_check(errors, WeaponCatalog.resolve(&"telekinesis").has_flag(&"tk.meteor"), "tk Hurl T4 meteor")
+	Game.run_loadout[&"telekinesis"] = {"owned": true, "paths": {"a": 0, "b": 0, "c": 5}}
+	_check(errors, WeaponCatalog.resolve(&"telekinesis").has_flag(&"tk.hive"), "tk Mind T5 hive")
 	Game.run_main = &"zapper"
 	Game.run_loadout = {&"goo": WeaponCatalog.blank_entry(&"goo")}
 	var gb := WeaponCatalog.resolve(&"goo")

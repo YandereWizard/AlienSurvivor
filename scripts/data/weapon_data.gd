@@ -11,7 +11,11 @@ extends Resource
 @export var projectile_scene: String = "res://scenes/entities/bolt.tscn"
 @export var hold_sprite: String = ""
 ## Discoverable held-weapon prop (Pebble main / companion extras). Not wired into gameplay drawing yet.
+## Empty string = no physical gun (see `presentation`).
 @export var held_sprite: String = ""
+## How the companion presents this weapon. Empty = hold `held_sprite`.
+## `hand_to_forehead` = psychic pose + violet aura (Telekinesis).
+@export var presentation: String = ""
 ## Companion division: &"support", &"firepower", or &"psychic".
 @export var division: StringName = &"firepower"
 @export var emitter_sprite: String = ""
