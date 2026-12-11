@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_enemy")
-id = &"juice_plum"
+id = &"juice_grape"
 display_name = "Juice Bubble"
 scene_path = "res://scenes/entities/juice_bubble.tscn"
 frames_folder = "res://art/characters/juice_bubble"
@@ -18,6 +18,6 @@ radius = 28.0
 role = &"bubble"
 bubble_layers = 5
 inner_id = &""
-bubble_color = Color(0.58, 0.22, 0.7, 1)
+bubble_color = Color(0.52, 0.18, 0.66, 1)
 bubble_scale = 1.259
 bubble_bob = 13.0

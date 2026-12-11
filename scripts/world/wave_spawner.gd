@@ -15,7 +15,7 @@ const ENEMY_PATHS := {
 	&"police_tall": "res://data/enemies/police_tall.tres",
 	&"juice_lime": "res://data/enemies/juice_lime.tres",
 	&"juice_lemon": "res://data/enemies/juice_lemon.tres",
-	&"juice_plum": "res://data/enemies/juice_plum.tres",
+	&"juice_grape": "res://data/enemies/juice_grape.tres",
 	&"chick": "res://data/enemies/chick.tres",
 }
 const FARMER_SCENE := "res://scenes/entities/farmer.tscn"

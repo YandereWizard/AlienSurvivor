@@ -25,7 +25,7 @@ const SFX := {
 	&"bubble_pop": "res://audio/sfx/juice_pop.wav",
 	&"juice_pop": "res://audio/sfx/juice_pop.wav",
 	&"juice_fizz": "res://audio/sfx/juice_fizz.wav",
-	&"juice_splat": "res://audio/sfx/juice_splat.wav",
+	&"juice_cluster": "res://audio/sfx/juice_cluster.wav",
 	&"title_sting": "res://audio/sfx/title_sting.wav",
 	&"glass_crack": "res://audio/sfx/glass_crack.wav",
 	&"disintegrate": "res://audio/sfx/disintegrate.wav",
@@ -87,7 +87,7 @@ const CAP := {
 	&"bubble_pop": 3,
 	&"juice_pop": 4,
 	&"juice_fizz": 2,
-	&"juice_splat": 2,
+	&"juice_cluster": 2,
 	&"cow_moo": 2,
 	&"chicken_cluck": 3,
 	&"buff_channel": 1,
@@ -201,13 +201,13 @@ func play_juice_pop(layer: int = 1) -> void:
 	last_juice_ids = PackedStringArray()
 	last_juice_ids.append(&"juice_pop")
 	_play(&"juice_pop", 0.08, BUBBLE_POP_DB, mul)
-	# Lemon (+plum) add a citrus squirt; plum also adds a heavy splat.
+	# Lemon (+grapes) add a citrus squirt; grapes also add a cluster multi-pop.
 	if n >= 4:
 		last_juice_ids.append(&"juice_fizz")
 		_play(&"juice_fizz", 0.06, BUBBLE_POP_DB + 1.5, 1.04)
 	if n >= 5:
-		last_juice_ids.append(&"juice_splat")
-		_play(&"juice_splat", 0.05, BUBBLE_POP_DB - 1.0, 0.92)
+		last_juice_ids.append(&"juice_cluster")
+		_play(&"juice_cluster", 0.05, BUBBLE_POP_DB - 1.0, 0.94)
 
 
 func _play(id: StringName, pitch_var: float, volume_db: float, pitch_mul: float) -> void:

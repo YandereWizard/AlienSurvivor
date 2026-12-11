@@ -44,7 +44,7 @@ func _ok(errors: PackedStringArray, cond: bool, msg: String) -> void:
 func _spawn(world: Node, layers: int) -> JuiceBubble:
 	var d: EnemyData
 	if layers >= 5:
-		d = load("res://data/enemies/juice_plum.tres") as EnemyData
+		d = load("res://data/enemies/juice_grape.tres") as EnemyData
 	elif layers == 4:
 		d = load("res://data/enemies/juice_lemon.tres") as EnemyData
 	else:
@@ -60,10 +60,10 @@ func _spawn(world: Node, layers: int) -> JuiceBubble:
 
 func _chain(errors: PackedStringArray, world: Node) -> void:
 	var b := _spawn(world, 5)
-	var names: Array[String] = ["", "strawberry", "blueberry", "lime", "lemon", "plum"]
+	var names: Array[String] = ["", "strawberry", "blueberry", "lime", "lemon", "grapes"]
 	var sizes: PackedFloat32Array = PackedFloat32Array()
-	_ok(errors, b.layers_left == 5 and b.layer_key() == "plum", "spawns as plum (layer 5)")
-	_ok(errors, is_equal_approx(b.hp, JuiceBubble.LAYER_HP[5]), "plum HP %.0f" % JuiceBubble.LAYER_HP[5])
+	_ok(errors, b.layers_left == 5 and b.layer_key() == "grapes", "spawns as grapes (layer 5)")
+	_ok(errors, is_equal_approx(b.hp, JuiceBubble.LAYER_HP[5]), "grape HP %.0f" % JuiceBubble.LAYER_HP[5])
 	sizes.append(b._radius)
 	for expect in [4, 3, 2, 1]:
 		b._iframes = 0.0
@@ -82,6 +82,8 @@ func _chain(errors: PackedStringArray, world: Node) -> void:
 				if c is CPUParticles2D:
 					parts += 1
 			_ok(errors, parts >= 1, "%s has particle burst (%d)" % [names[popped], parts])
+			if popped == 5:
+				_ok(errors, (fx as JuicePopFx)._beads.size() >= 4, "grape beads scatter")
 		sizes.append(b._radius)
 	# each layer ~15% smaller than the one outside it
 	for i in range(1, sizes.size()):
@@ -92,7 +94,7 @@ func _chain(errors: PackedStringArray, world: Node) -> void:
 	_ok(errors, b._dead, "strawberry pop kills the bubble")
 	_ok(errors, b.last_pop_layer == 1, "core pop was strawberry")
 	_ok(errors, b.last_pop_fx != null and is_instance_valid(b.last_pop_fx), "strawberry particles outlive death")
-	print("  ok  full plum chain HP=", JuiceBubble.LAYER_HP, " speed=", JuiceBubble.LAYER_SPEED)
+	print("  ok  full grape chain HP=", JuiceBubble.LAYER_HP, " speed=", JuiceBubble.LAYER_SPEED)
 
 
 func _sounds(errors: PackedStringArray, world: Node) -> void:
@@ -101,7 +103,7 @@ func _sounds(errors: PackedStringArray, world: Node) -> void:
 		2: PackedStringArray([&"juice_pop"]),
 		3: PackedStringArray([&"juice_pop"]),
 		4: PackedStringArray([&"juice_pop", &"juice_fizz"]),
-		5: PackedStringArray([&"juice_pop", &"juice_fizz", &"juice_splat"]),
+		5: PackedStringArray([&"juice_pop", &"juice_fizz", &"juice_cluster"]),
 	}
 	for layer in [1, 2, 3, 4, 5]:
 		AudioMgr._bubble_pop_ms = PackedInt32Array()
@@ -147,10 +149,13 @@ func _no_old_bubbles(errors: PackedStringArray) -> void:
 		"res://art/characters/bubble/bubble_pink.png",
 		"res://art/characters/bubble/bubble_gold.png",
 		"res://art/characters/bubble/bubble_pop.png",
+		"res://data/enemies/juice_plum.tres",
+		"res://art/characters/juice_bubble/plum.png",
+		"res://audio/sfx/juice_splat.wav",
 	]
 	for p in gone:
 		_ok(errors, not ResourceLoader.exists(p) and not FileAccess.file_exists(p), "removed %s" % p)
-	var banned := ["Soap Bubble", "Pink Bubble", "Gold Bubble", "bubble_cyan", "class_name Bubble"]
+	var banned := ["Soap Bubble", "Pink Bubble", "Gold Bubble", "bubble_cyan", "class_name Bubble", "juice_plum", "plum.png", "Juice Plum"]
 	var roots := ["res://scripts", "res://data", "res://scenes", "res://tools"]
 	for root in roots:
 		_scan_banned(errors, root, banned)

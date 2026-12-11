@@ -2,9 +2,9 @@
 """Offline synth for Juice Bubble pops: cute, short, not harsh.
 
 Writes:
-  audio/sfx/juice_pop.wav   — shared base pop (strawberry / blueberry / lime)
-  audio/sfx/juice_fizz.wav  — citrus squirt layered on lemon (+ plum)
-  audio/sfx/juice_splat.wav — heavier juicy splat layered on plum
+  audio/sfx/juice_pop.wav      — shared base pop (strawberry / blueberry / lime)
+  audio/sfx/juice_fizz.wav     — citrus squirt layered on lemon (+ grapes)
+  audio/sfx/juice_cluster.wav  — grape-bunch multi-pop + juicy splat (outer layer)
 """
 from __future__ import annotations
 
@@ -130,18 +130,28 @@ def juice_fizz(rng: np.random.Generator) -> np.ndarray:
     return out
 
 
-def juice_splat(rng: np.random.Generator) -> np.ndarray:
-    """Deep juicy splat for plum. ~220ms, low and wet, not a kick drum."""
-    n = int(0.22 * RATE)
+def juice_cluster(rng: np.random.Generator) -> np.ndarray:
+    """Grape bunch: juicy splat bed + a rapid cluster of tiny pops. ~240ms."""
+    n = int(0.24 * RATE)
     out = np.zeros(n)
-    body = sweep(220.0, 70.0, 0.12) * env(int(0.12 * RATE), 0.04, 0.22, 0.4, 0.5)
-    mix_at(out, body, 0, 0.48)
-    wet = lowpass(noise(int(0.14 * RATE), rng), 0.22) * env(int(0.14 * RATE), 0.03, 0.2, 0.35, 0.55)
-    mix_at(out, wet, int(0.012 * RATE), 0.22)
-    slap = tone(90.0, 0.08, "sine") * env(int(0.08 * RATE), 0.05, 0.3, 0.25, 0.55)
-    mix_at(out, slap, 0, 0.28)
-    drip = sweep(420.0, 180.0, 0.07) * env(int(0.07 * RATE), 0.08, 0.25, 0.2, 0.55)
-    mix_at(out, drip, int(0.07 * RATE), 0.16)
+    body = sweep(200.0, 78.0, 0.10) * env(int(0.10 * RATE), 0.04, 0.22, 0.4, 0.5)
+    mix_at(out, body, 0, 0.34)
+    wet = lowpass(noise(int(0.14 * RATE), rng), 0.24) * env(int(0.14 * RATE), 0.03, 0.2, 0.35, 0.55)
+    mix_at(out, wet, int(0.008 * RATE), 0.16)
+    pops = (
+        (1180.0, 540.0, 0.000, 0.24),
+        (1340.0, 620.0, 0.016, 0.22),
+        (1020.0, 460.0, 0.030, 0.20),
+        (1420.0, 700.0, 0.046, 0.18),
+        (1100.0, 500.0, 0.060, 0.17),
+        (1260.0, 580.0, 0.078, 0.16),
+        (940.0, 420.0, 0.096, 0.15),
+        (1300.0, 560.0, 0.114, 0.12),
+    )
+    for f0, f1, t0, gain in pops:
+        dur = 0.042
+        pop = sweep(f0, f1, dur) * env(int(dur * RATE), 0.04, 0.22, 0.22, 0.58)
+        mix_at(out, pop, int(t0 * RATE), gain)
     return out
 
 
@@ -149,7 +159,7 @@ def main() -> None:
     rng = np.random.default_rng(9)
     write_wav("audio/sfx/juice_pop.wav", juice_pop(rng))
     write_wav("audio/sfx/juice_fizz.wav", juice_fizz(rng))
-    write_wav("audio/sfx/juice_splat.wav", juice_splat(rng))
+    write_wav("audio/sfx/juice_cluster.wav", juice_cluster(rng))
 
 
 if __name__ == "__main__":

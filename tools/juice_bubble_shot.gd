@@ -1,5 +1,5 @@
 extends Node
-## Quiet studio shots: each juice layer + a plum pop sequence. No live run.
+## Quiet studio shots: each juice layer + a grape pop sequence. No live run.
 
 const OUT := "/opt/cursor/artifacts"
 const TMP := "/tmp/juice-shots"
@@ -43,7 +43,7 @@ func _go() -> void:
 	world.add_child(cam)
 	Vfx.bind_world(world)
 
-	var names := ["strawberry", "blueberry", "lime", "lemon", "plum"]
+	var names := ["strawberry", "blueberry", "lime", "lemon", "grapes"]
 	var spawned: Array[JuiceBubble] = []
 	for i in 5:
 		var b := _mk(world, i + 1)
@@ -70,24 +70,24 @@ func _go() -> void:
 			n.queue_free()
 	await _frames(2)
 
-	var plum := _mk(world, 5)
-	plum.global_position = Vector2.ZERO
+	var bunch := _mk(world, 5)
+	bunch.global_position = Vector2.ZERO
 	cam.global_position = Vector2(0, -6)
 	cam.zoom = Vector2(4.6, 4.6)
 	await _frames(10)
-	await _capture("juice_pop_0_plum")
+	await _capture("juice_pop_0_grapes")
 	var frame := 1
 	var tags := ["lemon", "lime", "blueberry", "strawberry", "gone"]
-	while is_instance_valid(plum) and frame <= 5:
-		plum._iframes = 0.0
-		if plum._dead:
+	while is_instance_valid(bunch) and frame <= 5:
+		bunch._iframes = 0.0
+		if bunch._dead:
 			break
-		plum.take_hit(999.0, Vector2(-40, 0))
-		if is_instance_valid(plum):
-			plum._knock = Vector2.ZERO
-			plum._drift = Vector2.ZERO
-			plum.global_position = Vector2.ZERO
-			plum.velocity = Vector2.ZERO
+		bunch.take_hit(999.0, Vector2(-40, 0))
+		if is_instance_valid(bunch):
+			bunch._knock = Vector2.ZERO
+			bunch._drift = Vector2.ZERO
+			bunch.global_position = Vector2.ZERO
+			bunch.velocity = Vector2.ZERO
 		await _frames(6)
 		var tag: String = tags[frame - 1] if frame - 1 < tags.size() else "gone"
 		await _capture("juice_pop_%d_%s" % [frame, tag])
@@ -99,7 +99,7 @@ func _go() -> void:
 func _mk(world: Node, layers: int) -> JuiceBubble:
 	var path := "res://data/enemies/juice_lime.tres"
 	if layers >= 5:
-		path = "res://data/enemies/juice_plum.tres"
+		path = "res://data/enemies/juice_grape.tres"
 	elif layers == 4:
 		path = "res://data/enemies/juice_lemon.tres"
 	var b := (load("res://scenes/entities/juice_bubble.tscn") as PackedScene).instantiate() as JuiceBubble

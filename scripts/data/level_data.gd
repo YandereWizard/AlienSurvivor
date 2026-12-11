@@ -37,7 +37,7 @@ extends Resource
 @export var test_level: bool = false
 ## `-1` uses Tuning.chick_alive_cap. Chicken-only tests raise this so chicks can fill the map.
 @export var chick_cap_override: int = -1
-## Seconds until lemon (juice_lemon) / plum (juice_plum) may spawn. `< 0` uses duration×0.23 / 0.35
+## Seconds until lemon (juice_lemon) / grapes (juice_grape) may spawn. `< 0` uses duration×0.23 / 0.35
 ## (30% earlier than the old duration/3 and duration/2 unlocks). `0` = from the start.
 @export var bubble_2_intro: float = -1.0
 @export var bubble_3_intro: float = -1.0
@@ -134,7 +134,7 @@ func _bubble_tier_gate(id: StringName, elapsed: float, fade: float) -> float:
 	var intro := 0.0
 	if id == &"juice_lemon":
 		intro = pink_unlock_at()
-	elif id == &"juice_plum":
+	elif id == &"juice_grape":
 		intro = gold_unlock_at()
 	else:
 		return 1.0
@@ -198,14 +198,14 @@ func _bump_bubble(id: StringName, rng: RandomNumberGenerator, elite_chance: floa
 	if id == &"juice_lime":
 		nxt = &"juice_lemon"
 	elif id == &"juice_lemon":
-		nxt = &"juice_plum"
+		nxt = &"juice_grape"
 	else:
 		return id
 	if not mix_ids.has(nxt):
 		return id
 	if nxt == &"juice_lemon" and pink_unlock_at() > 0.0 and elapsed < pink_unlock_at():
 		return id
-	if nxt == &"juice_plum" and gold_unlock_at() > 0.0 and elapsed < gold_unlock_at():
+	if nxt == &"juice_grape" and gold_unlock_at() > 0.0 and elapsed < gold_unlock_at():
 		return id
 	return nxt
 

@@ -84,7 +84,7 @@ func _bubble_shot() -> void:
 		var b := (load("res://scenes/entities/juice_bubble.tscn") as PackedScene).instantiate() as JuiceBubble
 		if layer:
 			layer.add_child(b)
-		b.configure(load("res://data/enemies/juice_plum.tres") as EnemyData, Callable())
+		b.configure(load("res://data/enemies/juice_grape.tres") as EnemyData, Callable())
 		b.global_position = Vector2(40 + i * 22, -8 + (i % 2) * 18)
 	await _frames(10)
 	await _capture("bubbles_small")

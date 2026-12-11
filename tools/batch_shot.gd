@@ -80,8 +80,8 @@ func _shot_bubbles(layer: Node, cam: Camera2D) -> void:
 	if cam:
 		cam.zoom = Vector2(2.35, 2.35)
 		cam.global_position = Vector2(70, 8)
-	var ids := [&"juice_lime", &"juice_lemon", &"juice_plum"]
-	var names := ["juice_lime", "juice_lemon", "juice_plum"]
+	var ids := [&"juice_lime", &"juice_lemon", &"juice_grape"]
+	var names := ["juice_lime", "juice_lemon", "juice_grape"]
 	var xs := [48.0, 118.0, 198.0]
 	var spawned: Array = []
 	for i in 3:
@@ -113,7 +113,7 @@ func _shot_bubbles(layer: Node, cam: Camera2D) -> void:
 
 func _shot_pop(layer: Node, cam: Camera2D) -> void:
 	_clear_enemies()
-	var d := load("res://data/enemies/juice_plum.tres") as EnemyData
+	var d := load("res://data/enemies/juice_grape.tres") as EnemyData
 	var b := (load("res://scenes/entities/juice_bubble.tscn") as PackedScene).instantiate()
 	if layer:
 		layer.add_child(b)

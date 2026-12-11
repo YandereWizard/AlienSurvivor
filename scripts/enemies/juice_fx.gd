@@ -12,6 +12,7 @@ static var _inited: bool = false
 var phase: float = 0.0
 var bob_freq: float = 2.2
 var bob_amp: float = 1.6
+var cluster_jiggle: float = 0.0
 
 
 static func _boot() -> void:
@@ -50,3 +51,4 @@ func _push(vel: Vector2) -> void:
 	set_instance_shader_parameter("iridescence", 1.0)
 	set_instance_shader_parameter("refraction", 0.0 if _headless else 0.012)
 	set_instance_shader_parameter("use_screen", 0.0 if _headless else 1.0)
+	set_instance_shader_parameter("cluster_jiggle", cluster_jiggle)

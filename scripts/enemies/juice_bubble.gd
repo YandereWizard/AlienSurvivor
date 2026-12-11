@@ -3,19 +3,19 @@ extends CharacterBody2D
 ## One juice bubble with five nested fruit layers. Spawns as its outer layer;
 ## each pop reveals the next smaller/weaker fruit inside (Bloons-style).
 
-## 1 strawberry (core) … 5 plum (outer).
+## 1 strawberry (core) … 5 grapes (outer).
 const LAYER_HP: Array[float] = [0.0, 7.0, 9.0, 11.0, 13.0, 16.0]
 const LAYER_SPEED: Array[float] = [0.0, 82.0, 70.0, 58.0, 48.0, 40.0]
 const LAYER_XP: Array[int] = [0, 5, 6, 7, 8, 9]
 const LAYER_SCALE: Array[float] = [0.0, 0.72, 0.828, 0.952, 1.095, 1.259]
 const LAYER_BOB: Array[float] = [0.0, 7.0, 8.5, 10.0, 11.5, 13.0]
-const LAYER_NAME: Array[String] = ["", "strawberry", "blueberry", "lime", "lemon", "plum"]
+const LAYER_NAME: Array[String] = ["", "strawberry", "blueberry", "lime", "lemon", "grapes"]
 const TEX := {
 	1: "res://art/characters/juice_bubble/strawberry.png",
 	2: "res://art/characters/juice_bubble/blueberry.png",
 	3: "res://art/characters/juice_bubble/lime.png",
 	4: "res://art/characters/juice_bubble/lemon.png",
-	5: "res://art/characters/juice_bubble/plum.png",
+	5: "res://art/characters/juice_bubble/grapes.png",
 }
 const SHADOW := "res://art/vfx/shadow.png"
 
@@ -174,6 +174,10 @@ func _paint(spr: Sprite2D, layer: int, sc: float, alpha: float) -> void:
 	spr.scale = Vector2.ONE * sc
 	spr.modulate.a = alpha
 	spr.visible = true
+	if spr is JuiceFx:
+		var fx := spr as JuiceFx
+		fx.cluster_jiggle = 1.0 if clampi(layer, 1, 5) == 5 else 0.0
+		fx.bind_motion(Vector2.ZERO)
 
 
 func is_targetable() -> bool:

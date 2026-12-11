@@ -126,13 +126,13 @@ func _run() -> void:
 		"res://art/characters/juice_bubble/blueberry.png",
 		"res://art/characters/juice_bubble/lime.png",
 		"res://art/characters/juice_bubble/lemon.png",
-		"res://art/characters/juice_bubble/plum.png",
+		"res://art/characters/juice_bubble/grapes.png",
 		"res://audio/sfx/juice_pop.wav",
 		"res://audio/sfx/juice_fizz.wav",
-		"res://audio/sfx/juice_splat.wav",
+		"res://audio/sfx/juice_cluster.wav",
 		"res://data/enemies/juice_lime.tres",
 		"res://data/enemies/juice_lemon.tres",
-		"res://data/enemies/juice_plum.tres",
+		"res://data/enemies/juice_grape.tres",
 		"res://scenes/entities/juice_bubble.tscn",
 		"res://art/weapons/disintegrator/bolt_core.png",
 		"res://art/weapons/disintegrator/muzzle_0.png",
@@ -324,7 +324,7 @@ func _run() -> void:
 	_check(errors, l2 != null and l2.boss_bars == 2 and l2.boss_id == &"chicken" and l2.mid_boss_id == &"" and l2.mix_ids.has(&"rifle") and l2.mix_ids.has(&"juice_lemon") and l2.mix_ids.has(&"chick"), "level 2 Big Cluck 2-bar end boss, no mid")
 	_check(errors, is_equal_approx(l2.duration, 300.0) and l2.wave_times().size() == 2, "L2 5:00 + 2 big waves")
 	_check(errors, is_equal_approx(l2.wave_times()[0], 105.0) and is_equal_approx(l2.wave_times()[1], 210.0), "L2 waves at 1:45 / 3:30")
-	_check(errors, l3 != null and l3.boss_bars == 6 and l3.boss_id == &"betsy" and l3.show_police_cars and l3.mix_ids.has(&"juice_plum") and l3.mix_ids.has(&"chick"), "level 3 Betsy 6-bar + police + juice bubbles + chicks")
+	_check(errors, l3 != null and l3.boss_bars == 6 and l3.boss_id == &"betsy" and l3.show_police_cars and l3.mix_ids.has(&"juice_grape") and l3.mix_ids.has(&"chick"), "level 3 Betsy 6-bar + police + juice bubbles + chicks")
 	_check(errors, is_equal_approx(l3.duration, 330.0) and l3.wave_times().size() == 3, "L3 5:30 + 3 big waves")
 	_check(errors, is_equal_approx(l3.wave_times()[0], 82.0) and is_equal_approx(l3.wave_times()[1], 165.0) and is_equal_approx(l3.wave_times()[2], 247.0), "L3 waves at 1:22 / 2:45 / 4:07")
 	_check(errors, l1.max_alive >= 50 and l3.max_alive >= l2.max_alive, "alive caps scale with level")
@@ -467,19 +467,19 @@ func _run() -> void:
 	_check(errors, Tuning.data.farmer_intro_seconds >= 30.0 and Tuning.data.farmer_intro_seconds <= 45.0, "farmers held back ~30–45s")
 	_check(errors, Tuning.data.farmer_early_cap == 1, "0–1 farmers during intro")
 	_check(errors, Tuning.data.wave_start_count >= 6, "opening spawn is bubble-heavy")
-	_check(errors, AudioMgr.SFX.has(&"juice_pop") and AudioMgr.SFX.has(&"juice_fizz") and AudioMgr.SFX.has(&"juice_splat"), "juice pop sfx mapped")
+	_check(errors, AudioMgr.SFX.has(&"juice_pop") and AudioMgr.SFX.has(&"juice_fizz") and AudioMgr.SFX.has(&"juice_cluster"), "juice pop sfx mapped")
 	var b1d := load("res://data/enemies/juice_lime.tres") as EnemyData
 	var b2d := load("res://data/enemies/juice_lemon.tres") as EnemyData
-	var b3d := load("res://data/enemies/juice_plum.tres") as EnemyData
+	var b3d := load("res://data/enemies/juice_grape.tres") as EnemyData
 	_check(errors, b1d != null and b1d.bubble_layers == 3 and b1d.role == &"bubble", "juice_lime data (3 layers)")
 	_check(errors, b2d != null and b2d.bubble_layers == 4 and b2d.xp_value > b1d.xp_value, "juice_lemon nested + more XP")
-	_check(errors, b3d != null and b3d.bubble_layers == 5 and b3d.xp_value > b2d.xp_value and b3d.move_speed < b2d.move_speed, "juice_plum slowest outer + most XP")
+	_check(errors, b3d != null and b3d.bubble_layers == 5 and b3d.xp_value > b2d.xp_value and b3d.move_speed < b2d.move_speed, "juice_grape slowest outer + most XP")
 	_check(errors, b1d.xp_value == 7 and b2d.xp_value == 8 and b3d.xp_value == 9, "juice layer XP 7/8/9")
 	var bub := (load("res://scenes/entities/juice_bubble.tscn") as PackedScene).instantiate()
 	world.add_child(bub)
 	bub.configure(b3d, Callable())
-	_check(errors, bub.layers_left == 5, "5-layer juice bubble starts plum")
-	_check(errors, bub._radius < 13.0 and bub._radius > 7.0, "plum collision shrunk ~36%")
+	_check(errors, bub.layers_left == 5, "5-layer juice bubble starts grapes")
+	_check(errors, bub._radius < 13.0 and bub._radius > 7.0, "grape collision shrunk ~36%")
 	_check(errors, bub._visual != null and bub._visual.scale.x <= 0.55, "juice visual scale ~36% × layer")
 	bub.take_hit(999.0, Vector2.LEFT)
 	_check(errors, bub.layers_left == 4 and bub._iframes > 0.0 and not bub._dead, "outer pop shrinks with i-frames")
@@ -892,7 +892,7 @@ func _run() -> void:
 	var to := LevelCatalog.get_data(&"test_orbs")
 	_check(errors, tf != null and tf.test_level and tf.boss_id == &"betsy" and not tf.mix_ids.has(&"chick") and not tf.mix_ids.has(&"juice_lime"), "TEST farmers mix + Betsy")
 	_check(errors, tc != null and tc.test_level and tc.boss_id == &"chicken" and tc.mix_ids.size() == 1 and tc.mix_ids[0] == &"chick", "TEST chickens chick-only + Cluck")
-	_check(errors, to != null and to.test_level and to.boss_id == &"betsy" and to.mix_ids.has(&"juice_plum") and not to.mix_ids.has(&"farmer"), "TEST orbs juice-only + Betsy")
+	_check(errors, to != null and to.test_level and to.boss_id == &"betsy" and to.mix_ids.has(&"juice_grape") and not to.mix_ids.has(&"farmer"), "TEST orbs juice-only + Betsy")
 	_check(errors, Meta.is_level_open(&"test_farmers") and Meta.is_level_open(&"test_chickens") and Meta.is_level_open(&"test_orbs"), "TEST levels always unlocked")
 	_check(errors, is_equal_approx(l1.pink_unlock_at(), 63.0) and is_equal_approx(l1.gold_unlock_at(), 94.0), "L1 pink/gold unlock 1:03 / 1:34")
 	_check(errors, is_equal_approx(l2.pink_unlock_at(), 0.0) and is_equal_approx(l2.gold_unlock_at(), 105.0), "L2 pink from start, gold 1:45")

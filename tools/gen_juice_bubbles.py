@@ -127,13 +127,11 @@ def sd_lime(u: float, v: float) -> float:
     return sd_ellipse(u, v, 0.78, 0.92)
 
 
-def sd_plum(u: float, v: float) -> float:
-    # Teardrop: wide round bottom, pointed top (screen -y).
-    t = (v + 1.0) * 0.5  # 0 top, 1 bottom
-    rx = 0.38 + 0.50 * t * t
-    ry = 0.96
-    cy = 0.08
-    return sd_ellipse(u, v - cy, rx, ry)
+def sd_bunch(u: float, v: float) -> float:
+    # Fallback silhouette for the grape cluster (rounded triangle).
+    t = (v + 1.05) * 0.5
+    rx = 0.28 + 0.62 * t * t
+    return sd_ellipse(u, v - 0.06, rx, 0.96)
 
 
 def sd_blueberry(u: float, v: float) -> float:
@@ -160,7 +158,7 @@ def body_sd(kind: str, u: float, v: float) -> float:
         return sd_lime(u, v)
     if kind == "lemon":
         return sd_lemon(u, v)
-    return sd_plum(u, v)
+    return sd_bunch(u, v)
 
 
 def paint_jelly(kind: str, base: tuple, extra_hi: tuple) -> Image.Image:
@@ -256,15 +254,70 @@ def add_stem(im: Image.Image, x: int, y: int, nub: bool) -> Image.Image:
     return outline_navy(im, 1)
 
 
-def add_plum_crease(im: Image.Image) -> Image.Image:
-    # Soft groove, not a hard black stroke.
-    for y in range(26, 108):
-        for dx, col in ((-2, (230, 180, 240, 50)), (0, (88, 36, 110, 70)), (1, (64, 24, 88, 55))):
-            x = 64 + dx
-            cur = im.getpixel((x, y))
-            if cur[3] > 40:
-                put(im, x, y, col)
-    return im
+def paint_one_grape(im: Image.Image, gx: float, gy: float, r: float, base: tuple) -> None:
+    iw, ih = im.size
+    x0 = max(0, int(gx - r - 3))
+    x1 = min(iw - 1, int(gx + r + 3))
+    y0 = max(0, int(gy - r - 3))
+    y1 = min(ih - 1, int(gy + r + 3))
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            u = (x - gx) / r
+            v = (y - gy) / r
+            d = math.hypot(u, v) - 1.0
+            if d > 0.08:
+                continue
+            edge = max(0.0, min(1.0, -d / 0.22))
+            col = jelly_shade(base, u, v, edge)
+            put(im, x, y, col)
+    hx, hy = gx - r * 0.32, gy - r * 0.36
+    hs = max(3, int(r * 0.45))
+    for y in range(max(0, int(hy - hs)), min(ih, int(hy + hs + 1))):
+        for x in range(max(0, int(hx - hs)), min(iw, int(hx + hs + 1))):
+            u = (x - hx) / max(1.0, r * 0.28)
+            v = (y - hy) / max(1.0, r * 0.22)
+            d2 = u * u + v * v
+            if d2 < 1.0 and im.getpixel((x, y))[3] > 40:
+                put(im, x, y, (255, 255, 255, int((1.0 - d2) * 190)))
+
+
+def draw_grapes() -> Image.Image:
+    """Rounded-triangle bunch of glossy purple grape bubbles + a little stem."""
+    im = blank()
+    base = (132, 48, 168, 220)
+    # Back-to-front so overlaps read as a cluster. (x, y, radius)
+    grapes = [
+        (40, 78, 11.5),
+        (88, 78, 11.2),
+        (50, 96, 12.0),
+        (74, 96, 12.2),
+        (42, 62, 12.0),
+        (86, 62, 12.0),
+        (64, 84, 13.0),
+        (52, 48, 12.0),
+        (76, 48, 12.0),
+        (64, 62, 12.5),
+        (64, 34, 11.5),
+        (54, 72, 10.5),
+        (74, 72, 10.5),
+    ]
+    for gx, gy, r in grapes:
+        paint_one_grape(im, gx, gy, r, base)
+    # stem + tiny leaf at the peak
+    d = ImageDraw.Draw(im)
+    wood = (86, 140, 62, 255)
+    wood_d = (52, 92, 40, 255)
+    d.polygon([(62, 28), (66, 28), (65, 14), (62, 12)], fill=wood)
+    d.ellipse((60, 8, 68, 16), fill=wood_d)
+    d.polygon([(66, 14), (80, 10), (78, 18), (66, 18)], fill=(62, 168, 78, 240))
+    d.line((66, 16, 78, 12), fill=wood_d)
+    return outline_navy(im, 2)
+
+
+def glyph_grape() -> Image.Image:
+    im = blank(16, 16)
+    paint_one_grape(im, 8.0, 8.5, 6.2, (132, 48, 168, 255))
+    return outline_navy(im, 1)
 
 
 def draw_fruit(kind: str) -> Image.Image:
@@ -273,13 +326,14 @@ def draw_fruit(kind: str) -> Image.Image:
         "blueberry": ((48, 78, 186, 210), (170, 200, 255, 45)),
         "lime": ((92, 196, 62, 210), (210, 255, 150, 45)),
         "lemon": ((244, 214, 48, 215), (255, 255, 190, 50)),
-        "plum": ((148, 58, 176, 215), (230, 170, 255, 45)),
+        "grapes": ((132, 48, 168, 220), (230, 170, 255, 45)),
     }
+    if kind == "grapes":
+        return draw_grapes()
     base, hi = pal[kind]
     im = paint_jelly(kind, base, hi)
     if kind == "strawberry":
         im = add_calyx_strawberry(im)
-        # tiny yellow seeds
         d = ImageDraw.Draw(im)
         for sx, sy in ((54, 58), (72, 62), (60, 78), (70, 86), (50, 70), (64, 96)):
             d.ellipse((sx, sy, sx + 3, sy + 2), fill=(255, 214, 110, 180))
@@ -289,9 +343,6 @@ def draw_fruit(kind: str) -> Image.Image:
         im = add_stem(im, 64, 22, True)
     elif kind == "lemon":
         im = add_stem(im, 64, 28, False)
-    else:
-        im = add_plum_crease(im)
-        im = add_stem(im, 64, 18, True)
     return im
 
 
@@ -343,7 +394,7 @@ def glyph_puddle() -> Image.Image:
 
 
 def sheet(fruits: dict[str, Image.Image]) -> Image.Image:
-    order = ["strawberry", "blueberry", "lime", "lemon", "plum"]
+    order = ["strawberry", "blueberry", "lime", "lemon", "grapes"]
     gap = 8
     sw = W * 5 + gap * 6
     sh = W + gap * 2
@@ -365,7 +416,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     VFX.mkdir(parents=True, exist_ok=True)
     ART.mkdir(parents=True, exist_ok=True)
-    fruits = {k: draw_fruit(k) for k in ("strawberry", "blueberry", "lime", "lemon", "plum")}
+    fruits = {k: draw_fruit(k) for k in ("strawberry", "blueberry", "lime", "lemon", "grapes")}
     for k, im in fruits.items():
         save(im, OUT / f"{k}.png")
     sh = sheet(fruits)
@@ -381,6 +432,7 @@ def main() -> None:
     save(glyph_zest((255, 230, 80, 255)), VFX / "zest_lemon.png")
     save(glyph_spark(), VFX / "spark.png")
     save(glyph_berry(), VFX / "berry.png")
+    save(glyph_grape(), VFX / "grape.png")
     save(glyph_puddle(), VFX / "puddle.png")
 
 

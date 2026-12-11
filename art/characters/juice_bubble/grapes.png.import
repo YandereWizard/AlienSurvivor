@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dkb8xai8l5y31"
-path="res://.godot/imported/plum.png-eb90c766929346478fa369dfb355252d.ctex"
+uid="uid://cwnin0ge4o7rn"
+path="res://.godot/imported/grapes.png-8118b3937b6333ba0c283cc0781140b2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/characters/juice_bubble/plum.png"
-dest_files=["res://.godot/imported/plum.png-eb90c766929346478fa369dfb355252d.ctex"]
+source_file="res://art/characters/juice_bubble/grapes.png"
+dest_files=["res://.godot/imported/grapes.png-8118b3937b6333ba0c283cc0781140b2.ctex"]
 
 [params]
 

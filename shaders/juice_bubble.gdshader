@@ -11,6 +11,7 @@ instance uniform float bob_amp = 1.6;
 instance uniform float iridescence = 1.0;
 instance uniform float refraction = 0.012;
 instance uniform float use_screen = 1.0;
+instance uniform float cluster_jiggle = 0.0;
 
 float hash21(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -34,17 +35,27 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 jelly = texture(TEXTURE, UV);
+	vec2 uv = UV;
+	if (cluster_jiggle > 0.5) {
+		// Cheap per-grape wobble: cell-hash so each berry in the bunch drifts off-rhythm.
+		vec2 cell = floor(UV * vec2(5.4, 6.2));
+		float id = hash21(cell + vec2(phase, 1.7));
+		uv += vec2(
+			sin(TIME * (3.1 + id * 2.2) + id * 12.0),
+			cos(TIME * (2.3 + id * 1.7) + id * 8.0)
+		) * 0.0075;
+	}
+	vec4 jelly = texture(TEXTURE, uv);
 	vec3 rgb = jelly.rgb;
 	float alpha = jelly.a;
 	if (jelly.a >= 0.02) {
-		vec2 centered = UV - vec2(0.5);
+		vec2 centered = uv - vec2(0.5);
 		float dist = length(centered * vec2(1.0, 1.05));
 		float rim = smoothstep(0.28, 0.52, dist);
 		float inner = 1.0 - rim;
 
-		float n = noise(UV * 7.0 + vec2(TIME * 0.35 + phase, TIME * 0.22));
-		float n2 = noise(UV * 13.0 - vec2(TIME * 0.55, phase * 0.4));
+		float n = noise(uv * 7.0 + vec2(TIME * 0.35 + phase, TIME * 0.22));
+		float n2 = noise(uv * 13.0 - vec2(TIME * 0.55, phase * 0.4));
 		vec2 wob = vec2(n - 0.5, n2 - 0.5);
 		vec2 vel = clamp(velocity * 0.004, vec2(-0.4), vec2(0.4));
 
