@@ -130,6 +130,8 @@ func _run() -> void:
 		"res://audio/sfx/juice_pop.wav",
 		"res://audio/sfx/juice_fizz.wav",
 		"res://audio/sfx/juice_cluster.wav",
+		"res://data/enemies/juice_strawberry.tres",
+		"res://data/enemies/juice_blueberry.tres",
 		"res://data/enemies/juice_lime.tres",
 		"res://data/enemies/juice_lemon.tres",
 		"res://data/enemies/juice_grape.tres",
@@ -316,7 +318,7 @@ func _run() -> void:
 	var l1 := LevelCatalog.get_data(&"level_1")
 	var l2 := LevelCatalog.get_data(&"level_2")
 	var l3 := LevelCatalog.get_data(&"level_3")
-	_check(errors, l1 != null and l1.boss_bars == 2 and l1.boss_id == &"betsy" and l1.mid_boss_id == &"chicken" and l1.mix_ids.has(&"farmer") and l1.mix_ids.has(&"juice_lime") and l1.mix_ids.has(&"chick"), "level 1 end Betsy + TESTING mid Cluck + mix")
+	_check(errors, l1 != null and l1.boss_bars == 2 and l1.boss_id == &"betsy" and l1.mid_boss_id == &"chicken" and l1.mix_ids.has(&"farmer") and l1.mix_ids.has(&"juice_strawberry") and l1.mix_ids.has(&"juice_lime") and l1.mix_ids.has(&"chick"), "level 1 end Betsy + TESTING mid Cluck + mix")
 	_check(errors, is_equal_approx(l1.mid_boss_at(), 135.0), "L1 Big Cluck at the 2:15 wave mark")
 	_check(errors, l1.arena_size >= 11000.0 and l1.music_id == &"level_1", "level 1 huge map + DFS music")
 	_check(errors, is_equal_approx(l1.duration, 270.0) and l1.wave_times().size() == 1, "L1 4:30 + 1 big wave")
@@ -468,13 +470,17 @@ func _run() -> void:
 	_check(errors, Tuning.data.farmer_early_cap == 1, "0–1 farmers during intro")
 	_check(errors, Tuning.data.wave_start_count >= 6, "opening spawn is bubble-heavy")
 	_check(errors, AudioMgr.SFX.has(&"juice_pop") and AudioMgr.SFX.has(&"juice_fizz") and AudioMgr.SFX.has(&"juice_cluster"), "juice pop sfx mapped")
+	var b0d := load("res://data/enemies/juice_strawberry.tres") as EnemyData
+	var bbd := load("res://data/enemies/juice_blueberry.tres") as EnemyData
 	var b1d := load("res://data/enemies/juice_lime.tres") as EnemyData
 	var b2d := load("res://data/enemies/juice_lemon.tres") as EnemyData
 	var b3d := load("res://data/enemies/juice_grape.tres") as EnemyData
+	_check(errors, b0d != null and b0d.bubble_layers == 1 and b0d.xp_value == 5, "juice_strawberry data (1 layer, 5 XP)")
+	_check(errors, bbd != null and bbd.bubble_layers == 2 and bbd.xp_value == 11, "juice_blueberry data (2 layers, 11 XP)")
 	_check(errors, b1d != null and b1d.bubble_layers == 3 and b1d.role == &"bubble", "juice_lime data (3 layers)")
 	_check(errors, b2d != null and b2d.bubble_layers == 4 and b2d.xp_value > b1d.xp_value, "juice_lemon nested + more XP")
 	_check(errors, b3d != null and b3d.bubble_layers == 5 and b3d.xp_value > b2d.xp_value and b3d.move_speed < b2d.move_speed, "juice_grape slowest outer + most XP")
-	_check(errors, b1d.xp_value == 18 and b2d.xp_value == 26 and b3d.xp_value == 35, "juice core XP 18/26/35 by spawn tier")
+	_check(errors, b0d.xp_value == 5 and bbd.xp_value == 11 and b1d.xp_value == 18 and b2d.xp_value == 26 and b3d.xp_value == 35, "juice core XP 5/11/18/26/35 by spawn tier")
 	var bub := (load("res://scenes/entities/juice_bubble.tscn") as PackedScene).instantiate()
 	world.add_child(bub)
 	bub.configure(b3d, Callable())
@@ -892,12 +898,12 @@ func _run() -> void:
 	var to := LevelCatalog.get_data(&"test_orbs")
 	_check(errors, tf != null and tf.test_level and tf.boss_id == &"betsy" and not tf.mix_ids.has(&"chick") and not tf.mix_ids.has(&"juice_lime"), "TEST farmers mix + Betsy")
 	_check(errors, tc != null and tc.test_level and tc.boss_id == &"chicken" and tc.mix_ids.size() == 1 and tc.mix_ids[0] == &"chick", "TEST chickens chick-only + Cluck")
-	_check(errors, to != null and to.test_level and to.boss_id == &"betsy" and to.mix_ids.has(&"juice_grape") and not to.mix_ids.has(&"farmer"), "TEST orbs juice-only + Betsy")
+	_check(errors, to != null and to.test_level and to.boss_id == &"betsy" and to.mix_ids.has(&"juice_strawberry") and to.mix_ids.has(&"juice_grape") and not to.mix_ids.has(&"farmer"), "TEST orbs juice-only + Betsy")
 	_check(errors, Meta.is_level_open(&"test_farmers") and Meta.is_level_open(&"test_chickens") and Meta.is_level_open(&"test_orbs"), "TEST levels always unlocked")
-	_check(errors, is_equal_approx(l1.pink_unlock_at(), 63.0) and is_equal_approx(l1.gold_unlock_at(), 94.0), "L1 pink/gold unlock 1:03 / 1:34")
-	_check(errors, is_equal_approx(l2.pink_unlock_at(), 0.0) and is_equal_approx(l2.gold_unlock_at(), 105.0), "L2 pink from start, gold 1:45")
-	_check(errors, is_equal_approx(l3.pink_unlock_at(), 0.0) and is_equal_approx(l3.gold_unlock_at(), 0.0), "L3 pink/gold from start")
-	_check(errors, is_equal_approx(to.pink_unlock_at(), 69.0) and is_equal_approx(to.gold_unlock_at(), 105.0), "orbs test pink 1:09 / gold 1:45")
+	_check(errors, is_equal_approx(l1.blueberry_unlock_at(), 24.0) and is_equal_approx(l1.lime_unlock_at(), 60.0) and is_equal_approx(l1.pink_unlock_at(), 110.0) and is_equal_approx(l1.gold_unlock_at(), 175.0), "L1 juice unlocks 0:24 / 1:00 / 1:50 / 2:55")
+	_check(errors, is_equal_approx(l2.blueberry_unlock_at(), 0.0) and is_equal_approx(l2.lime_unlock_at(), 36.0) and is_equal_approx(l2.pink_unlock_at(), 90.0) and is_equal_approx(l2.gold_unlock_at(), 150.0), "L2 juice unlocks 0:00 / 0:36 / 1:30 / 2:30")
+	_check(errors, is_equal_approx(l3.blueberry_unlock_at(), 0.0) and is_equal_approx(l3.lime_unlock_at(), 0.0) and is_equal_approx(l3.pink_unlock_at(), 0.0) and is_equal_approx(l3.gold_unlock_at(), 0.0), "L3 all juice tiers from start")
+	_check(errors, is_equal_approx(to.blueberry_unlock_at(), 30.0) and is_equal_approx(to.lime_unlock_at(), 60.0) and is_equal_approx(to.pink_unlock_at(), 90.0) and is_equal_approx(to.gold_unlock_at(), 135.0), "orbs juice unlocks 0:30 / 1:00 / 1:30 / 2:15")
 	var title_menu := FileAccess.get_file_as_string("res://scenes/ui/title.tscn")
 	_check(errors, title_menu.find("TEST  ·  FARMERS") >= 0 and title_menu.find("TEST  ·  ORBS") >= 0, "title has TEST row")
 	_check(errors, FileAccess.get_file_as_string("res://scripts/player/arsenal.gd").find("top_level = true") >= 0, "probe drones are world-space (top_level)")

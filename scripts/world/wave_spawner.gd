@@ -13,6 +13,8 @@ const ENEMY_PATHS := {
 	&"police": "res://data/enemies/police.tres",
 	&"police_sg": "res://data/enemies/police_sg.tres",
 	&"police_tall": "res://data/enemies/police_tall.tres",
+	&"juice_strawberry": "res://data/enemies/juice_strawberry.tres",
+	&"juice_blueberry": "res://data/enemies/juice_blueberry.tres",
 	&"juice_lime": "res://data/enemies/juice_lime.tres",
 	&"juice_lemon": "res://data/enemies/juice_lemon.tres",
 	&"juice_grape": "res://data/enemies/juice_grape.tres",

@@ -20,6 +20,7 @@ func _go() -> void:
 
 	_chain(errors, world)
 	_xp_payout(errors, world)
+	_spawn_ladder(errors, world)
 	_sounds(errors, world)
 	await _freed_mid_pop(errors, world)
 	_no_old_bubbles(errors)
@@ -43,13 +44,14 @@ func _ok(errors: PackedStringArray, cond: bool, msg: String) -> void:
 
 
 func _spawn(world: Node, layers: int) -> JuiceBubble:
-	var d: EnemyData
-	if layers >= 5:
-		d = load("res://data/enemies/juice_grape.tres") as EnemyData
-	elif layers == 4:
-		d = load("res://data/enemies/juice_lemon.tres") as EnemyData
-	else:
-		d = load("res://data/enemies/juice_lime.tres") as EnemyData
+	var paths := {
+		1: "res://data/enemies/juice_strawberry.tres",
+		2: "res://data/enemies/juice_blueberry.tres",
+		3: "res://data/enemies/juice_lime.tres",
+		4: "res://data/enemies/juice_lemon.tres",
+		5: "res://data/enemies/juice_grape.tres",
+	}
+	var d := load(paths[clampi(layers, 1, 5)]) as EnemyData
 	var b := (load("res://scenes/entities/juice_bubble.tscn") as PackedScene).instantiate() as JuiceBubble
 	world.add_child(b)
 	b.configure(d, Callable())
@@ -154,6 +156,77 @@ func _xp_payout(errors: PackedStringArray, world: Node) -> void:
 		if is_instance_valid(b):
 			b.queue_free()
 	_ok(errors, int(got[5]) > int(got[4]) and int(got[4]) > int(got[3]), "measured grape XP > lemon XP > lime XP")
+
+
+func _juice_w(lv: LevelData, id: StringName) -> float:
+	var i := lv.mix_ids.find(id)
+	if i < 0 or i >= lv.mix_weights.size():
+		return 0.0
+	return lv.mix_weights[i]
+
+
+func _juice_share(lv: LevelData) -> float:
+	var t := 0.0
+	for id in lv.mix_ids:
+		if lv.mix_kind(id) == &"bubble":
+			t += _juice_w(lv, id)
+	return t
+
+
+func _spawn_ladder(errors: PackedStringArray, world: Node) -> void:
+	var straw_d := load("res://data/enemies/juice_strawberry.tres") as EnemyData
+	var blue_d := load("res://data/enemies/juice_blueberry.tres") as EnemyData
+	_ok(errors, straw_d != null and straw_d.bubble_layers == 1 and straw_d.xp_value == 5, "juice_strawberry data layers=1 XP=5")
+	_ok(errors, blue_d != null and blue_d.bubble_layers == 2 and blue_d.xp_value == 11, "juice_blueberry data layers=2 XP=11")
+	var straw := _spawn(world, 1)
+	_ok(errors, straw.layers_left == 1 and straw.spawn_layers == 1 and straw.layer_key() == "strawberry", "direct strawberry spawn")
+	straw.queue_free()
+	var blue := _spawn(world, 2)
+	_ok(errors, blue.layers_left == 2 and blue.spawn_layers == 2 and blue.layer_key() == "blueberry", "direct blueberry spawn")
+	blue.queue_free()
+	var src := FileAccess.get_file_as_string("res://scripts/world/wave_spawner.gd")
+	_ok(errors, src.find("&\"juice_strawberry\"") >= 0 and src.find("&\"juice_blueberry\"") >= 0, "ENEMY_PATHS registers strawberry + blueberry")
+	var l1 := LevelCatalog.get_data(&"level_1")
+	var l2 := LevelCatalog.get_data(&"level_2")
+	var l3 := LevelCatalog.get_data(&"level_3")
+	var to := LevelCatalog.get_data(&"test_orbs")
+	for lv in [l1, l2, l3, to]:
+		if lv == null:
+			_ok(errors, false, "missing level data")
+			return
+		for id in [&"juice_strawberry", &"juice_blueberry", &"juice_lime", &"juice_lemon", &"juice_grape"]:
+			_ok(errors, lv.mix_ids.has(id), "%s mix has %s" % [lv.id, id])
+	_ok(errors, is_equal_approx(_juice_share(l1), 0.34), "L1 bubble share 0.34")
+	_ok(errors, is_equal_approx(_juice_share(l2), 0.28), "L2 bubble share 0.28")
+	_ok(errors, is_equal_approx(_juice_share(l3), 0.34), "L3 bubble share 0.34")
+	_ok(errors, _juice_w(l1, &"juice_strawberry") > _juice_w(l1, &"juice_blueberry") and _juice_w(l1, &"juice_blueberry") > _juice_w(l1, &"juice_lime"), "L1 weights step down strawberry → grape")
+	_ok(errors, _juice_w(l3, &"juice_grape") > _juice_w(l3, &"juice_strawberry") and _juice_w(l3, &"juice_grape") > _juice_w(l1, &"juice_grape"), "L3 weights higher tiers more than L1")
+	_ok(errors, is_equal_approx(l1.blueberry_unlock_at(), 24.0) and is_equal_approx(l1.lime_unlock_at(), 60.0), "L1 blueberry 0:24 / lime 1:00")
+	_ok(errors, is_equal_approx(l1.lemon_unlock_at(), 110.0) and is_equal_approx(l1.grape_unlock_at(), 175.0), "L1 lemon 1:50 / grape 2:55")
+	_ok(errors, is_equal_approx(l2.blueberry_unlock_at(), 0.0) and is_equal_approx(l2.lime_unlock_at(), 36.0), "L2 strawberry+blueberry from start, lime 0:36")
+	_ok(errors, is_equal_approx(l2.lemon_unlock_at(), 90.0) and is_equal_approx(l2.grape_unlock_at(), 150.0), "L2 lemon 1:30 / grape 2:30")
+	_ok(errors, is_equal_approx(l3.blueberry_unlock_at(), 0.0) and is_equal_approx(l3.lime_unlock_at(), 0.0) and is_equal_approx(l3.grape_unlock_at(), 0.0), "L3 all juice tiers from 0:00")
+	_ok(errors, is_equal_approx(to.blueberry_unlock_at(), 30.0) and is_equal_approx(to.lime_unlock_at(), 60.0), "orbs blueberry 0:30 / lime 1:00")
+	_ok(errors, is_equal_approx(to.lemon_unlock_at(), 90.0) and is_equal_approx(to.grape_unlock_at(), 135.0), "orbs lemon 1:30 / grape 2:15")
+	_ok(errors, is_equal_approx(l1._bubble_tier_gate(&"juice_strawberry", 0.0, 55.0), 1.0), "L1 strawberry open at 0:00")
+	_ok(errors, is_equal_approx(l1._bubble_tier_gate(&"juice_blueberry", 0.0, 55.0), 0.0), "L1 blueberry gated at 0:00")
+	_ok(errors, is_equal_approx(l1._bubble_tier_gate(&"juice_grape", 0.0, 55.0), 0.0), "L1 grape gated at 0:00")
+	_ok(errors, l1._bubble_tier_gate(&"juice_grape", 220.0, 55.0) > 0.9, "L1 grape open by 3:40")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var early: Dictionary = {}
+	for i in 80:
+		var id: StringName = l1.pick_enemy_id(rng, 0.0, 0, 0.0, 0)
+		early[id] = int(early.get(id, 0)) + 1
+	_ok(errors, int(early.get(&"juice_strawberry", 0)) > 0, "L1 t=0 can spawn strawberry")
+	_ok(errors, int(early.get(&"juice_blueberry", 0)) == 0 and int(early.get(&"juice_lime", 0)) == 0, "L1 t=0 does not spawn blueberry/lime")
+	_ok(errors, int(early.get(&"juice_lemon", 0)) == 0 and int(early.get(&"juice_grape", 0)) == 0, "L1 t=0 does not spawn lemon/grape")
+	rng.seed = 3
+	_ok(errors, l1._bump_bubble(&"juice_strawberry", rng, 1.0, 0.0) == &"juice_strawberry", "elite bump blocked while blueberry locked")
+	_ok(errors, l1._bump_bubble(&"juice_strawberry", rng, 1.0, 40.0) == &"juice_blueberry", "elite bump strawberry → blueberry once unlocked")
+	_ok(errors, l1._bump_bubble(&"juice_lime", rng, 1.0, 200.0) == &"juice_lemon", "elite bump lime → lemon")
+	_ok(errors, l1._bump_bubble(&"juice_lemon", rng, 1.0, 200.0) == &"juice_grape", "elite bump lemon → grape")
+	_ok(errors, l1._bump_bubble(&"juice_grape", rng, 1.0, 200.0) == &"juice_grape", "grape is the top of the ladder")
 
 
 func _sounds(errors: PackedStringArray, world: Node) -> void:
