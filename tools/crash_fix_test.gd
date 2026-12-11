@@ -56,10 +56,10 @@ func _plow_pass(entities: Node2D, level_id: StringName, label: String) -> void:
 	entities.add_child(boss)
 	boss.global_position = Vector2.ZERO
 	boss._dir = Vector2.RIGHT
-	var b1 := load("res://data/enemies/bubble_1.tres") as EnemyData
-	var bubbles: Array[Bubble] = []
+	var b1 := load("res://data/enemies/juice_lime.tres") as EnemyData
+	var bubbles: Array[JuiceBubble] = []
 	for i in 3:
-		var bub := (load("res://scenes/entities/bubble.tscn") as PackedScene).instantiate() as Bubble
+		var bub := (load("res://scenes/entities/juice_bubble.tscn") as PackedScene).instantiate() as JuiceBubble
 		entities.add_child(bub)
 		bub.configure(b1, Callable())
 		bub.global_position = Vector2(24.0 + float(i) * 8.0, float(i - 1) * 10.0)
@@ -144,8 +144,8 @@ func _hatch_pass(entities: Node2D, projectiles: Node2D) -> void:
 
 
 func _grenade_pass(entities: Node2D) -> void:
-	var b1 := load("res://data/enemies/bubble_1.tres") as EnemyData
-	var bub := (load("res://scenes/entities/bubble.tscn") as PackedScene).instantiate() as Bubble
+	var b1 := load("res://data/enemies/juice_lime.tres") as EnemyData
+	var bub := (load("res://scenes/entities/juice_bubble.tscn") as PackedScene).instantiate() as JuiceBubble
 	entities.add_child(bub)
 	bub.configure(b1, Callable())
 	bub.global_position = Vector2(40, 40)

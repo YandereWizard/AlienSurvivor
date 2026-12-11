@@ -13,13 +13,15 @@ const ENEMY_PATHS := {
 	&"police": "res://data/enemies/police.tres",
 	&"police_sg": "res://data/enemies/police_sg.tres",
 	&"police_tall": "res://data/enemies/police_tall.tres",
-	&"bubble_1": "res://data/enemies/bubble_1.tres",
-	&"bubble_2": "res://data/enemies/bubble_2.tres",
-	&"bubble_3": "res://data/enemies/bubble_3.tres",
+	&"juice_strawberry": "res://data/enemies/juice_strawberry.tres",
+	&"juice_blueberry": "res://data/enemies/juice_blueberry.tres",
+	&"juice_lime": "res://data/enemies/juice_lime.tres",
+	&"juice_lemon": "res://data/enemies/juice_lemon.tres",
+	&"juice_grape": "res://data/enemies/juice_grape.tres",
 	&"chick": "res://data/enemies/chick.tres",
 }
 const FARMER_SCENE := "res://scenes/entities/farmer.tscn"
-const BUBBLE_SCENE := "res://scenes/entities/bubble.tscn"
+const BUBBLE_SCENE := "res://scenes/entities/juice_bubble.tscn"
 const CHICK_SCENE := "res://scenes/entities/chick.tscn"
 const BOSS_SCENE := "res://scenes/entities/tractor_boss.tscn"
 const CHICKEN_BOSS_SCENE := "res://scenes/entities/chicken_boss.tscn"
@@ -27,6 +29,10 @@ const BossRing := preload("res://scripts/world/boss_arena.gd")
 const VIEW_MARGIN := 96.0
 const SPAWN_BAND := 88.0
 const SPAWN_TRIES := 10
+# TEMPORARY TEST CODE — remove/set false after playtesting to restore normal progression only.
+# When true, L1 / L2 / L3 / TEST Orbs spawn one of each juice tier in a visible row at 0:00.
+# Does NOT change mix weights or time-gates. test_farmers / test_chickens are excluded.
+const TEMP_TEST_SPAWN_ALL_JUICE_TIERS := true
 
 var entity_layer: Node2D
 var director: SpawnDirector = SpawnDirector.new()
@@ -72,6 +78,10 @@ func begin(p_layer: Node2D) -> void:
 	director.reset()
 	_prepare_waves()
 	call_deferred("spawn_wave", Tuning.data.wave_start_count)
+	# TEMPORARY TEST CODE — remove/set false after playtesting to restore normal progression only.
+	# Headless suites skip the row so PROBE_SPAWN / DISC_ORBIT keep a clean field; windowed playtests still get it.
+	if TEMP_TEST_SPAWN_ALL_JUICE_TIERS and DisplayServer.get_name() != "headless":
+		call_deferred("_temp_spawn_all_juice_tiers")
 
 
 func _prepare_waves() -> void:
@@ -208,6 +218,42 @@ func spawn_wave(count: int) -> void:
 		spawn_one()
 
 
+# TEMPORARY TEST CODE — remove/set false after playtesting to restore normal progression only.
+func _temp_spawn_all_juice_tiers() -> void:
+	if not TEMP_TEST_SPAWN_ALL_JUICE_TIERS:
+		return
+	if entity_layer == null:
+		return
+	var lv := Game.current_level
+	if lv == null:
+		return
+	var id: StringName = lv.id
+	if id != &"level_1" and id != &"level_2" and id != &"level_3" and id != &"test_orbs":
+		return
+	var origin := Game.player.global_position if Game.player else Vector2.ZERO
+	var ids: Array[StringName] = [
+		&"juice_strawberry",
+		&"juice_blueberry",
+		&"juice_lime",
+		&"juice_lemon",
+		&"juice_grape",
+	]
+	# Horizontal row just above the player: on-screen at 1.35× zoom, outside Pebble's touch range.
+	var spacing := 52.0
+	var start_x := -spacing * 2.0
+	for i in ids.size():
+		var n := spawn_named(ids[i], -1)
+		if n == null:
+			continue
+		n.global_position = origin + Vector2(start_x + float(i) * spacing, -96.0)
+		if n is JuiceBubble:
+			var b := n as JuiceBubble
+			b.velocity = Vector2.ZERO
+			b._drift = Vector2.ZERO
+			b._knock = Vector2.ZERO
+			b._touch_cd = 0.8
+
+
 func spawn_named(id: StringName, side: int = -1) -> Node2D:
 	return _spawn_id(id, side, true)
 
@@ -227,7 +273,7 @@ func _spawn_id(id: StringName, side: int, surge: bool) -> Node2D:
 	if not surge and _alive >= cap:
 		return null
 	var data := _enemy_data(id)
-	if data and (data.role == &"bubble" or String(id).begins_with("bubble")):
+	if data and (data.role == &"bubble" or String(id).begins_with("bubble") or String(id).begins_with("juice")):
 		return _spawn_bubble(data, side)
 	if data and (data.role == &"chick" or id == &"chick"):
 		return _spawn_chick(data, side)

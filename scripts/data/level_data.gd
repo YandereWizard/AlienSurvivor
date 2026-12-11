@@ -37,8 +37,11 @@ extends Resource
 @export var test_level: bool = false
 ## `-1` uses Tuning.chick_alive_cap. Chicken-only tests raise this so chicks can fill the map.
 @export var chick_cap_override: int = -1
-## Seconds until pink (bubble_2) / gold (bubble_3) may spawn. `< 0` uses duration×0.23 / 0.35
-## (30% earlier than the old duration/3 and duration/2 unlocks). `0` = from the start.
+## Seconds until blueberry / lime / lemon / grape may spawn. Strawberry is always 0:00.
+## `< 0` uses duration×0.08 / 0.16 / 0.23 / 0.35. `0` = from the start.
+## `bubble_2_intro` / `bubble_3_intro` remain lemon / grape (legacy pink/gold names).
+@export var bubble_blueberry_intro: float = -1.0
+@export var bubble_lime_intro: float = -1.0
 @export var bubble_2_intro: float = -1.0
 @export var bubble_3_intro: float = -1.0
 
@@ -67,7 +70,7 @@ func wave_times() -> PackedFloat32Array:
 
 func mix_kind(id: StringName) -> StringName:
 	var s := String(id)
-	if s.begins_with("bubble"):
+	if s.begins_with("bubble") or s.begins_with("juice"):
 		return &"bubble"
 	if s.begins_with("police"):
 		return &"police"
@@ -83,6 +86,18 @@ func is_human(id: StringName) -> bool:
 	return k != &"bubble" and k != &"chick"
 
 
+func blueberry_unlock_at() -> float:
+	if bubble_blueberry_intro >= 0.0:
+		return bubble_blueberry_intro
+	return duration * 0.08
+
+
+func lime_unlock_at() -> float:
+	if bubble_lime_intro >= 0.0:
+		return bubble_lime_intro
+	return duration * 0.16
+
+
 func pink_unlock_at() -> float:
 	if bubble_2_intro >= 0.0:
 		return bubble_2_intro
@@ -93,6 +108,26 @@ func gold_unlock_at() -> float:
 	if bubble_3_intro >= 0.0:
 		return bubble_3_intro
 	return duration * 0.35
+
+
+func lemon_unlock_at() -> float:
+	return pink_unlock_at()
+
+
+func grape_unlock_at() -> float:
+	return gold_unlock_at()
+
+
+func bubble_unlock_at(id: StringName) -> float:
+	if id == &"juice_blueberry":
+		return blueberry_unlock_at()
+	if id == &"juice_lime":
+		return lime_unlock_at()
+	if id == &"juice_lemon":
+		return lemon_unlock_at()
+	if id == &"juice_grape":
+		return grape_unlock_at()
+	return 0.0
 
 
 func _phase_mult(id: StringName, elapsed: float) -> float:
@@ -131,13 +166,7 @@ func _phase_mult(id: StringName, elapsed: float) -> float:
 
 
 func _bubble_tier_gate(id: StringName, elapsed: float, fade: float) -> float:
-	var intro := 0.0
-	if id == &"bubble_2":
-		intro = pink_unlock_at()
-	elif id == &"bubble_3":
-		intro = gold_unlock_at()
-	else:
-		return 1.0
+	var intro := bubble_unlock_at(id)
 	if intro <= 0.0:
 		return 1.0
 	return _smooth_gate(elapsed, intro, maxf(fade * 0.65, 24.0), 0.0)
@@ -189,23 +218,28 @@ func _fallback_bubble() -> StringName:
 	return mix_ids[0]
 
 
+func _next_bubble(id: StringName) -> StringName:
+	if id == &"juice_strawberry":
+		return &"juice_blueberry"
+	if id == &"juice_blueberry":
+		return &"juice_lime"
+	if id == &"juice_lime":
+		return &"juice_lemon"
+	if id == &"juice_lemon":
+		return &"juice_grape"
+	return id
+
+
 func _bump_bubble(id: StringName, rng: RandomNumberGenerator, elite_chance: float, elapsed: float = 0.0) -> StringName:
 	if elite_chance <= 0.0 or mix_kind(id) != &"bubble":
 		return id
 	if rng.randf() > elite_chance:
 		return id
-	var nxt := id
-	if id == &"bubble_1":
-		nxt = &"bubble_2"
-	elif id == &"bubble_2":
-		nxt = &"bubble_3"
-	else:
+	var nxt := _next_bubble(id)
+	if nxt == id or not mix_ids.has(nxt):
 		return id
-	if not mix_ids.has(nxt):
-		return id
-	if nxt == &"bubble_2" and pink_unlock_at() > 0.0 and elapsed < pink_unlock_at():
-		return id
-	if nxt == &"bubble_3" and gold_unlock_at() > 0.0 and elapsed < gold_unlock_at():
+	var intro := bubble_unlock_at(nxt)
+	if intro > 0.0 and elapsed < intro:
 		return id
 	return nxt
 
