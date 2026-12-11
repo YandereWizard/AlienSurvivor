@@ -3,6 +3,8 @@ extends Node2D
 ## Lime goo blob. Lobs with squash/stretch, then splats into a sticky puddle.
 
 const BLOB := "res://art/weapons/goo/blob.png"
+const DRIP := "res://art/weapons/goo/drip.png"
+const SPLAT := "res://art/weapons/goo/splat.png"
 const SHADOW := "res://art/vfx/shadow.png"
 
 static var _pool: Array[GooBlob] = []
@@ -18,6 +20,7 @@ var _spent: bool = false
 var _spr: Sprite2D
 var _shadow: Sprite2D
 var _wobble: float = 0.0
+var _drip_cd: float = 0.0
 
 
 static func launch(tree: SceneTree, origin: Vector2, dest: Vector2, dmg: float, opts: Dictionary = {}) -> GooBlob:
@@ -63,7 +66,7 @@ func _ready() -> void:
 		if ResourceLoader.exists(SHADOW):
 			_shadow.texture = load(SHADOW) as Texture2D
 		_shadow.modulate = Color(0.08, 0.1, 0.16, 0.45)
-		_shadow.scale = Vector2(0.38, 0.18)
+		_shadow.scale = Vector2(0.42, 0.2)
 		add_child(_shadow)
 	if _spr == null:
 		_spr = Sprite2D.new()
@@ -71,6 +74,7 @@ func _ready() -> void:
 		_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		if ResourceLoader.exists(BLOB):
 			_spr.texture = load(BLOB) as Texture2D
+		_spr.modulate = Color(1.0, 1.0, 1.0, 0.88)
 		add_child(_spr)
 
 
@@ -84,11 +88,14 @@ func _activate(origin: Vector2, dest: Vector2, dmg: float, opts: Dictionary) -> 
 	_opts = opts.duplicate()
 	_spent = false
 	_wobble = randf() * TAU
+	_drip_cd = 0.0
 	global_position = origin
 	visible = true
 	modulate = Color.WHITE
 	rotation = 0.0
 	scale = Vector2.ONE
+	if _spr:
+		_spr.modulate = Color(1.0, 1.0, 1.0, 0.88)
 	set_process(true)
 
 
@@ -100,16 +107,48 @@ func _process(delta: float) -> void:
 	var ground := _from.lerp(_to, _u)
 	var h := sin(_u * PI) * _height
 	global_position = ground + Vector2(0, -h)
-	var stretch := 1.0 + 0.22 * sin(_wobble)
+	var stretch := 1.0 + 0.28 * sin(_wobble)
 	var squash := 1.0 / maxf(stretch, 0.55)
-	scale = Vector2(stretch, squash)
+	# Extra squash-stretch from arc speed (rising vs falling).
+	var climb := cos(_u * PI)
+	scale = Vector2(stretch * (1.0 - 0.08 * climb), squash * (1.0 + 0.08 * climb))
 	rotation = sin(_wobble * 0.7) * 0.35
 	if _shadow:
 		_shadow.global_position = ground + Vector2(0, 8)
-		_shadow.scale = Vector2(0.4, 0.18) * (1.0 - h / 220.0)
-		_shadow.modulate.a = clampf(0.48 - h / 280.0, 0.12, 0.48)
+		var sh := clampf(1.0 - h / 180.0, 0.35, 1.0)
+		_shadow.scale = Vector2(0.46, 0.2) * sh
+		_shadow.modulate.a = clampf(0.5 - h / 260.0, 0.14, 0.5)
+		_shadow.z_index = -3
+	_drip_cd -= delta
+	if _drip_cd <= 0.0 and h > 8.0:
+		_drip_cd = 0.05
+		_spawn_drip(ground + Vector2(randf_range(-3.0, 3.0), 2.0))
 	if _u >= 1.0:
 		_splat()
+
+
+func _spawn_drip(at: Vector2) -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var d := Sprite2D.new()
+	d.centered = true
+	d.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	d.z_index = 9
+	if ResourceLoader.exists(DRIP):
+		d.texture = load(DRIP) as Texture2D
+	d.global_position = at
+	d.scale = Vector2(0.7, 0.7)
+	d.modulate = Color(0.75, 1.0, 0.45, 0.85)
+	parent.add_child(d)
+	var tw := d.create_tween()
+	tw.tween_property(d, "global_position:y", at.y + 16.0, 0.26)
+	tw.parallel().tween_property(d, "modulate:a", 0.0, 0.26)
+	tw.parallel().tween_property(d, "scale", Vector2(0.35, 0.9), 0.26)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(d):
+			d.queue_free()
+	)
 
 
 func _splat() -> void:
@@ -121,23 +160,59 @@ func _splat() -> void:
 	var at := _to
 	AudioMgr.play(&"grenade_thump", 0.08, -16.0)
 	Vfx.sparks(at, 3)
+	if Vfx.has_method("green_crumble"):
+		Vfx.green_crumble(at, 8)
+	_burst_drops(at)
 	var splash := float(_opts.get("splash", 18.0))
-	for n in get_tree().get_nodes_in_group("enemies"):
-		if n == null or not is_instance_valid(n):
-			continue
-		if n.has_method("is_targetable") and not n.is_targetable():
-			continue
-		if at.distance_squared_to(n.global_position) > splash * splash:
-			continue
-		if n.has_method("take_hit"):
-			n.take_hit(_dmg, at, false, &"cooked", {})
-	GooPuddle.drop(get_tree(), at, _opts)
-	if bool(_opts.get("bounce", false)) and not bool(_opts.get("bounced", false)):
-		var nxt := _opts.duplicate()
-		nxt["bounced"] = true
-		var bounce := at + Vector2.from_angle(randf() * TAU) * float(_opts.get("bounce_px", 40.0))
-		GooPuddle.drop(get_tree(), bounce, nxt)
+	var tree := get_tree()
+	if tree:
+		for n in tree.get_nodes_in_group("enemies"):
+			var foe := Foes.as_live(n)
+			if foe == null:
+				continue
+			if foe.has_method("is_targetable") and not foe.is_targetable():
+				continue
+			if at.distance_squared_to(foe.global_position) > splash * splash:
+				continue
+			if foe.has_method("take_hit"):
+				foe.take_hit(_dmg, at, false, &"cooked", {})
+		GooPuddle.drop(tree, at, _opts)
+		if bool(_opts.get("bounce", false)) and not bool(_opts.get("bounced", false)):
+			var nxt := _opts.duplicate()
+			nxt["bounced"] = true
+			var bounce := at + Vector2.from_angle(randf() * TAU) * float(_opts.get("bounce_px", 40.0))
+			GooPuddle.drop(tree, bounce, nxt)
 	_release()
+
+
+func _burst_drops(at: Vector2) -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var tex: Texture2D = null
+	if ResourceLoader.exists(SPLAT):
+		tex = load(SPLAT) as Texture2D
+	elif ResourceLoader.exists(DRIP):
+		tex = load(DRIP) as Texture2D
+	for i in 10:
+		var d := Sprite2D.new()
+		d.centered = true
+		d.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		d.texture = tex
+		d.z_index = 11
+		d.global_position = at
+		d.scale = Vector2(0.85, 0.85)
+		parent.add_child(d)
+		var ang := TAU * float(i) / 10.0 + randf() * 0.2
+		var dest := at + Vector2.from_angle(ang) * randf_range(14.0, 28.0)
+		var tw := d.create_tween()
+		tw.tween_property(d, "global_position", dest, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(d, "modulate:a", 0.0, 0.22)
+		tw.parallel().tween_property(d, "scale", Vector2(0.3, 0.3), 0.22)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(d):
+				d.queue_free()
+		)
 
 
 func _release() -> void:
