@@ -30,14 +30,14 @@ func _ready() -> void:
 	load_meta()
 
 
-## Account XP curve: `xp_base * level^xp_per_level_scale` (36 * L^1.15), cap 20.
+## Account XP curve: `xp_base * level^xp_per_level_scale` (54 * L^1.15), cap 20.
 ## Run conversion (unchanged): `kills * 5 + seconds * 0.7`. One shop point per account level-up.
 ## Class Points are a separate pool: 1 per account level (including lv1), cap 20.
 func xp_to_next(at_level: int = -1) -> float:
 	var lv := at_level if at_level > 0 else level
 	if lv >= catalog.max_level:
 		return 0.0
-	return catalog.xp_base * pow(float(lv), catalog.xp_per_level_scale)
+	return roundf(catalog.xp_base * pow(float(lv), catalog.xp_per_level_scale))
 
 
 func grant_xp(amount: float) -> int:

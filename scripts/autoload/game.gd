@@ -413,7 +413,7 @@ func add_run_xp(amount: float) -> void:
 
 
 func xp_to_next() -> float:
-	return Tuning.data.xp_base * pow(float(run_level), Tuning.data.xp_exponent)
+	return roundf(Tuning.data.xp_base * pow(float(run_level), Tuning.data.xp_exponent))
 
 
 func owns_weapon(id: StringName) -> bool:

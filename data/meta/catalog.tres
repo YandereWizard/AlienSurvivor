@@ -6,7 +6,7 @@
 script = ExtResource("1_cat")
 version = 1
 max_level = 20
-xp_base = 36.0
+xp_base = 54.0
 xp_per_level_scale = 1.15
 run_xp_per_kill = 5.0
 run_xp_per_second = 0.7

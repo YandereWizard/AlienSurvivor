@@ -460,7 +460,8 @@ func _run() -> void:
 		v = move_toward(v, 0.0, Tuning.data.player_friction * step)
 		stop_t += step
 	_check(errors, stop_t >= 0.04 and stop_t <= 0.09, "stops in ~0.05–0.08s")
-	_check(errors, is_equal_approx(Tuning.data.xp_base, 6.0) and is_equal_approx(Tuning.data.xp_exponent, 1.18), "XP curve aims ~6 main-weapon upgrades by boss")
+	_check(errors, is_equal_approx(Tuning.data.xp_base, 9.0) and is_equal_approx(Tuning.data.xp_exponent, 1.18), "in-run XP curve 1.5x (base 9)")
+	_check(errors, is_equal_approx(Meta.catalog.xp_base, 54.0) and is_equal_approx(Meta.catalog.xp_per_level_scale, 1.15) and Meta.catalog.max_level == 20, "account XP curve 1.5x (base 54, 20 levels)")
 	_check(errors, is_equal_approx(Tuning.data.bubble_spawn_weight, 2.25), "bubble spawn weight raised")
 	_check(errors, Tuning.data.bubble_size_mult <= 0.40 and Tuning.data.bubble_size_mult >= 0.32, "bubbles ~36% size")
 	_check(errors, Tuning.data.bubble_speed_mult >= 1.15 and Tuning.data.bubble_speed_mult <= 1.20, "bubble drift +15–20%")
