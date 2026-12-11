@@ -167,9 +167,34 @@ func _phase_mult(id: StringName, elapsed: float) -> float:
 
 func _bubble_tier_gate(id: StringName, elapsed: float, fade: float) -> float:
 	var intro := bubble_unlock_at(id)
-	if intro <= 0.0:
-		return 1.0
-	return _smooth_gate(elapsed, intro, maxf(fade * 0.65, 24.0), 0.0)
+	var appear := 1.0
+	if intro > 0.0:
+		appear = _smooth_gate(elapsed, intro, maxf(fade * 0.65, 24.0), 0.0)
+	return appear * _bubble_tier_ramp(id, elapsed)
+
+
+func _bubble_tier_ramp(id: StringName, elapsed: float) -> float:
+	# Harder shells trickle in after unlock and ease to full mix weight by the boss.
+	# Strawberry stays the early staple and eases down so lemon/grape can take over late.
+	var dur := maxf(duration, 1.0)
+	if id == &"juice_strawberry":
+		var late := clampf(elapsed / dur, 0.0, 1.0)
+		late = late * late * (3.0 - 2.0 * late)
+		return lerpf(1.0, 0.62, late)
+	var intro := bubble_unlock_at(id)
+	var t0 := maxf(intro, 0.0)
+	var span := maxf(dur - t0, 1.0)
+	var u := clampf((elapsed - t0) / span, 0.0, 1.0)
+	u = u * u * (3.0 - 2.0 * u)
+	if id == &"juice_blueberry":
+		return lerpf(0.42, 1.0, u)
+	if id == &"juice_lime":
+		return lerpf(0.22, 1.0, u)
+	if id == &"juice_lemon":
+		return lerpf(0.10, 1.0, u)
+	if id == &"juice_grape":
+		return lerpf(0.04, 1.0, u)
+	return 1.0
 
 
 func _smooth_gate(elapsed: float, intro: float, fade: float, early: float) -> float:

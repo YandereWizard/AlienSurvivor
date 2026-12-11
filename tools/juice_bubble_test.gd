@@ -21,7 +21,6 @@ func _go() -> void:
 	_chain(errors, world)
 	_xp_payout(errors, world)
 	_spawn_ladder(errors, world)
-	_temp_showcase(errors, world)
 	_sounds(errors, world)
 	await _freed_mid_pop(errors, world)
 	_no_old_bubbles(errors)
@@ -207,12 +206,20 @@ func _spawn_ladder(errors: PackedStringArray, world: Node) -> void:
 	_ok(errors, is_equal_approx(l2.blueberry_unlock_at(), 0.0) and is_equal_approx(l2.lime_unlock_at(), 36.0), "L2 strawberry+blueberry from start, lime 0:36")
 	_ok(errors, is_equal_approx(l2.lemon_unlock_at(), 90.0) and is_equal_approx(l2.grape_unlock_at(), 150.0), "L2 lemon 1:30 / grape 2:30")
 	_ok(errors, is_equal_approx(l3.blueberry_unlock_at(), 0.0) and is_equal_approx(l3.lime_unlock_at(), 0.0) and is_equal_approx(l3.grape_unlock_at(), 0.0), "L3 all juice tiers from 0:00")
-	_ok(errors, is_equal_approx(to.blueberry_unlock_at(), 30.0) and is_equal_approx(to.lime_unlock_at(), 60.0), "orbs blueberry 0:30 / lime 1:00")
-	_ok(errors, is_equal_approx(to.lemon_unlock_at(), 90.0) and is_equal_approx(to.grape_unlock_at(), 135.0), "orbs lemon 1:30 / grape 2:15")
+	_ok(errors, to.display_name == "Test Fruit", "test_orbs display name is Test Fruit")
+	_ok(errors, is_equal_approx(to.blueberry_unlock_at(), 30.0) and is_equal_approx(to.lime_unlock_at(), 60.0), "Test Fruit blueberry 0:30 / lime 1:00")
+	_ok(errors, is_equal_approx(to.lemon_unlock_at(), 90.0) and is_equal_approx(to.grape_unlock_at(), 135.0), "Test Fruit lemon 1:30 / grape 2:15")
 	_ok(errors, is_equal_approx(l1._bubble_tier_gate(&"juice_strawberry", 0.0, 55.0), 1.0), "L1 strawberry open at 0:00")
 	_ok(errors, is_equal_approx(l1._bubble_tier_gate(&"juice_blueberry", 0.0, 55.0), 0.0), "L1 blueberry gated at 0:00")
 	_ok(errors, is_equal_approx(l1._bubble_tier_gate(&"juice_grape", 0.0, 55.0), 0.0), "L1 grape gated at 0:00")
-	_ok(errors, l1._bubble_tier_gate(&"juice_grape", 220.0, 55.0) > 0.9, "L1 grape open by 3:40")
+	_ok(errors, l1._bubble_tier_gate(&"juice_grape", 268.0, 55.0) > 0.85, "L1 grape near full by the end")
+	_ok(errors, l1._bubble_tier_ramp(&"juice_grape", 176.0) < 0.2, "L1 grape trickles just after unlock")
+	_ok(errors, l3._bubble_tier_ramp(&"juice_grape", 0.0) < l3._bubble_tier_ramp(&"juice_strawberry", 0.0), "L3 grape trickles vs strawberry at 0:00")
+	_ok(errors, l3._bubble_tier_ramp(&"juice_lemon", 0.0) < l3._bubble_tier_ramp(&"juice_lime", 0.0), "L3 lemon trickles harder than lime at 0:00")
+	_ok(errors, l3._bubble_tier_gate(&"juice_grape", l3.duration, 55.0) > 0.9, "L3 grape ramps to full by the boss")
+	_ok(errors, l3._bubble_tier_ramp(&"juice_strawberry", l3.duration) < l3._bubble_tier_ramp(&"juice_strawberry", 0.0), "L3 strawberry eases down late")
+	_ok(errors, to._bubble_tier_gate(&"juice_grape", 0.0, 55.0) == 0.0, "Test Fruit grape gated at 0:00")
+	_ok(errors, to._bubble_tier_gate(&"juice_grape", to.duration, 55.0) > 0.9, "Test Fruit grape ramps to full by the end")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var early: Dictionary = {}
@@ -228,60 +235,6 @@ func _spawn_ladder(errors: PackedStringArray, world: Node) -> void:
 	_ok(errors, l1._bump_bubble(&"juice_lime", rng, 1.0, 200.0) == &"juice_lemon", "elite bump lime → lemon")
 	_ok(errors, l1._bump_bubble(&"juice_lemon", rng, 1.0, 200.0) == &"juice_grape", "elite bump lemon → grape")
 	_ok(errors, l1._bump_bubble(&"juice_grape", rng, 1.0, 200.0) == &"juice_grape", "grape is the top of the ladder")
-
-
-func _count_juice(root: Node) -> Dictionary:
-	var by_layer: Dictionary = {}
-	for c in root.get_children():
-		if not (c is JuiceBubble):
-			continue
-		var b := c as JuiceBubble
-		if not is_instance_valid(b) or b._dead or b.is_queued_for_deletion():
-			continue
-		var n: int = b.spawn_layers
-		by_layer[n] = int(by_layer.get(n, 0)) + 1
-	return by_layer
-
-
-func _free_juice(root: Node) -> void:
-	for c in root.get_children():
-		if c is JuiceBubble:
-			c.queue_free()
-
-
-func _temp_showcase(errors: PackedStringArray, world: Node) -> void:
-	var src := FileAccess.get_file_as_string("res://scripts/world/wave_spawner.gd")
-	_ok(errors, src.find("TEMP_TEST_SPAWN_ALL_JUICE_TIERS") >= 0, "temp showcase flag exists")
-	_ok(errors, src.find("TEMPORARY TEST CODE") >= 0, "temp showcase is marked for removal")
-	_ok(errors, WaveSpawner.TEMP_TEST_SPAWN_ALL_JUICE_TIERS, "temp showcase flag is on for playtesting")
-	var layer := Node2D.new()
-	layer.name = "ShowcaseLayer"
-	world.add_child(layer)
-	var sp := WaveSpawner.new()
-	world.add_child(sp)
-	sp.entity_layer = layer
-	var saved_lv := Game.current_level
-	var saved_player := Game.player
-	Game.player = null
-	for lv_id in [&"level_1", &"level_2", &"level_3", &"test_orbs"]:
-		_free_juice(layer)
-		Game.current_level = LevelCatalog.get_data(lv_id)
-		sp._temp_spawn_all_juice_tiers()
-		var got := _count_juice(layer)
-		_ok(errors, int(got.get(1, 0)) == 1 and int(got.get(2, 0)) == 1 and int(got.get(3, 0)) == 1, "%s showcase 1 strawberry/blueberry/lime" % lv_id)
-		_ok(errors, int(got.get(4, 0)) == 1 and int(got.get(5, 0)) == 1, "%s showcase 1 lemon + 1 grape" % lv_id)
-	_free_juice(layer)
-	Game.current_level = LevelCatalog.get_data(&"test_farmers")
-	sp._temp_spawn_all_juice_tiers()
-	_ok(errors, _count_juice(layer).is_empty(), "test_farmers does not get the juice showcase")
-	Game.current_level = LevelCatalog.get_data(&"test_chickens")
-	sp._temp_spawn_all_juice_tiers()
-	_ok(errors, _count_juice(layer).is_empty(), "test_chickens does not get the juice showcase")
-	Game.current_level = saved_lv
-	Game.player = saved_player
-	_free_juice(layer)
-	layer.queue_free()
-	sp.queue_free()
 
 
 func _sounds(errors: PackedStringArray, world: Node) -> void:
