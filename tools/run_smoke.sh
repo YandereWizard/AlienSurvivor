@@ -179,6 +179,21 @@ if [[ $CP_RC -ne 0 ]] || ! grep -q "COMPANION PASS" "$CP_LOG"; then
   echo "COMPANION FAIL"
   exit 1
 fi
+echo "Juice Bubble layers + pops..."
+JB_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/juice_bubble_test.tscn >"$JB_LOG" 2>&1
+JB_RC=$?
+set -e
+cat "$JB_LOG"
+if [[ $JB_RC -ne 0 ]] || grep -E "SCRIPT ERROR|freed object|Trying to cast" "$JB_LOG"; then
+  echo "JUICE_BUBBLE FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "JUICE_BUBBLE PASS" "$JB_LOG"; then
+  echo "JUICE_BUBBLE FAIL (missing PASS line)"
+  exit 1
+fi
 echo "Booting main scene for 90 frames..."
 "$GODOT" --headless --path "$ROOT" --quit-after 90
 echo "All smoke steps finished."

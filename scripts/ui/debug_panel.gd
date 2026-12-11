@@ -97,9 +97,9 @@ func _build() -> void:
 	row.add_child(_btn("Spawn Wave", func() -> void: _spawn(8)))
 	list.add_child(row)
 	var bub_row := HBoxContainer.new()
-	bub_row.add_child(_btn("Bubble 1", func() -> void: _spawn_bubble(&"bubble_1")))
-	bub_row.add_child(_btn("Bubble 2", func() -> void: _spawn_bubble(&"bubble_2")))
-	bub_row.add_child(_btn("Bubble 3", func() -> void: _spawn_bubble(&"bubble_3")))
+	bub_row.add_child(_btn("Juice Lime", func() -> void: _spawn_bubble(&"juice_lime")))
+	bub_row.add_child(_btn("Juice Lemon", func() -> void: _spawn_bubble(&"juice_lemon")))
+	bub_row.add_child(_btn("Juice Plum", func() -> void: _spawn_bubble(&"juice_plum")))
 	list.add_child(bub_row)
 	list.add_child(_btn("Spawn UFO", func() -> void: _spawn_ufo()))
 	list.add_child(_btn("Spawn Chicks", func() -> void:

@@ -83,7 +83,7 @@ func _kind(n: Node) -> StringName:
 		return &"farmer"
 	if n is Chick:
 		return &"chick"
-	if n is Bubble:
+	if n is JuiceBubble:
 		return &"bubble"
 	if n is TractorBoss:
 		return &"betsy"

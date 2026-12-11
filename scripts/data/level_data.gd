@@ -37,7 +37,7 @@ extends Resource
 @export var test_level: bool = false
 ## `-1` uses Tuning.chick_alive_cap. Chicken-only tests raise this so chicks can fill the map.
 @export var chick_cap_override: int = -1
-## Seconds until pink (bubble_2) / gold (bubble_3) may spawn. `< 0` uses duration×0.23 / 0.35
+## Seconds until lemon (juice_lemon) / plum (juice_plum) may spawn. `< 0` uses duration×0.23 / 0.35
 ## (30% earlier than the old duration/3 and duration/2 unlocks). `0` = from the start.
 @export var bubble_2_intro: float = -1.0
 @export var bubble_3_intro: float = -1.0
@@ -67,7 +67,7 @@ func wave_times() -> PackedFloat32Array:
 
 func mix_kind(id: StringName) -> StringName:
 	var s := String(id)
-	if s.begins_with("bubble"):
+	if s.begins_with("bubble") or s.begins_with("juice"):
 		return &"bubble"
 	if s.begins_with("police"):
 		return &"police"
@@ -132,9 +132,9 @@ func _phase_mult(id: StringName, elapsed: float) -> float:
 
 func _bubble_tier_gate(id: StringName, elapsed: float, fade: float) -> float:
 	var intro := 0.0
-	if id == &"bubble_2":
+	if id == &"juice_lemon":
 		intro = pink_unlock_at()
-	elif id == &"bubble_3":
+	elif id == &"juice_plum":
 		intro = gold_unlock_at()
 	else:
 		return 1.0
@@ -195,17 +195,17 @@ func _bump_bubble(id: StringName, rng: RandomNumberGenerator, elite_chance: floa
 	if rng.randf() > elite_chance:
 		return id
 	var nxt := id
-	if id == &"bubble_1":
-		nxt = &"bubble_2"
-	elif id == &"bubble_2":
-		nxt = &"bubble_3"
+	if id == &"juice_lime":
+		nxt = &"juice_lemon"
+	elif id == &"juice_lemon":
+		nxt = &"juice_plum"
 	else:
 		return id
 	if not mix_ids.has(nxt):
 		return id
-	if nxt == &"bubble_2" and pink_unlock_at() > 0.0 and elapsed < pink_unlock_at():
+	if nxt == &"juice_lemon" and pink_unlock_at() > 0.0 and elapsed < pink_unlock_at():
 		return id
-	if nxt == &"bubble_3" and gold_unlock_at() > 0.0 and elapsed < gold_unlock_at():
+	if nxt == &"juice_plum" and gold_unlock_at() > 0.0 and elapsed < gold_unlock_at():
 		return id
 	return nxt
 

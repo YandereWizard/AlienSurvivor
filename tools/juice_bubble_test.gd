@@ -1,0 +1,183 @@
+extends Node
+## Headless: Juice Bubble 5-layer pops, particles, layered SFX, freed-safe, no old soap leftovers.
+
+
+func _ready() -> void:
+	call_deferred("_go")
+
+
+func _go() -> void:
+	var errors: PackedStringArray = []
+	Game.damage_numbers = false
+	Game.god_mode = true
+	Game.is_run_active = true
+	Game.is_dead = false
+	Game.current_level = null
+	var world := Node2D.new()
+	world.name = "JuiceWorld"
+	add_child(world)
+	Vfx.bind_world(world)
+
+	_chain(errors, world)
+	_sounds(errors, world)
+	await _freed_mid_pop(errors, world)
+	_no_old_bubbles(errors)
+
+	if errors.is_empty():
+		print("JUICE_BUBBLE PASS")
+		get_tree().quit(0)
+	else:
+		print("JUICE_BUBBLE FAIL")
+		for e in errors:
+			printerr(" - ", e)
+		get_tree().quit(1)
+
+
+func _ok(errors: PackedStringArray, cond: bool, msg: String) -> void:
+	if cond:
+		print("  ok  ", msg)
+	else:
+		errors.append(msg)
+		print("  FAIL  ", msg)
+
+
+func _spawn(world: Node, layers: int) -> JuiceBubble:
+	var d: EnemyData
+	if layers >= 5:
+		d = load("res://data/enemies/juice_plum.tres") as EnemyData
+	elif layers == 4:
+		d = load("res://data/enemies/juice_lemon.tres") as EnemyData
+	else:
+		d = load("res://data/enemies/juice_lime.tres") as EnemyData
+	var b := (load("res://scenes/entities/juice_bubble.tscn") as PackedScene).instantiate() as JuiceBubble
+	world.add_child(b)
+	b.configure(d, Callable())
+	b.layers_left = clampi(layers, 1, 5)
+	b._apply_layer(true)
+	b.global_position = Vector2(80, 40)
+	return b
+
+
+func _chain(errors: PackedStringArray, world: Node) -> void:
+	var b := _spawn(world, 5)
+	var names: Array[String] = ["", "strawberry", "blueberry", "lime", "lemon", "plum"]
+	var sizes: PackedFloat32Array = PackedFloat32Array()
+	_ok(errors, b.layers_left == 5 and b.layer_key() == "plum", "spawns as plum (layer 5)")
+	_ok(errors, is_equal_approx(b.hp, JuiceBubble.LAYER_HP[5]), "plum HP %.0f" % JuiceBubble.LAYER_HP[5])
+	sizes.append(b._radius)
+	for expect in [4, 3, 2, 1]:
+		b._iframes = 0.0
+		var popped := b.layers_left
+		b.take_hit(999.0, Vector2.LEFT)
+		_ok(errors, not b._dead and b.layers_left == expect, "pop %s -> %s" % [names[popped], names[expect]])
+		_ok(errors, is_equal_approx(b.hp, JuiceBubble.LAYER_HP[expect]), "%s HP %.0f" % [names[expect], JuiceBubble.LAYER_HP[expect]])
+		_ok(errors, b.layer_key() == names[expect], "look is %s" % names[expect])
+		_ok(errors, b.last_pop_layer == popped, "recorded pop layer %d" % popped)
+		var fx := b.last_pop_fx
+		_ok(errors, fx != null and is_instance_valid(fx) and fx is JuicePopFx, "%s pop spawned JuicePopFx" % names[popped])
+		if fx is JuicePopFx:
+			_ok(errors, (fx as JuicePopFx).layer == popped, "%s fx layer %d" % [names[popped], popped])
+			var parts := 0
+			for c in fx.get_children():
+				if c is CPUParticles2D:
+					parts += 1
+			_ok(errors, parts >= 1, "%s has particle burst (%d)" % [names[popped], parts])
+		sizes.append(b._radius)
+	# each layer ~15% smaller than the one outside it
+	for i in range(1, sizes.size()):
+		var ratio := sizes[i] / maxf(sizes[i - 1], 0.001)
+		_ok(errors, ratio > 0.80 and ratio < 0.95, "size step %d ratio %.3f (~15%%)" % [i, ratio])
+	b._iframes = 0.0
+	b.take_hit(999.0, Vector2.LEFT)
+	_ok(errors, b._dead, "strawberry pop kills the bubble")
+	_ok(errors, b.last_pop_layer == 1, "core pop was strawberry")
+	_ok(errors, b.last_pop_fx != null and is_instance_valid(b.last_pop_fx), "strawberry particles outlive death")
+	print("  ok  full plum chain HP=", JuiceBubble.LAYER_HP, " speed=", JuiceBubble.LAYER_SPEED)
+
+
+func _sounds(errors: PackedStringArray, world: Node) -> void:
+	var expect := {
+		1: PackedStringArray([&"juice_pop"]),
+		2: PackedStringArray([&"juice_pop"]),
+		3: PackedStringArray([&"juice_pop"]),
+		4: PackedStringArray([&"juice_pop", &"juice_fizz"]),
+		5: PackedStringArray([&"juice_pop", &"juice_fizz", &"juice_splat"]),
+	}
+	for layer in [1, 2, 3, 4, 5]:
+		AudioMgr._bubble_pop_ms = PackedInt32Array()
+		AudioMgr.last_juice_ids = PackedStringArray()
+		var b := _spawn(world, layer)
+		b._iframes = 0.0
+		b.take_hit(999.0, Vector2.LEFT)
+		var got := AudioMgr.last_juice_ids
+		var want: PackedStringArray = expect[layer]
+		_ok(errors, got == want, "layer %d sounds %s (got %s)" % [layer, str(want), str(got)])
+		if is_instance_valid(b) and not b._dead:
+			b.queue_free()
+		elif is_instance_valid(b):
+			pass
+
+
+func _freed_mid_pop(errors: PackedStringArray, world: Node) -> void:
+	var b := _spawn(world, 5)
+	b._iframes = 0.0
+	b.take_hit(999.0, Vector2.LEFT)
+	var fx := b.last_pop_fx
+	_ok(errors, fx != null and is_instance_valid(fx), "fx exists before free")
+	var parent_ok := fx.get_parent() != b if fx else false
+	_ok(errors, parent_ok, "fx is not a child of the enemy")
+	b.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_ok(errors, fx != null and is_instance_valid(fx), "fx survives enemy free mid-pop")
+	var live := Foes.as_live(b)
+	_ok(errors, live == null, "Foes.as_live is null after free")
+	if is_instance_valid(fx):
+		fx.queue_free()
+
+
+func _no_old_bubbles(errors: PackedStringArray) -> void:
+	var gone := [
+		"res://data/enemies/bubble_1.tres",
+		"res://data/enemies/bubble_2.tres",
+		"res://data/enemies/bubble_3.tres",
+		"res://scenes/entities/bubble.tscn",
+		"res://scripts/enemies/bubble.gd",
+		"res://art/characters/bubble/bubble_cyan.png",
+		"res://art/characters/bubble/bubble_pink.png",
+		"res://art/characters/bubble/bubble_gold.png",
+		"res://art/characters/bubble/bubble_pop.png",
+	]
+	for p in gone:
+		_ok(errors, not ResourceLoader.exists(p) and not FileAccess.file_exists(p), "removed %s" % p)
+	var banned := ["Soap Bubble", "Pink Bubble", "Gold Bubble", "bubble_cyan", "class_name Bubble"]
+	var roots := ["res://scripts", "res://data", "res://scenes", "res://tools"]
+	for root in roots:
+		_scan_banned(errors, root, banned)
+	_ok(errors, ResourceLoader.exists("res://scenes/entities/juice_bubble.tscn"), "juice_bubble scene exists")
+	_ok(errors, ResourceLoader.exists("res://shaders/juice_bubble.gdshader"), "shared juice shader exists")
+
+
+func _scan_banned(errors: PackedStringArray, dir: String, banned: Array) -> void:
+	var d := DirAccess.open(dir)
+	if d == null:
+		return
+	d.list_dir_begin()
+	var name := d.get_next()
+	while name != "":
+		if name.begins_with("."):
+			name = d.get_next()
+			continue
+		var path := dir.path_join(name)
+		if d.current_is_dir():
+			_scan_banned(errors, path, banned)
+		elif name.ends_with(".gd") or name.ends_with(".tres") or name.ends_with(".tscn"):
+			var txt := FileAccess.get_file_as_string(path)
+			for needle in banned:
+				if txt.find(needle) >= 0:
+					# juice_bubble_test itself mentions the old names while asserting they are gone
+					if path.ends_with("juice_bubble_test.gd"):
+						continue
+					errors.append("%s still mentions %s" % [path, needle])
+		name = d.get_next()
+	d.list_dir_end()

@@ -22,7 +22,10 @@ const SFX := {
 	&"ui_click": "res://audio/sfx/ui_click.wav",
 	&"menu_open": "res://audio/sfx/menu_open.wav",
 	&"kill_pop": "res://audio/sfx/kill_pop.wav",
-	&"bubble_pop": "res://audio/sfx/bubble_pop.wav",
+	&"bubble_pop": "res://audio/sfx/juice_pop.wav",
+	&"juice_pop": "res://audio/sfx/juice_pop.wav",
+	&"juice_fizz": "res://audio/sfx/juice_fizz.wav",
+	&"juice_splat": "res://audio/sfx/juice_splat.wav",
 	&"title_sting": "res://audio/sfx/title_sting.wav",
 	&"glass_crack": "res://audio/sfx/glass_crack.wav",
 	&"disintegrate": "res://audio/sfx/disintegrate.wav",
@@ -82,6 +85,9 @@ const CAP := {
 	&"corn_rustle": 2,
 	&"kill_pop": 4,
 	&"bubble_pop": 3,
+	&"juice_pop": 4,
+	&"juice_fizz": 2,
+	&"juice_splat": 2,
 	&"cow_moo": 2,
 	&"chicken_cluck": 3,
 	&"buff_channel": 1,
@@ -107,6 +113,7 @@ var _players: Array[AudioStreamPlayer] = []
 var _cursor: int = 0
 var _voices: Dictionary = {}
 var _bubble_pop_ms: PackedInt32Array = PackedInt32Array()
+var last_juice_ids: PackedStringArray = PackedStringArray()
 var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _music: AudioStreamPlayer
@@ -167,6 +174,10 @@ func play_at(id: StringName, at: Vector2, pitch_var: float = 0.08, volume_db: fl
 
 
 func play_bubble_pop(layers_left: int = 1) -> void:
+	play_juice_pop(layers_left)
+
+
+func play_juice_pop(layer: int = 1) -> void:
 	var now := Time.get_ticks_msec()
 	var keep := PackedInt32Array()
 	for t in _bubble_pop_ms:
@@ -176,13 +187,27 @@ func play_bubble_pop(layers_left: int = 1) -> void:
 	if _bubble_pop_ms.size() >= BUBBLE_POP_MAX:
 		return
 	_bubble_pop_ms.append(now)
-	# Smaller remaining layers sit higher. ±8% via pitch_var.
-	var mul := 1.16
-	if layers_left >= 3:
-		mul = 0.94
-	elif layers_left == 2:
-		mul = 1.05
-	_play(&"bubble_pop", 0.08, BUBBLE_POP_DB, mul)
+	var n := clampi(layer, 1, 5)
+	# Inner fruit sits higher. ±8% via pitch_var.
+	var mul := 1.18
+	if n >= 5:
+		mul = 0.90
+	elif n == 4:
+		mul = 0.98
+	elif n == 3:
+		mul = 1.06
+	elif n == 2:
+		mul = 1.12
+	last_juice_ids = PackedStringArray()
+	last_juice_ids.append(&"juice_pop")
+	_play(&"juice_pop", 0.08, BUBBLE_POP_DB, mul)
+	# Lemon (+plum) add a citrus squirt; plum also adds a heavy splat.
+	if n >= 4:
+		last_juice_ids.append(&"juice_fizz")
+		_play(&"juice_fizz", 0.06, BUBBLE_POP_DB + 1.5, 1.04)
+	if n >= 5:
+		last_juice_ids.append(&"juice_splat")
+		_play(&"juice_splat", 0.05, BUBBLE_POP_DB - 1.0, 0.92)
 
 
 func _play(id: StringName, pitch_var: float, volume_db: float, pitch_mul: float) -> void:

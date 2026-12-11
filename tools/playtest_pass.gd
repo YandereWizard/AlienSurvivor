@@ -81,10 +81,10 @@ func _bubble_shot() -> void:
 	var game := await _boot({&"zapper": WeaponCatalog.blank_entry(&"zapper")})
 	var layer: Node = game.get_node_or_null("Arena/Entities")
 	for i in 5:
-		var b := (load("res://scenes/entities/bubble.tscn") as PackedScene).instantiate() as Bubble
+		var b := (load("res://scenes/entities/juice_bubble.tscn") as PackedScene).instantiate() as JuiceBubble
 		if layer:
 			layer.add_child(b)
-		b.configure(load("res://data/enemies/bubble_3.tres") as EnemyData, Callable())
+		b.configure(load("res://data/enemies/juice_plum.tres") as EnemyData, Callable())
 		b.global_position = Vector2(40 + i * 22, -8 + (i % 2) * 18)
 	await _frames(10)
 	await _capture("bubbles_small")

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_enemy"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = &"juice_lemon"
+display_name = "Juice Bubble"
+scene_path = "res://scenes/entities/juice_bubble.tscn"
+frames_folder = "res://art/characters/juice_bubble"
+max_hp = 13.0
+move_speed = 48.0
+limp_speed = 48.0
+attack_damage = 1.0
+attack_range = 26.0
+xp_value = 8
+radius = 24.0
+role = &"bubble"
+bubble_layers = 4
+inner_id = &""
+bubble_color = Color(0.96, 0.84, 0.2, 1)
+bubble_scale = 1.095
+bubble_bob = 11.5

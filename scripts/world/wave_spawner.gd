@@ -13,13 +13,13 @@ const ENEMY_PATHS := {
 	&"police": "res://data/enemies/police.tres",
 	&"police_sg": "res://data/enemies/police_sg.tres",
 	&"police_tall": "res://data/enemies/police_tall.tres",
-	&"bubble_1": "res://data/enemies/bubble_1.tres",
-	&"bubble_2": "res://data/enemies/bubble_2.tres",
-	&"bubble_3": "res://data/enemies/bubble_3.tres",
+	&"juice_lime": "res://data/enemies/juice_lime.tres",
+	&"juice_lemon": "res://data/enemies/juice_lemon.tres",
+	&"juice_plum": "res://data/enemies/juice_plum.tres",
 	&"chick": "res://data/enemies/chick.tres",
 }
 const FARMER_SCENE := "res://scenes/entities/farmer.tscn"
-const BUBBLE_SCENE := "res://scenes/entities/bubble.tscn"
+const BUBBLE_SCENE := "res://scenes/entities/juice_bubble.tscn"
 const CHICK_SCENE := "res://scenes/entities/chick.tscn"
 const BOSS_SCENE := "res://scenes/entities/tractor_boss.tscn"
 const CHICKEN_BOSS_SCENE := "res://scenes/entities/chicken_boss.tscn"
@@ -227,7 +227,7 @@ func _spawn_id(id: StringName, side: int, surge: bool) -> Node2D:
 	if not surge and _alive >= cap:
 		return null
 	var data := _enemy_data(id)
-	if data and (data.role == &"bubble" or String(id).begins_with("bubble")):
+	if data and (data.role == &"bubble" or String(id).begins_with("bubble") or String(id).begins_with("juice")):
 		return _spawn_bubble(data, side)
 	if data and (data.role == &"chick" or id == &"chick"):
 		return _spawn_chick(data, side)
