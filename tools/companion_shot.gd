@@ -52,7 +52,8 @@ func _go() -> void:
 		cam.global_position = Vector2(4, -6)
 		cam.position_smoothing_enabled = false
 		cam.make_current()
-	await _frames(14)
+	await _frames(20)
+	await _capture("companions_triangle")
 	await _capture("companions_three_divisions")
 	await _capture("companions_with_pebble")
 	if Game.player:

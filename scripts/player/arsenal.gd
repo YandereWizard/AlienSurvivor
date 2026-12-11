@@ -829,7 +829,8 @@ func _disc_aim(origin: Vector2, st: WeaponRuntime) -> float:
 	var tgt := _nearest(origin, st.attack_range)
 	if tgt:
 		return origin.angle_to_point(tgt.global_position)
-	if Game.player is Pebble9 and (Game.player as Pebble9)._flip:
+	var pebble := Game.live_player()
+	if pebble is Pebble9 and (pebble as Pebble9)._flip:
 		return PI
 	var vel := _pvel()
 	if vel.length_squared() > 16.0:
@@ -920,9 +921,8 @@ func _status(id: StringName, st: WeaponRuntime) -> Dictionary:
 
 
 func _pvel() -> Vector2:
-	if Game.player is CharacterBody2D:
-		return (Game.player as CharacterBody2D).velocity
-	return Vector2.ZERO
+	var body := Game.live_body()
+	return body.velocity if body else Vector2.ZERO
 
 
 func _nearest(from: Vector2, radius: float, exclude: Array[Node2D] = []) -> Node2D:

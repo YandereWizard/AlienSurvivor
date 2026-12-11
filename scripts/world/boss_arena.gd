@@ -195,7 +195,7 @@ func _pop_in(body: Node2D, pos: Vector2) -> void:
 
 func _clear_interior() -> void:
 	var inner := Rect2(center - Vector2(half, half), Vector2(half * 2.0, half * 2.0)).grow(20.0)
-	var farm := Game.arena as FarmMap
+	var farm := Game.live_farm()
 	if farm:
 		farm.plow_at(center, half * 1.15)
 		farm.clear_corn_in_rect(inner)

@@ -119,6 +119,7 @@ func _live_spawn_checks(errors: PackedStringArray) -> void:
 			same_div += 1
 			_ok(errors, n == 3, "same-division combo %s still 3 nodes" % label)
 	_ok(errors, same_div >= 1, "tested at least one same-division triple")
+	await _ring_checks(errors)
 
 	# Pick while the tree is paused (level-up / crate overlay).
 	_load_extras([&"goo", &"cryo"])
@@ -162,6 +163,88 @@ func _live_spawn_checks(errors: PackedStringArray) -> void:
 	get_tree().paused = false
 
 
+func _ring_checks(errors: PackedStringArray) -> void:
+	_ok(errors, is_equal_approx(CompanionHost.RING_R, 80.0), "ring radius 80")
+	_ok(errors, CompanionHost.RING_SPIN >= deg_to_rad(40.0) and CompanionHost.RING_SPIN <= deg_to_rad(60.0), "spin 40–60 deg/s")
+	_load_extras([&"goo"])
+	if Game.player:
+		Game.player.rebuild_arsenal()
+		Game.player.velocity = Vector2.ZERO
+	await _frames(28)
+	_ok_ring(errors, 1, "1 companion sits on the ring")
+	_load_extras([&"goo", &"grenade"])
+	if Game.player:
+		Game.player.rebuild_arsenal()
+		Game.player.velocity = Vector2.ZERO
+	await _frames(36)
+	_ok_ring(errors, 2, "2 companions opposite on the ring")
+	_load_extras([&"goo", &"grenade", &"telekinesis"])
+	if Game.player:
+		Game.player.rebuild_arsenal()
+		Game.player.velocity = Vector2.ZERO
+	await _frames(36)
+	_ok_ring(errors, 3, "3 companions form an equilateral triangle")
+	var host := _host()
+	if host == null or Game.player == null:
+		_ok(errors, false, "ring host")
+		return
+	var a0 := host._ring
+	Game.player.velocity = Vector2.ZERO
+	await _frames(16)
+	_ok(errors, absf(host._ring - a0) < 0.04, "formation angle frozen while Pebble is still")
+	_ok(errors, absf(host._spin_rate) < 0.05, "spin rate eased to 0 when still")
+	var idle_ok := true
+	for id in host._order:
+		var c := host._alive_mate(id)
+		if c and c._walking:
+			idle_ok = false
+	_ok(errors, idle_ok, "companions idle while Pebble is still")
+	Input.action_press("move_right")
+	await _frames(20)
+	_ok(errors, host._ring > a0 + 0.12, "ring rotates clockwise while moving (Δ=%.2f)" % (host._ring - a0))
+	_ok(errors, host._spin_rate > 0.25, "spin rate eases up while moving")
+	var walk_ok := false
+	for id in host._order:
+		var c := host._alive_mate(id)
+		if c and c._walking:
+			walk_ok = true
+	_ok(errors, walk_ok, "companions walk while the ring rotates")
+	Input.action_release("move_right")
+	if Game.player:
+		Game.player.velocity = Vector2.ZERO
+	await _frames(24)
+	_ok(errors, host._spin_rate < 0.12, "spin eases down after stop")
+
+
+func _ok_ring(errors: PackedStringArray, n: int, msg: String) -> void:
+	var host := _host()
+	if host == null:
+		_ok(errors, false, msg)
+		return
+	_ok(errors, _mate_count(host) == n, "%s count" % msg)
+	var pts: Array[Vector2] = []
+	for i in host._order.size():
+		var c := host._alive_mate(host._order[i])
+		if c:
+			pts.append(c.position)
+	_ok(errors, pts.size() == n, "%s live positions" % msg)
+	for p in pts:
+		_ok(errors, absf(p.length() - CompanionHost.RING_R) < 10.0, "%s radius %.1f" % [msg, p.length()])
+		_ok(errors, p.length() >= 60.0, "%s does not overlap Pebble (r=%.1f)" % [msg, p.length()])
+	if n == 2 and pts.size() == 2:
+		var d := absf(angle_difference(pts[0].angle(), pts[1].angle()))
+		_ok(errors, absf(d - PI) < 0.25, "%s 180° apart (%.2f)" % [msg, d])
+	if n == 3 and pts.size() == 3:
+		var angs: Array[float] = [pts[0].angle(), pts[1].angle(), pts[2].angle()]
+		angs.sort()
+		var d01 := absf(angle_difference(angs[1], angs[0]))
+		var d12 := absf(angle_difference(angs[2], angs[1]))
+		var d20 := absf(angle_difference(angs[0] + TAU, angs[2]))
+		_ok(errors, absf(d01 - TAU / 3.0) < 0.25, "%s 120° A (%.2f)" % [msg, d01])
+		_ok(errors, absf(d12 - TAU / 3.0) < 0.25, "%s 120° B (%.2f)" % [msg, d12])
+		_ok(errors, absf(d20 - TAU / 3.0) < 0.25, "%s 120° C (%.2f)" % [msg, d20])
+
+
 func _load_extras(ids: Array) -> void:
 	Game.run_main = &"zapper"
 	Game.run_loadout = {&"zapper": WeaponCatalog.blank_entry(&"zapper")}
@@ -193,9 +276,10 @@ func _same_division(combo: Array) -> bool:
 
 
 func _host() -> CompanionHost:
-	if Game.player == null:
+	var p := Game.live_player()
+	if p == null:
 		return null
-	return Game.player.get_node_or_null("CompanionHost") as CompanionHost
+	return p.get_node_or_null("CompanionHost") as CompanionHost
 
 
 func _mate_count(host: CompanionHost) -> int:

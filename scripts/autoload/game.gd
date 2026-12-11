@@ -147,8 +147,45 @@ func _process(delta: float) -> void:
 	_tick_buffs(real_dt)
 
 
+func is_live(n: Object) -> bool:
+	return is_instance_valid(n)
+
+
+func live_player() -> Node2D:
+	var raw: Variant = player
+	if not is_instance_valid(raw):
+		player = null
+		return null
+	return raw as Node2D
+
+
+func live_arena() -> Node2D:
+	var raw: Variant = arena
+	if not is_instance_valid(raw):
+		arena = null
+		return null
+	return raw as Node2D
+
+
+func live_farm() -> FarmMap:
+	var n := live_arena()
+	if n is FarmMap:
+		return n as FarmMap
+	return null
+
+
+func live_body() -> CharacterBody2D:
+	var p := live_player()
+	if p is CharacterBody2D:
+		return p as CharacterBody2D
+	return null
+
+
 func start_run(level_id: StringName = &"") -> void:
+	live_player()
+	live_arena()
 	Vfx.sweep_live()
+	PinkDisc.clear_pool()
 	clear_boss_visuals()
 	if level_id != &"":
 		selected_level_id = level_id
@@ -169,6 +206,7 @@ func start_run(level_id: StringName = &"") -> void:
 	is_run_active = true
 	god_mode = false
 	player = null
+	arena = null
 	boss_arena = null
 	run_main = Meta.main_weapon_id() if Meta.has_method("main_weapon_id") else &"zapper"
 	if not WeaponCatalog.picker_ids().has(run_main) or WeaponCatalog.get_data(run_main) == null:
@@ -195,10 +233,12 @@ func start_run(level_id: StringName = &"") -> void:
 
 func go_title() -> void:
 	clear_boss_visuals()
+	PinkDisc.clear_pool()
 	is_run_active = false
 	is_dead = false
 	run_cleared = false
 	player = null
+	arena = null
 	boss_arena = null
 	get_tree().paused = false
 	Engine.time_scale = 1.0
@@ -208,6 +248,7 @@ func go_title() -> void:
 func go_upgrades() -> void:
 	is_run_active = false
 	player = null
+	arena = null
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	get_tree().change_scene_to_file(UPGRADES_SCENE)
@@ -372,13 +413,14 @@ func has_companion_for(id: StringName) -> bool:
 
 
 func weapon_origin(id: StringName) -> Vector2:
-	if player == null:
+	var pnode := live_player()
+	if pnode == null:
 		return Vector2.ZERO
-	if has_companion_for(id) and player.has_method("companion_origin"):
-		var p: Vector2 = player.companion_origin(id)
+	if has_companion_for(id) and pnode.has_method("companion_origin"):
+		var p: Vector2 = pnode.companion_origin(id)
 		if p.x < 900000.0:
 			return p
-	return player.global_position
+	return pnode.global_position
 
 
 func apply_offer(offer: Dictionary) -> void:
@@ -389,9 +431,10 @@ func apply_offer(offer: Dictionary) -> void:
 		run_class_ranks[pid] = mini(class_perk_rank(StringName(pid)) + 1, mx)
 		return
 	if id == &"heal" or bool(offer.get("is_snack", false)):
-		if player and player.has_method("heal"):
-			var mx := float(player.max_hp) if player is Pebble9 else 5.0
-			player.heal(mx * 0.25)
+		var snack := live_player()
+		if snack and snack.has_method("heal"):
+			var mx := float(snack.max_hp) if snack is Pebble9 else 5.0
+			snack.heal(mx * 0.25)
 		return
 	if bool(offer.get("is_new", false)) or bool(offer.get("is_crate", false)):
 		if id == &"" or id == &"crate":
@@ -430,9 +473,11 @@ func apply_offer(offer: Dictionary) -> void:
 		e["paths"] = paths
 		e["picks"] = weapon_level(id)
 		run_loadout[id] = e
-	if player and player.has_method("rebuild_arsenal"):
-		player.rebuild_arsenal()
-		player.call_deferred("rebuild_arsenal")
+	var pnode := live_player()
+	if pnode and pnode.has_method("rebuild_arsenal"):
+		pnode.rebuild_arsenal()
+		if is_live(pnode) and pnode.is_inside_tree():
+			pnode.call_deferred("rebuild_arsenal")
 
 
 func _crate_candidates() -> Array[StringName]:
@@ -724,8 +769,9 @@ func notify_victory() -> void:
 
 
 func grant_player_iframes(seconds: float = 0.5) -> void:
-	if player and player.has_method("grant_iframes"):
-		player.grant_iframes(seconds)
+	var pnode := live_player()
+	if pnode and pnode.has_method("grant_iframes"):
+		pnode.grant_iframes(seconds)
 
 
 func _end_live_boss_fx() -> void:

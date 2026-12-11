@@ -364,7 +364,7 @@ func _enemy_data(id: StringName) -> EnemyData:
 
 
 func _spawn_point() -> Vector2:
-	var farm := Game.arena as FarmMap
+	var farm := Game.live_farm()
 	var forbidden := camera_view_rect(get_tree(), _view_margin())
 	if farm and not farm.barn_doors.is_empty() and _rng.randf() < 0.22:
 		var door: Vector2 = farm.barn_doors[_rng.randi_range(0, farm.barn_doors.size() - 1)]

@@ -78,6 +78,36 @@ if [[ $NW_RC -ne 0 ]] || ! grep -q "NEW_WEAPONS PASS" "$NW_LOG"; then
   echo "NEW_WEAPONS FAIL"
   exit 1
 fi
+echo "Scene reload / freed-object (every level twice)..."
+SR_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/scene_reload_test.tscn >"$SR_LOG" 2>&1
+SR_RC=$?
+set -e
+cat "$SR_LOG"
+if [[ $SR_RC -ne 0 ]] || grep -E "SCRIPT ERROR|freed object|Trying to cast" "$SR_LOG"; then
+  echo "SCENE_RELOAD FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "SCENE_RELOAD PASS" "$SR_LOG"; then
+  echo "SCENE_RELOAD FAIL (missing PASS line)"
+  exit 1
+fi
+echo "Pebble walk blend + gun aim..."
+PF_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/pebble_feel_test.tscn >"$PF_LOG" 2>&1
+PF_RC=$?
+set -e
+cat "$PF_LOG"
+if [[ $PF_RC -ne 0 ]] || grep -E "SCRIPT ERROR|freed object|Trying to cast" "$PF_LOG"; then
+  echo "PEBBLE_FEEL FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "PEBBLE_FEEL PASS" "$PF_LOG"; then
+  echo "PEBBLE_FEEL FAIL (missing PASS line)"
+  exit 1
+fi
 echo "Companion spawn + perk offers..."
 CP_LOG="$(mktemp)"
 set +e

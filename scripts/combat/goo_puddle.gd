@@ -23,11 +23,13 @@ var _opts: Dictionary = {}
 
 
 static func drop(tree: SceneTree, at: Vector2, opts: Dictionary) -> GooPuddle:
-	var p: GooPuddle
+	var p: GooPuddle = null
 	while not _pool.is_empty():
-		p = _pool.pop_back()
-		if is_instance_valid(p):
-			break
+		var raw: Variant = _pool.pop_back()
+		if is_instance_valid(raw):
+			p = raw as GooPuddle
+			if p:
+				break
 		p = null
 	if p == null:
 		p = GooPuddle.new()
@@ -47,7 +49,9 @@ static func hide_live() -> void:
 	if tree == null:
 		return
 	for n in tree.get_nodes_in_group("goo_puddle"):
-		if n is GooPuddle and is_instance_valid(n):
+		if not is_instance_valid(n):
+			continue
+		if n is GooPuddle:
 			(n as GooPuddle)._release()
 
 

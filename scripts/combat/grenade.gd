@@ -32,11 +32,13 @@ var _add: CanvasItemMaterial
 
 
 static func launch(tree: SceneTree, origin: Vector2, dest: Vector2, dmg: float, splash: float, opts: Dictionary = {}) -> Grenade:
-	var g: Grenade
+	var g: Grenade = null
 	while not _pool.is_empty():
-		g = _pool.pop_back()
-		if is_instance_valid(g):
-			break
+		var raw: Variant = _pool.pop_back()
+		if is_instance_valid(raw):
+			g = raw as Grenade
+			if g:
+				break
 		g = null
 	if g == null:
 		g = Grenade.new()
@@ -56,7 +58,9 @@ static func hide_live() -> void:
 	if tree == null:
 		return
 	for n in tree.get_nodes_in_group("grenade"):
-		if n is Grenade and is_instance_valid(n):
+		if not is_instance_valid(n):
+			continue
+		if n is Grenade:
 			(n as Grenade)._release()
 
 

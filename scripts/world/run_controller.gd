@@ -70,9 +70,21 @@ func _exit_tree() -> void:
 	GoldenEgg.clear_live()
 	Vfx.unbind()
 	Bolt.clear_pool()
+	PinkDisc.clear_pool()
 	XpGem.clear_pool()
 	HitStop.cancel()
+	if Game.player_died.is_connected(_on_died):
+		Game.player_died.disconnect(_on_died)
+	if Game.run_won.is_connected(_on_won):
+		Game.run_won.disconnect(_on_won)
+	if Game.level_up_queued.is_connected(_on_level_up):
+		Game.level_up_queued.disconnect(_on_level_up)
+	if Game.boss_spawned.is_connected(_on_boss_intro):
+		Game.boss_spawned.disconnect(_on_boss_intro)
 	Game.player = null
+	if Game.arena == arena:
+		Game.arena = null
+	Game.boss_arena = null
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -21,11 +21,13 @@ var _wobble: float = 0.0
 
 
 static func launch(tree: SceneTree, origin: Vector2, dest: Vector2, dmg: float, opts: Dictionary = {}) -> GooBlob:
-	var g: GooBlob
+	var g: GooBlob = null
 	while not _pool.is_empty():
-		g = _pool.pop_back()
-		if is_instance_valid(g):
-			break
+		var raw: Variant = _pool.pop_back()
+		if is_instance_valid(raw):
+			g = raw as GooBlob
+			if g:
+				break
 		g = null
 	if g == null:
 		g = GooBlob.new()
@@ -45,7 +47,9 @@ static func hide_live() -> void:
 	if tree == null:
 		return
 	for n in tree.get_nodes_in_group("goo_blob"):
-		if n is GooBlob and is_instance_valid(n):
+		if not is_instance_valid(n):
+			continue
+		if n is GooBlob:
 			(n as GooBlob)._release()
 
 

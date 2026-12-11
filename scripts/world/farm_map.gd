@@ -50,6 +50,11 @@ var _cull_t: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
 
+func _exit_tree() -> void:
+	if Game.arena == self:
+		Game.arena = null
+
+
 func build(p_size: float, police_cars: bool) -> void:
 	size = p_size
 	add_to_group("arena")

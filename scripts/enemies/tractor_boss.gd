@@ -474,7 +474,7 @@ func _begin_summon() -> void:
 
 
 func _plow() -> void:
-	var farm := Game.arena as FarmMap
+	var farm := Game.live_farm()
 	if farm:
 		farm.plow_at(global_position, 72.0)
 	for n in get_tree().get_nodes_in_group("enemies"):

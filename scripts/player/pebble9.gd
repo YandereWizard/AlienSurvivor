@@ -51,6 +51,9 @@ var _was_moving: bool = false
 var _bob_t: float = 0.0
 var _squash: Vector2 = Vector2.ONE
 var _step_frame: int = -1
+var _gait: float = 0.0
+var _lean: float = 0.0
+var gun_arm: Node2D
 
 
 func _ready() -> void:
@@ -67,8 +70,10 @@ func _ready() -> void:
 		"idle": [4, 6.0, "body_idle"],
 		"walk": [6, 14.0, "body_walk"],
 	})
+	FrameSheets.with_inbetweens(body.sprite_frames, &"walk")
 	body.play("idle")
 	FrameSheets.apply_feet(body, CANVAS, ANCHOR)
+	_setup_gun_arm()
 	# Faces are full heads on the same 192 canvas. Hide the old separate-head layer.
 	head.visible = false
 	FrameSheets.apply_feet(face, CANVAS, ANCHOR)
@@ -80,7 +85,7 @@ func _ready() -> void:
 	face.z_index = 1
 	helmet_glass.z_index = 2
 	helmet_crack.z_index = 3
-	zapper.position = ZAPPER_HOLD * ART_SCALE
+	_place_gun_arm()
 	# Held 2x gun is scaled ~0.69 so it reads ~48px (SPRITES.md). Don't use ART_SCALE 0.5.
 	if leak:
 		leak.position = Vector2(8, -62)
@@ -118,7 +123,9 @@ func _ready() -> void:
 
 
 func rebuild_arsenal() -> void:
-	if arsenal and arsenal.has_method("rebuild"):
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
+	if arsenal and is_instance_valid(arsenal) and arsenal.has_method("rebuild"):
 		arsenal.rebuild()
 	if get_node_or_null("EpicHost") == null:
 		var eh: Node2D = EpicHostScript.new() as Node2D
@@ -170,57 +177,69 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector2.ZERO
 	move_and_slide()
 	_clamp_to_arena()
-	var farm := Game.arena as FarmMap
+	var farm := Game.live_farm()
 	set_in_corn(farm != null and farm.player_in_corn(global_position))
 
 	_aura_t += delta
 	var walking := want
+	var want_gait := 1.0 if want else 0.0
+	if not want and velocity.length() > 28.0:
+		want_gait = clampf(velocity.length() / maxf(max_speed, 1.0), 0.0, 0.7)
+	_gait = lerpf(_gait, want_gait, 1.0 - exp(-delta * 7.0))
 	if walking and not _was_moving:
-		_squash = Vector2(1.10, 0.92)
+		_squash = Vector2(1.06, 0.96)
 		Vfx.dust(global_position + Vector2(0, 10), 3)
 	elif not walking and _was_moving:
-		_squash = Vector2(0.94, 1.08)
+		_squash = Vector2(0.97, 1.04)
 		Vfx.dust(global_position + Vector2(0, 10), 2)
 	_was_moving = walking
-	_squash = _squash.lerp(Vector2.ONE, 1.0 - exp(-22.0 * delta))
+	_squash = _squash.lerp(Vector2.ONE, 1.0 - exp(-14.0 * delta))
+	var want_lean := clampf(velocity.x / maxf(max_speed, 1.0), -1.0, 1.0) * 0.12
+	if velocity.length() < 18.0:
+		want_lean = 0.0
+	_lean = lerpf(_lean, want_lean, 1.0 - exp(-delta * 8.0))
 	visual.scale = Vector2(ART_SCALE * _squash.x, ART_SCALE * _squash.y)
+	visual.rotation = _lean
 
-	if walking:
-		_bob_t += delta * 16.0
+	if _gait > 0.18:
+		_bob_t += delta * lerpf(6.0, 16.0, _gait)
 	else:
 		_bob_t += delta * 5.0
-	var bob_y := 0.0
-	if walking and body.animation == "walk":
-		var fi := clampi(body.frame, 0, WALK_BOB.size() - 1)
-		bob_y = WALK_BOB[fi]
-	else:
-		bob_y = sin(_bob_t) * 0.35
-	visual.position = Vector2(0, bob_y)
+	var bob_y := sin(_bob_t) * 0.35
 	var head_off := Vector2.ZERO
-	if walking and body.animation == "walk":
-		var fi := clampi(body.frame, 0, WALK_HEAD.size() - 1)
-		head_off = WALK_HEAD[fi]
+	if body.animation == "walk" and _gait > 0.18:
+		var sample := _walk_sample()
+		var i0 := int(sample.x)
+		var i1 := int(sample.y)
+		var frac := sample.z
+		bob_y = lerpf(WALK_BOB[i0], WALK_BOB[i1], frac)
+		head_off = WALK_HEAD[i0].lerp(WALK_HEAD[i1], frac)
 		if _flip:
 			head_off.x = -head_off.x
+		var fi := i0
 		if fi != _step_frame and (fi == 1 or fi == 4):
 			var behind := Vector2(6 if _flip else -6, 10)
 			Vfx.dust(global_position + behind, 1)
 		_step_frame = fi
 	else:
 		_step_frame = -1
+	visual.position = Vector2(0, bob_y)
 	head_root.position = head_off
-	zapper.position.y = (ZAPPER_HOLD.y + head_off.y) * ART_SCALE + bob_y
-	zapper.position.x = (-ZAPPER_HOLD.x if _flip else ZAPPER_HOLD.x) * ART_SCALE
+	head_root.rotation = -_lean * 0.4
+	_place_gun_arm(head_off, bob_y)
+	_update_facing(input_vec)
 
-	if walking:
+	if _gait > 0.28:
 		if body.animation != "walk":
 			body.play("walk")
-		if absf(input_vec.x) > 0.1:
-			_flip = input_vec.x < 0.0
-			_apply_flip()
-	else:
+		var spd := clampf(velocity.length() / maxf(max_speed, 1.0), 0.0, 1.0)
+		body.speed_scale = lerpf(0.55, 1.15, spd)
+	elif _gait < 0.16:
 		if body.animation != "idle":
 			body.play("idle")
+		body.speed_scale = 1.0
+	else:
+		body.speed_scale = lerpf(body.speed_scale, 0.7, 1.0 - exp(-delta * 8.0))
 
 	if _iframes > 0.0:
 		_iframes -= delta
@@ -248,13 +267,62 @@ func _physics_process(delta: float) -> void:
 			aura.modulate.a = 0.45 + sin(_aura_t * 4.0) * 0.12
 
 
+func _setup_gun_arm() -> void:
+	gun_arm = get_node_or_null("GunArm") as Node2D
+	if gun_arm == null:
+		gun_arm = Node2D.new()
+		gun_arm.name = "GunArm"
+		add_child(gun_arm)
+	if is_instance_valid(zapper) and zapper.get_parent() != gun_arm:
+		zapper.reparent(gun_arm)
+	if is_instance_valid(zapper):
+		zapper.position = Vector2(8, 0)
+
+
+func _place_gun_arm(head_off: Vector2 = Vector2.ZERO, bob_y: float = 0.0) -> void:
+	if gun_arm == null or not is_instance_valid(gun_arm):
+		return
+	var side := -1.0 if _flip else 1.0
+	gun_arm.position = Vector2(side * 7.0, ZAPPER_HOLD.y * ART_SCALE + bob_y + head_off.y * ART_SCALE)
+	if is_instance_valid(zapper) and zapper.get_parent() == gun_arm:
+		zapper.position = Vector2(8, 0)
+
+
+func _walk_sample() -> Vector3:
+	var n := 6
+	if body.sprite_frames and body.sprite_frames.has_animation(&"walk"):
+		n = maxi(body.sprite_frames.get_frame_count(&"walk"), 1)
+	var u := (float(body.frame) + body.frame_progress) / float(n)
+	var orig := u * float(WALK_BOB.size())
+	var i0 := clampi(int(orig), 0, WALK_BOB.size() - 1)
+	var i1 := (i0 + 1) % WALK_BOB.size()
+	return Vector3(float(i0), float(i1), orig - floorf(orig))
+
+
+func _update_facing(input_vec: Vector2) -> void:
+	var want := _flip
+	if is_instance_valid(zapper) and zapper.visible:
+		var tgt: Node2D = zapper._target
+		if is_instance_valid(tgt):
+			var dx := tgt.global_position.x - global_position.x
+			if absf(dx) > 10.0:
+				want = dx < 0.0
+		elif absf(input_vec.x) > 0.12:
+			want = input_vec.x < 0.0
+	elif absf(input_vec.x) > 0.12:
+		want = input_vec.x < 0.0
+	if want == _flip:
+		return
+	_flip = want
+	_apply_flip()
+
+
 func _apply_flip() -> void:
 	body.flip_h = _flip
 	face.flip_h = _flip
 	helmet_glass.flip_h = _flip
 	helmet_crack.flip_h = _flip
-	zapper.position.x = -ZAPPER_HOLD.x * ART_SCALE if _flip else ZAPPER_HOLD.x * ART_SCALE
-	zapper.position.y = ZAPPER_HOLD.y * ART_SCALE + visual.position.y
+	_place_gun_arm(head_root.position if head_root else Vector2.ZERO, visual.position.y if visual else 0.0)
 
 
 func _clamp_to_arena() -> void:
@@ -363,3 +431,12 @@ func grant_iframes(seconds: float) -> void:
 	if not _alive:
 		return
 	_iframes = maxf(_iframes, seconds)
+
+
+func _exit_tree() -> void:
+	if Game.kill_registered.is_connected(_on_combo):
+		Game.kill_registered.disconnect(_on_combo)
+	if Game.run_stats_changed.is_connected(_sync_mood):
+		Game.run_stats_changed.disconnect(_sync_mood)
+	if Game.player == self:
+		Game.player = null

@@ -435,6 +435,9 @@ func _run() -> void:
 	_check(errors, AudioMgr.MUSIC.has(&"boss") and String(AudioMgr.MUSIC[&"title"]).ends_with(".ogg"), "DFS music map")
 
 	_check(errors, Tuning.data.player_accel >= 2000.0 and Tuning.data.player_friction >= 2400.0, "grounded accel + friction")
+	var walk_sf := FrameSheets.from_folder("res://art/characters/pebble9", {"walk": [6, 14.0, "body_walk"]})
+	FrameSheets.with_inbetweens(walk_sf, &"walk")
+	_check(errors, walk_sf.get_frame_count("walk") >= 12, "pebble walk in-betweens")
 	var top := Tuning.data.player_speed
 	var v := 0.0
 	var accel_t := 0.0

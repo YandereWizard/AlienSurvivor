@@ -22,11 +22,13 @@ var _height: float = 90.0
 
 
 static func drop(tree: SceneTree, mark: Vector2, dmg: float, opts: Dictionary = {}) -> ProbeDart:
-	var d: ProbeDart
+	var d: ProbeDart = null
 	while not _pool.is_empty():
-		d = _pool.pop_back()
-		if is_instance_valid(d):
-			break
+		var raw: Variant = _pool.pop_back()
+		if is_instance_valid(raw):
+			d = raw as ProbeDart
+			if d:
+				break
 		d = null
 	if d == null:
 		d = ProbeDart.new()
@@ -46,7 +48,9 @@ static func hide_live() -> void:
 	if tree == null:
 		return
 	for n in tree.get_nodes_in_group("probe_dart"):
-		if n is ProbeDart and is_instance_valid(n):
+		if not is_instance_valid(n):
+			continue
+		if n is ProbeDart:
 			(n as ProbeDart)._release()
 
 

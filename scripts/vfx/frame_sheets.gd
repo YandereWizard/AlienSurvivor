@@ -27,6 +27,55 @@ static func from_folder(folder: String, specs: Dictionary, loop_overrides: Dicti
 	return sf
 
 
+static func with_inbetweens(sf: SpriteFrames, anim: StringName) -> void:
+	if sf == null or not sf.has_animation(anim):
+		return
+	var n := sf.get_frame_count(anim)
+	if n < 2:
+		return
+	var fps := sf.get_animation_speed(anim)
+	var frames: Array[Texture2D] = []
+	for i in n:
+		var a: Texture2D = sf.get_frame_texture(anim, i)
+		var b: Texture2D = sf.get_frame_texture(anim, (i + 1) % n)
+		if a:
+			frames.append(a)
+		var mid: Texture2D = blend_textures(a, b, 0.5)
+		if mid:
+			frames.append(mid)
+	sf.clear(anim)
+	for tex in frames:
+		sf.add_frame(anim, tex)
+	sf.set_animation_speed(anim, fps * 1.85)
+
+
+static func blend_textures(a: Texture2D, b: Texture2D, t: float) -> Texture2D:
+	if a == null or b == null:
+		return a
+	var ia: Image = a.get_image()
+	var ib: Image = b.get_image()
+	if ia == null or ib == null:
+		return a
+	if ia.get_size() != ib.get_size():
+		return a
+	ia.convert(Image.FORMAT_RGBA8)
+	ib.convert(Image.FORMAT_RGBA8)
+	var w := ia.get_width()
+	var h := ia.get_height()
+	var out := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var ca := ia.get_pixel(x, y)
+			var cb := ib.get_pixel(x, y)
+			if ca.a < 0.04:
+				out.set_pixel(x, y, cb)
+			elif cb.a < 0.04:
+				out.set_pixel(x, y, ca)
+			else:
+				out.set_pixel(x, y, ca.lerp(cb, t))
+	return ImageTexture.create_from_image(out)
+
+
 static func foot_offset(canvas: Vector2, anchor: Vector2) -> Vector2:
 	## For centered sprites: offset so `anchor` sits on the node origin.
 	return canvas * 0.5 - anchor

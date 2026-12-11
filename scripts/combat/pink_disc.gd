@@ -48,20 +48,25 @@ var _path: PackedVector2Array = PackedVector2Array()
 
 
 static func launch(tree: SceneTree, origin: Vector2, ang: float, dmg: float, opts: Dictionary = {}) -> PinkDisc:
-	var d: PinkDisc
+	var d: PinkDisc = null
 	while not _pool.is_empty():
-		d = _pool.pop_back()
-		if is_instance_valid(d):
-			break
+		var raw: Variant = _pool.pop_back()
+		if is_instance_valid(raw):
+			d = raw as PinkDisc
+			if d != null:
+				break
 		d = null
 	if d == null:
 		d = PinkDisc.new()
 	var parent := tree.get_first_node_in_group("projectile_layer")
-	if parent == null:
+	if parent == null or not is_instance_valid(parent):
 		parent = tree.current_scene
-	if d.get_parent() != parent:
-		if d.get_parent():
-			d.get_parent().remove_child(d)
+	if parent == null or not is_instance_valid(parent):
+		return d
+	var old_p := d.get_parent()
+	if old_p != parent:
+		if is_instance_valid(old_p):
+			old_p.remove_child(d)
 		parent.add_child(d)
 	d._activate(origin, ang, dmg, opts)
 	return d
@@ -72,7 +77,9 @@ static func hide_live() -> void:
 	if tree == null:
 		return
 	for n in tree.get_nodes_in_group("pink_disc"):
-		if n is PinkDisc and is_instance_valid(n):
+		if not is_instance_valid(n):
+			continue
+		if n is PinkDisc:
 			(n as PinkDisc)._release()
 
 
@@ -224,8 +231,9 @@ func _physics_process(delta: float) -> void:
 			cap = lerpf(float(_opts.get("breathe_lo", 140.0)), float(_opts.get("breathe_hi", 270.0)), u)
 		var r := minf(22.0 + _turns * _r_per_turn, cap)
 		_radius = r
-		if bool(_opts.get("drift", false)) and Game.player is CharacterBody2D:
-			var vel := (Game.player as CharacterBody2D).velocity
+		if bool(_opts.get("drift", false)):
+			var body := Game.live_body()
+			var vel := body.velocity if body else Vector2.ZERO
 			if vel.length_squared() > 16.0:
 				_loop_center += vel.normalized() * float(_opts.get("drift_px", 60.0)) * delta * 1.6
 		if bool(_opts.get("roam", false)):
@@ -324,12 +332,18 @@ func _release() -> void:
 	visible = false
 	set_physics_process(false)
 	set_deferred("monitoring", false)
+	if not is_instance_valid(self) or is_queued_for_deletion():
+		return
 	if self in _pool:
 		return
 	_pool.append(self)
 
 
 static func clear_pool() -> void:
+	hide_live()
+	for raw in _pool:
+		if is_instance_valid(raw) and not (raw as Node).is_queued_for_deletion():
+			(raw as Node).queue_free()
 	_pool.clear()
 
 

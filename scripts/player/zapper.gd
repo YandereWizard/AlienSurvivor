@@ -147,16 +147,19 @@ func _physics_process(delta: float) -> void:
 	visible = true
 	var st := WeaponCatalog.resolve(&"zapper")
 	_target = _find_nearest(global_position, st.attack_range)
-	var aim_ang := 0.0
-	if _target and is_instance_valid(_target):
-		aim_ang = (_target.global_position - global_position).angle()
-		rotation = lerp_angle(rotation, aim_ang + _kick, 0.42)
+	var want := fire_angle()
+	var node := _aim_node()
+	var k := 12.0 if _target and is_instance_valid(_target) else 8.0
+	if node == self:
+		rotation = lerp_angle(rotation, want + _kick, 1.0 - exp(-delta * k))
 	else:
-		var rest := 0.0 if get_parent().scale.x >= 0.0 else PI
-		rotation = lerp_angle(rotation, rest + _kick, 0.18)
+		node.rotation = lerp_angle(node.rotation, want, 1.0 - exp(-delta * k))
+		rotation = _kick
 	_kick = move_toward(_kick, 0.0, delta * 7.5)
 
-	_flip = absf(wrapf(rotation, -PI, PI)) >= PI * 0.5
+	var wrapped := wrapf(node.rotation if node != self else rotation, -PI, PI)
+	if absf(absf(wrapped) - PI * 0.5) > 0.14:
+		_flip = absf(wrapped) > PI * 0.5
 	sprite.flip_v = _flip
 	if _hold_anim:
 		_hold_anim.flip_v = _flip
@@ -174,6 +177,30 @@ func _physics_process(delta: float) -> void:
 		return
 	if _target and _cooldown <= 0.0 and not _firing:
 		_try_fire(st)
+
+
+func fire_angle() -> float:
+	if _target and is_instance_valid(_target):
+		return (_target.global_position - global_position).angle()
+	return _rest_angle()
+
+
+func _aim_node() -> Node2D:
+	var p := get_parent()
+	if is_instance_valid(p) and p.name == "GunArm":
+		return p as Node2D
+	return self
+
+
+func _rest_angle() -> float:
+	var p := get_parent()
+	if is_instance_valid(p) and p.name == "GunArm":
+		p = p.get_parent()
+	if p is Pebble9:
+		return PI if (p as Pebble9)._flip else 0.0
+	if p is CompanionAlien:
+		return PI if (p as CompanionAlien)._flip else 0.0
+	return 0.0
 
 
 func hush() -> void:

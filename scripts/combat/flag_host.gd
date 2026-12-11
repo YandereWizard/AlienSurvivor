@@ -28,9 +28,8 @@ func _process(delta: float) -> void:
 
 
 func _pvel() -> Vector2:
-	if Game.player is CharacterBody2D:
-		return (Game.player as CharacterBody2D).velocity
-	return Vector2.ZERO
+	var body := Game.live_body()
+	return body.velocity if body else Vector2.ZERO
 
 
 func _due(key: String, cd: float, delta: float) -> bool:

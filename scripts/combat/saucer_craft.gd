@@ -58,10 +58,10 @@ func _process(delta: float) -> void:
 	_beam_w = st.beam_width
 	var origin: Vector2 = Game.weapon_origin(&"saucer")
 	var slot := _slot_offset(st.saucer_count)
-	if st.has_flag(&"saucer.lead") and Game.player is CharacterBody2D:
-		var vel := (Game.player as CharacterBody2D).velocity
-		if vel.length_squared() > 16.0:
-			slot += vel.normalized() * st.param("lead_px", 90.0)
+	if st.has_flag(&"saucer.lead"):
+		var body := Game.live_body()
+		if body and body.velocity.length_squared() > 16.0:
+			slot += body.velocity.normalized() * st.param("lead_px", 90.0)
 	var want := origin + slot + Vector2(sin(_t * 1.6 + float(index)) * 4.0, -6.0 + sin(_t * 2.4 + float(index)) * 3.0)
 	if st.has_flag(&"saucer.auto"):
 		var dens := Foes.densest_point(origin, st.param("auto_px", 300.0))

@@ -12,7 +12,7 @@ Division outfits: Support = teal utility vest + headset mic; Firepower = orange 
 
 Presentation: Support with Saucer Shadow or Probe Drone holds a chunky retro radio. Support with Goo/Cryo holds that gun's held sprite. Firepower holds its held sprite (Zapper, Grenade, Plasma). Psychic holds nothing — hand-to-forehead + violet aura when firing (Telekinesis, Probe Rain, Pink Disc).
 
-Companions are non-colliding, can't be hurt, and use multi-frame sprites (idle breathing/blink, 6-frame walk, use/attack, beam-in pop). Use anims (radio talk / recoil / forehead glow) layer on top of walk. Extra weapons originate from the companion. Formation follow eases to a slot (left, right, behind-left) so a third buddy is never hidden under Pebble.
+Companions are non-colliding, can't be hurt, and use multi-frame sprites (idle breathing/blink, 6-frame walk, use/attack, beam-in pop). Use anims (radio talk / recoil / forehead glow) layer on top of walk. Extra weapons originate from the companion. Formation is a ring around Pebble (1 on the ring, 2 opposite, 3 an equilateral triangle). It stays put while idle and slowly rotates clockwise while Pebble moves.
 
 ## Companion classes and permanent upgrades: foundation only
 

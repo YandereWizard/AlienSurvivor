@@ -41,11 +41,13 @@ var _tracer: Line2D
 static func spawn(tree: SceneTree, origin: Vector2, target: Node2D, damage: float, speed: float, opts: Dictionary = {}) -> Bolt:
 	if _scene == null:
 		_scene = load(SCENE_PATH) as PackedScene
-	var b: Bolt
+	var b: Bolt = null
 	while not _pool.is_empty():
-		b = _pool.pop_back()
-		if is_instance_valid(b):
-			break
+		var raw: Variant = _pool.pop_back()
+		if is_instance_valid(raw):
+			b = raw as Bolt
+			if b:
+				break
 		b = null
 	if b == null:
 		b = _scene.instantiate() as Bolt
@@ -237,7 +239,7 @@ func _try_hit(node: Node) -> void:
 	else:
 		Vfx.weapon_impact(_kind, global_position, _tier)
 	if _kind == &"zapper" or _kind == &"disintegrator":
-		var farm := Game.arena as FarmMap
+		var farm := Game.live_farm()
 		if farm and farm.player_in_corn(global_position):
 			Vfx.kernels(global_position, 4)
 	if _pierce_left > 0:
@@ -290,5 +292,7 @@ static func hide_live() -> void:
 	if layer == null:
 		return
 	for c in layer.get_children():
+		if not is_instance_valid(c):
+			continue
 		if c is Bolt and (c as Bolt).visible:
 			(c as Bolt)._release()

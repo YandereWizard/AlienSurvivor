@@ -309,8 +309,9 @@ func _blob_r_max() -> float:
 
 func _starfall(st: WeaponRuntime, origin: Vector2) -> void:
 	var dir := Vector2.RIGHT
-	if Game.player is CharacterBody2D:
-		var vel := (Game.player as CharacterBody2D).velocity
+	var body := Game.live_body()
+	if body:
+		var vel := body.velocity
 		if vel.length_squared() > 16.0:
 			dir = vel.normalized()
 	var n := int(st.param("n", 18.0))

@@ -145,11 +145,12 @@ func sweep_live() -> void:
 		if is_instance_valid(arc):
 			arc.visible = false
 			arc.set_process(false)
-	if Game.player and Game.player.get("arsenal") and Game.player.arsenal and Game.player.arsenal.has_method("hush"):
-		Game.player.arsenal.hush()
-	if Game.player and Game.player.get("zapper") and Game.player.zapper and Game.player.zapper.has_method("hush"):
-		Game.player.zapper.hush()
-	var farm := Game.arena as FarmMap
+	var pnode := Game.live_player()
+	if pnode and is_instance_valid(pnode.get("arsenal")) and pnode.arsenal.has_method("hush"):
+		pnode.arsenal.hush()
+	if pnode and is_instance_valid(pnode.get("zapper")) and pnode.zapper.has_method("hush"):
+		pnode.zapper.hush()
+	var farm := Game.live_farm()
 	if farm:
 		var grade := farm.get_node_or_null("LookGrade")
 		if grade and grade.has_method("hush"):
@@ -157,6 +158,8 @@ func sweep_live() -> void:
 	for n in get_tree().get_nodes_in_group("look_grade"):
 		if n and is_instance_valid(n) and n.has_method("hush"):
 			n.hush()
+	if not is_instance_valid(_layer):
+		_layer = null
 	if _layer:
 		for n in _layer.get_children():
 			if n and is_instance_valid(n) and n.has_method("is_busy") and n.has_method("fire"):

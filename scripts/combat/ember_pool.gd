@@ -15,11 +15,13 @@ var _t: float = 0.0
 static func drop(tree: SceneTree, at: Vector2, radius: float, life: float, tick: float, dmg: float) -> EmberPool:
 	if life <= 0.04 or dmg <= 0.0:
 		return null
-	var e: EmberPool
+	var e: EmberPool = null
 	while not _pool.is_empty():
-		e = _pool.pop_back()
-		if is_instance_valid(e):
-			break
+		var raw: Variant = _pool.pop_back()
+		if is_instance_valid(raw):
+			e = raw as EmberPool
+			if e:
+				break
 		e = null
 	if e == null:
 		e = EmberPool.new()
@@ -39,7 +41,9 @@ static func hide_live() -> void:
 	if tree == null:
 		return
 	for n in tree.get_nodes_in_group("ember_pool"):
-		if n is EmberPool and is_instance_valid(n):
+		if not is_instance_valid(n):
+			continue
+		if n is EmberPool:
 			(n as EmberPool)._release()
 
 

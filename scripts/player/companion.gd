@@ -16,8 +16,6 @@ const RADIO := "res://art/characters/companion/radio.png"
 const CANVAS := Vector2(128, 160)
 const ANCHOR := Vector2(64, 154)
 const ART_SCALE := 0.40
-## Left, right, and slightly behind-left — never under Pebble's body.
-const SLOT: Array[Vector2] = [Vector2(-70, 18), Vector2(70, 18), Vector2(88, -24)]
 
 var weapon_id: StringName = &""
 var division: StringName = &"support"
@@ -87,7 +85,7 @@ func setup(id: StringName, div: StringName, index: int) -> void:
 	_apply_held()
 	modulate.a = 1.0
 	visible = true
-	position = SLOT[clampi(slot, 0, SLOT.size() - 1)] + Vector2(0, -36)
+	position = _slot_pos() + Vector2(0, -20)
 	if _anim.sprite_frames and _anim.sprite_frames.has_animation(&"spawn"):
 		_anim.play(&"spawn")
 	else:
@@ -114,6 +112,16 @@ func _apply_held() -> void:
 		_held.visible = false
 
 
+func _slot_pos() -> Vector2:
+	var parent := get_parent()
+	if not is_instance_valid(parent):
+		return Vector2(0, -CompanionHost.RING_R)
+	var host := parent as CompanionHost
+	if host:
+		return host.slot_offset(slot)
+	return Vector2(0, -CompanionHost.RING_R)
+
+
 func play_use() -> void:
 	_use = 0.32
 	_kick = 5.0
@@ -132,43 +140,48 @@ func _on_anim_done() -> void:
 
 
 func _process(delta: float) -> void:
-	if Game.player == null or Game.is_dead:
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
+	if Game.live_player() == null or Game.is_dead:
 		return
 	_spawn = maxf(_spawn - delta, 0.0)
 	_use = maxf(_use - delta, 0.0)
 	_kick = move_toward(_kick, 0.0, delta * 18.0)
-	var want: Vector2 = SLOT[clampi(slot, 0, SLOT.size() - 1)]
+	var want: Vector2 = _slot_pos()
 	if _spawn > 0.0:
-		want += Vector2(0, -22.0 * (_spawn / 0.42))
-	var pebble := Game.player as Node2D
-	var vel := Vector2.ZERO
-	if pebble is CharacterBody2D:
-		vel = (pebble as CharacterBody2D).velocity
-	_walking = vel.length_squared() > 90.0
-	if absf(vel.x) > 12.0:
-		_flip = vel.x < 0.0
-	_anim.flip_h = _flip
-	var lean := clampf(vel.x / 280.0, -0.18, 0.18) if _walking else 0.0
-	rotation = move_toward(rotation, lean, delta * 8.0)
-	if _anim.animation != &"use" and _anim.animation != &"spawn":
-		var want_anim := &"walk" if _walking else &"idle"
-		if _anim.animation != want_anim:
-			_anim.play(want_anim)
+		want += Vector2(0, -18.0 * (_spawn / 0.42))
+	var prev := position
 	var dist := position.distance_to(want)
-	if dist > 0.4:
+	if dist > 0.35:
 		var k := 6.5 if dist > 8.0 else 9.0
 		position = position.lerp(want, 1.0 - exp(-delta * k))
 	else:
 		position = want
+	var local_v := (position - prev) / maxf(delta, 0.0001)
+	var pvel := Vector2.ZERO
+	var body := Game.live_body()
+	if body:
+		pvel = body.velocity
+	var world_v := pvel + local_v
+	_walking = world_v.length_squared() > 90.0
+	if absf(world_v.x) > 10.0:
+		_flip = world_v.x < 0.0
+	if is_instance_valid(_anim):
+		_anim.flip_h = _flip
+	rotation = move_toward(rotation, 0.0, delta * 8.0)
+	if is_instance_valid(_anim) and _anim.animation != &"use" and _anim.animation != &"spawn":
+		var want_anim := &"walk" if _walking else &"idle"
+		if _anim.animation != want_anim:
+			_anim.play(want_anim)
 	var hand := Vector2(-14 if _flip else 14, -18)
-	if _held.visible:
+	if is_instance_valid(_held) and _held.visible:
 		_held.position = hand + Vector2(-_kick if not _flip else _kick, 0)
 		_held.flip_h = _flip
 		if _radio and _use > 0.0:
 			_held.rotation = sin(Time.get_ticks_msec() * 0.018) * 0.14
 		else:
 			_held.rotation = move_toward(_held.rotation, 0.0, delta * 6.0)
-	if _psychic:
+	if _psychic and is_instance_valid(_aura):
 		_aura.modulate.a = 0.6 if _use > 0.0 else 0.1
 		_aura.scale = Vector2.ONE * (0.8 if _use > 0.0 else 0.5)
 	queue_redraw()

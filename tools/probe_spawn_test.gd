@@ -56,7 +56,7 @@ func _orbit_sim(errors: PackedStringArray) -> void:
 		_ok(errors, false, "no drone to sample")
 		return
 	var drone: Sprite2D = ars._probe_drones[0]
-	var origin: Vector2 = Game.player.global_position
+	var origin: Vector2 = Game.weapon_origin(&"probe")
 	var rad := ars.orbit_radius()
 	var first := drone.global_position - origin
 	var ang0 := first.angle()
@@ -70,7 +70,7 @@ func _orbit_sim(errors: PackedStringArray) -> void:
 		await get_tree().physics_frame
 		if not is_instance_valid(drone):
 			break
-		var off: Vector2 = drone.global_position - Game.player.global_position
+		var off: Vector2 = drone.global_position - Game.weapon_origin(&"probe")
 		var ang := off.angle()
 		var step := wrapf(ang - prev, -PI, PI)
 		unwrapped += step
