@@ -1,0 +1,276 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+[ext_resource type="Script" path="res://scripts/data/weapon_tier.gd" id="3_t"]
+[ext_resource type="Script" path="res://scripts/data/weapon_epic.gd" id="4_e"]
+
+[sub_resource type="Resource" id="t_a1"]
+script = ExtResource("3_t")
+id = &"probe_rain_a1_twin_drop"
+tier = 1
+display_name = "Twin Drop"
+description = "2 darts per drop."
+budget = 3
+stats = {
+"dart_count_set": 2
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_a2"]
+script = ExtResource("3_t")
+id = &"probe_rain_a2_rapid_orbit"
+tier = 2
+display_name = "Rapid Orbit"
+description = "Cycle 1.6→1.1s."
+budget = 4
+stats = {
+"fire_rate_mult": 1.455
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_a3"]
+script = ExtResource("3_t")
+id = &"probe_rain_a3_salvo_line"
+tier = 3
+display_name = "Salvo Line"
+description = "3 darts land in a line 50px apart (0.1s stagger), aligned to the target's movement."
+budget = 6
+stats = {
+"dart_count_set": 3,
+"salvo_gap": 50.0,
+"salvo_t": 0.1
+}
+flag = &"rain.salvo"
+
+[sub_resource type="Resource" id="t_a4"]
+script = ExtResource("3_t")
+id = &"probe_rain_a4_second_satellite"
+tier = 4
+display_name = "Second Satellite"
+description = "A 2nd satellite on the other shoulder with its own targeting and timer."
+budget = 9
+stats = {
+"sats_set": 2
+}
+flag = &"rain.dual"
+
+[sub_resource type="Resource" id="t_a5"]
+script = ExtResource("3_t")
+id = &"probe_rain_a5_constellation"
+tier = 5
+display_name = "Constellation"
+description = "3 satellites. Every 10s all fire a synchronized 12-dart ring around the largest cluster."
+budget = 13
+stats = {
+"sats_set": 3,
+"const_cd": 10.0,
+"const_n": 12
+}
+flag = &"rain.constellation"
+
+[sub_resource type="Resource" id="p_a"]
+script = ExtResource("2_p")
+id = &"a"
+display_name = "Volley"
+letter = "A"
+color = Color(0.318, 0.749, 0.706, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Volley"
+tiers = Array[WeaponTier]([SubResource("t_a1"), SubResource("t_a2"), SubResource("t_a3"), SubResource("t_a4"), SubResource("t_a5")])
+
+[sub_resource type="Resource" id="t_b1"]
+script = ExtResource("3_t")
+id = &"probe_rain_b1_heavy_darts"
+tier = 1
+display_name = "Heavy Darts"
+description = "+30% dmg. AoE 40→55px."
+budget = 3
+stats = {
+"damage_pct": 0.3,
+"splash_radius": 15.0
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_b2"]
+script = ExtResource("3_t")
+id = &"probe_rain_b2_crater_ring"
+tier = 2
+display_name = "Crater Ring"
+description = "Impacts send a 90px ring shockwave (40% dmg)."
+budget = 4
+stats = {
+"ring_px": 90.0,
+"ring_pct": 0.4
+}
+flag = &"rain.ring"
+
+[sub_resource type="Resource" id="t_b3"]
+script = ExtResource("3_t")
+id = &"probe_rain_b3_mega_probe"
+tier = 3
+display_name = "Mega Probe"
+description = "Every 4th dart deals ×3 dmg in 100px with 100 knockback."
+budget = 6
+stats = {
+"mega_every": 4,
+"mega_mult": 3.0,
+"mega_px": 100.0,
+"mega_knock": 100.0
+}
+flag = &"rain.mega"
+
+[sub_resource type="Resource" id="t_b4"]
+script = ExtResource("3_t")
+id = &"probe_rain_b4_aftershock"
+tier = 4
+display_name = "Aftershock"
+description = "Impacts leave a 1.5s cyan shock zone (6 dmg per 0.5s)."
+budget = 9
+stats = {
+"after_t": 1.5,
+"after_dps": 12.0,
+"after_tick": 0.5
+}
+flag = &"rain.after"
+
+[sub_resource type="Resource" id="t_b5"]
+script = ExtResource("3_t")
+id = &"probe_rain_b5_meteor_mode"
+tier = 5
+display_name = "Meteor Mode"
+description = "Mega Probes leave a 3s burning crater. Every 3rd dart is Mega."
+budget = 13
+stats = {
+"mega_every_set": 3,
+"meteor_t": 3.0
+}
+flag = &"rain.meteor"
+
+[sub_resource type="Resource" id="p_b"]
+script = ExtResource("2_p")
+id = &"b"
+display_name = "Impact"
+letter = "B"
+color = Color(0.957, 0.561, 0.694, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Impact"
+tiers = Array[WeaponTier]([SubResource("t_b1"), SubResource("t_b2"), SubResource("t_b3"), SubResource("t_b4"), SubResource("t_b5")])
+
+[sub_resource type="Resource" id="t_c1"]
+script = ExtResource("3_t")
+id = &"probe_rain_c1_seek_strongest"
+tier = 1
+display_name = "Seek Strongest"
+description = "Targets the highest-HP enemy in range (nearest as fallback)."
+budget = 3
+stats = {}
+flag = &"rain.seek"
+
+[sub_resource type="Resource" id="t_c2"]
+script = ExtResource("3_t")
+id = &"probe_rain_c2_lead_targeting"
+tier = 2
+display_name = "Lead Targeting"
+description = "Reticle leads movement. Darts steer 15°/s mid-fall. Reticle time 0.35→0.25s."
+budget = 4
+stats = {
+"warn_set": 0.25,
+"steer": 15.0
+}
+flag = &"rain.lead"
+
+[sub_resource type="Resource" id="t_c3"]
+script = ExtResource("3_t")
+id = &"probe_rain_c3_crit_scan"
+tier = 3
+display_name = "Crit Scan"
+description = "20% crit chance for ×2 dmg."
+budget = 6
+stats = {
+"crit_chance": 0.2,
+"crit_mult": 2.0
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_c4"]
+script = ExtResource("3_t")
+id = &"probe_rain_c4_uplink"
+tier = 4
+display_name = "Uplink"
+description = "Dart kills have a 25% chance to drop an extra XP orb (+50% value)."
+budget = 9
+stats = {
+"uplink_set": true,
+"uplink_chance": 0.25
+}
+flag = &"rain.uplink"
+
+[sub_resource type="Resource" id="t_c5"]
+script = ExtResource("3_t")
+id = &"probe_rain_c5_lock_on"
+tier = 5
+display_name = "Lock-On"
+description = "Elites and bosses get a permanent reticle: darts deal +50% to them and never miss."
+budget = 13
+stats = {
+"lock_pct": 0.5
+}
+flag = &"rain.lock"
+
+[sub_resource type="Resource" id="p_c"]
+script = ExtResource("2_p")
+id = &"c"
+display_name = "Homing"
+letter = "C"
+color = Color(0.557, 0.878, 0.275, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Homing"
+tiers = Array[WeaponTier]([SubResource("t_c1"), SubResource("t_c2"), SubResource("t_c3"), SubResource("t_c4"), SubResource("t_c5")])
+
+[sub_resource type="Resource" id="epic"]
+script = ExtResource("4_e")
+id = &"starfall"
+display_name = "Starfall Station"
+blurb = "The satellite docks into a cute space station and rakes the field with probes."
+requires = {
+"a": 3,
+"b": 3
+}
+flag = &"epic.starfall"
+params = {
+"cd": 10.0,
+"dur": 3.0,
+"n": 18,
+"dmg_pct": 1.5,
+"aoe": 70.0
+}
+counts_as_pick = false
+
+[resource]
+script = ExtResource("1_w")
+id = &"probe_rain"
+display_name = "Probe Rain"
+blurb = "A shoulder satellite paints a reticle, then drops a probe dart."
+enabled = true
+exclusive_group = &""
+held_sprite = "res://art/weapons/held/probe_rain.png"
+division = &"psychic"
+projectile_scene = "res://scripts/combat/probe_dart.gd"
+emitter_sprite = "res://art/weapons/probe_rain/sat.png"
+icon = "res://art/ui/upgrade_icons/probe_rain.png"
+kill_effect_id = &"electric"
+evolution_id = &""
+max_path_sum = 6
+base_damage = 14.0
+base_fire_rate = 0.625
+base_range = 340.0
+base_speed = 1.0
+base_chain = 0
+base_drones = 0
+base_pierce = 0
+paths = Array[WeaponPath]([SubResource("p_a"), SubResource("p_b"), SubResource("p_c")])
+epic = SubResource("epic")

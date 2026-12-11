@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="LevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_lv"]
+
+[resource]
+script = ExtResource("1_lv")
+id = &"level_1"
+index = 1
+display_name = "Level 1"
+subtitle = "The Farm"
+blurb = "Pitchfork farmers. Last until Ol' Betsy."
+duration = 270.0
+boss_bars = 2
+boss_name = "OL' BETSY"
+boss_id = &"betsy"
+mid_boss_id = &"chicken"
+mid_boss_time = 135.0
+hp_mult = 1.0
+dmg_mult = 1.0
+speed_mult = 1.0
+spawn_interval_mult = 1.0
+wave_size_mult = 1.0
+max_alive = 56
+big_wave_times = PackedFloat32Array(135)
+big_wave_warn = 4.0
+big_wave_size = 16
+arena_size = 12000.0
+music_id = &"level_1"
+show_police_cars = false
+mix_ids = Array[StringName]([&"farmer", &"bubble_1", &"bubble_2", &"bubble_3", &"chick"])
+mix_weights = Array[float]([0.54, 0.22, 0.08, 0.04, 0.12])
+cow_count = 16
+cow_health_drop_chance = 0.1
+bubble_2_intro = 63.0
+bubble_3_intro = 94.0

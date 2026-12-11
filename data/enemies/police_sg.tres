@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/damage/farmer_damage.tres" id="2_dmg"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = &"police_sg"
+display_name = "Officer (stocky)"
+scene_path = "res://scenes/entities/farmer.tscn"
+frames_folder = "res://art/characters/police/b"
+max_hp = 130.0
+move_speed = 78.0
+limp_speed = 48.0
+attack_damage = 1.0
+attack_range = 220.0
+windup_time = 0.45
+swing_time = 0.16
+xp_value = 5
+attack_cooldown = 1.05
+radius = 16.0
+separation_radius = 38.0
+damage_profile = ExtResource("2_dmg")
+role = &"police"
+gun_kind = &"shotgun"
+body_variant = 1
+keep_range = 150.0
+aim_time = 0.45
+burst = 1
+pellet_count = 3
+projectile_speed = 210.0
+projectile_spread = 0.22
+gun_recoil = 18.0
+hp_scale = 1.2
+elite = false

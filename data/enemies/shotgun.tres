@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/damage/farmer_damage.tres" id="2_dmg"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = &"shotgun"
+display_name = "Shotgun Farmer"
+scene_path = "res://scenes/entities/farmer.tscn"
+frames_folder = "res://art/characters/farmer_armed/c"
+max_hp = 80.0
+move_speed = 66.0
+limp_speed = 42.0
+attack_damage = 1.0
+attack_range = 200.0
+windup_time = 0.48
+swing_time = 0.2
+xp_value = 4
+attack_cooldown = 1.4
+radius = 14.0
+separation_radius = 32.0
+damage_profile = ExtResource("2_dmg")
+role = &"gun"
+gun_kind = &"shotgun"
+body_variant = 0
+keep_range = 140.0
+aim_time = 0.5
+burst = 1
+pellet_count = 3
+projectile_speed = 190.0
+projectile_spread = 0.28
+gun_recoil = 24.0
+hp_scale = 1.0
+elite = false

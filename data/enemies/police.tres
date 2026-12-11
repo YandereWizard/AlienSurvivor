@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/damage/farmer_damage.tres" id="2_dmg"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = &"police"
+display_name = "Officer"
+scene_path = "res://scenes/entities/farmer.tscn"
+frames_folder = "res://art/characters/police/a"
+max_hp = 110.0
+move_speed = 88.0
+limp_speed = 52.0
+attack_damage = 1.0
+attack_range = 280.0
+windup_time = 0.42
+swing_time = 0.14
+xp_value = 5
+attack_cooldown = 0.85
+radius = 14.0
+separation_radius = 36.0
+damage_profile = ExtResource("2_dmg")
+role = &"police"
+gun_kind = &"pistol"
+body_variant = 0
+keep_range = 180.0
+aim_time = 0.4
+burst = 3
+pellet_count = 1
+projectile_speed = 260.0
+projectile_spread = 0.08
+gun_recoil = 10.0
+hp_scale = 1.15
+elite = false

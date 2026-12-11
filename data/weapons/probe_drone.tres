@@ -1,0 +1,277 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+[ext_resource type="Script" path="res://scripts/data/weapon_tier.gd" id="3_t"]
+[ext_resource type="Script" path="res://scripts/data/weapon_epic.gd" id="4_e"]
+
+[sub_resource type="Resource" id="t_a1"]
+script = ExtResource("3_t")
+id = &"probe_a1_wingmate"
+tier = 1
+display_name = "Wingmate"
+description = "+1 drone (2→3)."
+budget = 3
+stats = {
+"drones": 1
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_a2"]
+script = ExtResource("3_t")
+id = &"probe_a2_burst_mode"
+tier = 2
+display_name = "Burst Mode"
+description = "4 needles per burst. Burst cooldown −15% (1.6→1.36s)."
+budget = 4
+stats = {
+"burst_count_set": 4,
+"fire_rate_mult": 1.176
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_a3"]
+script = ExtResource("3_t")
+id = &"probe_a3_dive_bomb"
+tier = 3
+display_name = "Dive Bomb"
+description = "Every 6s one drone dives into the densest cluster (30 dmg, 60px) and returns after 2s."
+budget = 6
+stats = {
+"dive_cd": 6.0,
+"dive_dmg": 30.0,
+"dive_px": 60.0,
+"dive_out": 2.0
+}
+flag = &"probe.dive"
+
+[sub_resource type="Resource" id="t_a4"]
+script = ExtResource("3_t")
+id = &"probe_a4_wide_patrol"
+tier = 4
+display_name = "Wide Patrol"
+description = "Leash 120→240px. Drones chase targets within 280px and fire while moving. +1 drone (4 total)."
+budget = 9
+stats = {
+"drones": 1,
+"leash_set": 240.0,
+"chase_px": 280.0
+}
+flag = &"probe.chase"
+
+[sub_resource type="Resource" id="t_a5"]
+script = ExtResource("3_t")
+id = &"probe_a5_hive_link"
+tier = 5
+display_name = "Hive Link"
+description = "Neighbouring drones draw tether beams. Enemies crossing a tether take 8 dmg per 0.3s."
+budget = 13
+stats = {
+"tether_dmg": 8.0,
+"tether_tick": 0.3
+}
+flag = &"probe.tether"
+
+[sub_resource type="Resource" id="p_a"]
+script = ExtResource("2_p")
+id = &"a"
+display_name = "Swarm"
+letter = "A"
+color = Color(0.318, 0.749, 0.706, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Swarm"
+tiers = Array[WeaponTier]([SubResource("t_a1"), SubResource("t_a2"), SubResource("t_a3"), SubResource("t_a4"), SubResource("t_a5")])
+
+[sub_resource type="Resource" id="t_b1"]
+script = ExtResource("3_t")
+id = &"probe_b1_sharp_tips"
+tier = 1
+display_name = "Sharp Tips"
+description = "+40% needle dmg (4→5.6)."
+budget = 3
+stats = {
+"damage_pct": 0.4
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_b2"]
+script = ExtResource("3_t")
+id = &"probe_b2_pin_needles"
+tier = 2
+display_name = "Pin Needles"
+description = "+1 pierce."
+budget = 4
+stats = {
+"pierce": 1
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_b3"]
+script = ExtResource("3_t")
+id = &"probe_b3_splinter"
+tier = 3
+display_name = "Splinter"
+description = "A needle that kills splits into 2 mini needles (50% dmg) at random angles."
+budget = 6
+stats = {
+"splinter_pct": 0.5
+}
+flag = &"probe.splinter"
+
+[sub_resource type="Resource" id="t_b4"]
+script = ExtResource("3_t")
+id = &"probe_b4_rail_needle"
+tier = 4
+display_name = "Rail Needle"
+description = "The last needle of each burst is a rail shot: ×3.5 dmg, pierces everything, thin cyan beam."
+budget = 9
+stats = {
+"rail_mult": 3.5
+}
+flag = &"probe.rail"
+
+[sub_resource type="Resource" id="t_b5"]
+script = ExtResource("3_t")
+id = &"probe_b5_sentry_protocol"
+tier = 5
+display_name = "Sentry Protocol"
+description = "Standing still ≥0.5s makes drones fire 2.2× faster with +30% dmg (0.3s grace once you move)."
+budget = 13
+stats = {
+"sentry_still": 0.5,
+"sentry_rate": 2.2,
+"sentry_pct": 0.3,
+"sentry_grace": 0.3
+}
+flag = &"probe.sentry"
+
+[sub_resource type="Resource" id="p_b"]
+script = ExtResource("2_p")
+id = &"b"
+display_name = "Needle"
+letter = "B"
+color = Color(0.957, 0.561, 0.694, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Needle"
+tiers = Array[WeaponTier]([SubResource("t_b1"), SubResource("t_b2"), SubResource("t_b3"), SubResource("t_b4"), SubResource("t_b5")])
+
+[sub_resource type="Resource" id="t_c1"]
+script = ExtResource("3_t")
+id = &"probe_c1_tag"
+tier = 1
+display_name = "Tag"
+description = "Needles have a 12% chance to tag. Tagged enemies take +20% dmg for 5s."
+budget = 3
+stats = {
+"mark_chance": 0.12,
+"mark_pct": 0.2,
+"mark_time": 5.0
+}
+flag = &"probe.tag"
+
+[sub_resource type="Resource" id="t_c2"]
+script = ExtResource("3_t")
+id = &"probe_c2_scanner"
+tier = 2
+display_name = "Scanner"
+description = "Tag chance 25%. Drones prefer tagged targets. Tagged enemies show a cyan ring."
+budget = 4
+stats = {
+"mark_chance": 0.13
+}
+flag = &"probe.scanner"
+
+[sub_resource type="Resource" id="t_c3"]
+script = ExtResource("3_t")
+id = &"probe_c3_contagion"
+tier = 3
+display_name = "Contagion"
+description = "A tagged enemy that dies tags the 3 nearest within 120px."
+budget = 6
+stats = {
+"contagion_n": 3,
+"contagion_px": 120.0
+}
+flag = &"probe.contagion"
+
+[sub_resource type="Resource" id="t_c4"]
+script = ExtResource("3_t")
+id = &"probe_c4_gravity_tag"
+tier = 4
+display_name = "Gravity Tag"
+description = "Tagged enemies are slowed 25% and drift 30px/s toward each other (clumping)."
+budget = 9
+stats = {
+"tag_slow": 0.75,
+"tag_drift": 30.0
+}
+flag = &"probe.gravity"
+
+[sub_resource type="Resource" id="t_c5"]
+script = ExtResource("3_t")
+id = &"probe_c5_mass_mark"
+tier = 5
+display_name = "Mass Mark"
+description = "Every 10s a scan pulse tags every enemy on screen for 5s. Tagged take +35% instead of +20%."
+budget = 13
+stats = {
+"mass_cd": 10.0,
+"mark_pct_set": 0.35
+}
+flag = &"probe.mass"
+
+[sub_resource type="Resource" id="p_c"]
+script = ExtResource("2_p")
+id = &"c"
+display_name = "Tag"
+letter = "C"
+color = Color(0.557, 0.878, 0.275, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Tag"
+tiers = Array[WeaponTier]([SubResource("t_c1"), SubResource("t_c2"), SubResource("t_c3"), SubResource("t_c4"), SubResource("t_c5")])
+
+[sub_resource type="Resource" id="epic"]
+script = ExtResource("4_e")
+id = &"hive"
+display_name = "Mother Hive Protocol"
+blurb = "Your drones launch autonomous wasp drones that hunt tagged enemies."
+requires = {
+"a": 4,
+"c": 2
+}
+flag = &"epic.hive"
+params = {
+"cd": 12.0,
+"dur": 6.0,
+"wasps": 6,
+"dmg": 14.0
+}
+counts_as_pick = false
+
+[resource]
+script = ExtResource("1_w")
+id = &"probe"
+display_name = "Probe Drone"
+blurb = "A silver-blue drone orbits Pebble and sprays straight needles."
+enabled = true
+exclusive_group = &""
+held_sprite = "res://art/weapons/held/probe.png"
+division = &"support"
+projectile_scene = "res://scenes/entities/bolt.tscn"
+emitter_sprite = "res://art/fx/drone.png"
+icon = "res://art/fx/drone.png"
+kill_effect_id = &"electric"
+evolution_id = &""
+max_path_sum = 6
+base_damage = 4.0
+base_fire_rate = 0.625
+base_range = 260.0
+base_speed = 380.0
+base_chain = 0
+base_drones = 2
+base_pierce = 0
+paths = Array[WeaponPath]([SubResource("p_a"), SubResource("p_b"), SubResource("p_c")])
+epic = SubResource("epic")

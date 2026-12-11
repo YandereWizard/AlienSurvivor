@@ -1,0 +1,310 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+[ext_resource type="Script" path="res://scripts/data/weapon_tier.gd" id="3_t"]
+[ext_resource type="Script" path="res://scripts/data/weapon_epic.gd" id="4_e"]
+
+[sub_resource type="Resource" id="t_a1"]
+script = ExtResource("3_t")
+id = &"zapper_a1_hop_skip"
+tier = 1
+display_name = "Hop Skip"
+description = "+2 hops (2→4). Each hop deals 85% of the previous."
+budget = 3
+stats = {
+"chain_hops": 2,
+"hop_falloff_set": 0.85
+}
+flag = &"zapper.hop_skip"
+
+[sub_resource type="Resource" id="t_a2"]
+script = ExtResource("3_t")
+id = &"zapper_a2_fork_tips"
+tier = 2
+display_name = "Fork Tips"
+description = "Each hop has a 35% chance to fork to a 2nd target (60% dmg, max 3 forks per zap)."
+budget = 4
+stats = {
+"fork_chance": 0.35,
+"fork_dmg_pct": 0.6,
+"fork_cap": 3
+}
+flag = &"zapper.fork"
+
+[sub_resource type="Resource" id="t_a3"]
+script = ExtResource("3_t")
+id = &"zapper_a3_loop_wire"
+tier = 3
+display_name = "Loop Wire"
+description = "A chain may re-hit one already-struck enemy at 50% dmg, so tight clusters take double."
+budget = 6
+stats = {
+"loop_dmg_pct": 0.5
+}
+flag = &"zapper.loop"
+
+[sub_resource type="Resource" id="t_a4"]
+script = ExtResource("3_t")
+id = &"zapper_a4_daisy_cable"
+tier = 4
+display_name = "Daisy Cable"
+description = "+3 hops, hop range +40%, no hop falloff."
+budget = 9
+stats = {
+"chain_hops": 3,
+"hop_range_pct": 0.4,
+"hop_falloff_set": 1.0
+}
+flag = &"zapper.daisy"
+
+[sub_resource type="Resource" id="t_a5"]
+script = ExtResource("3_t")
+id = &"zapper_a5_live_wires"
+tier = 5
+display_name = "Live Wires"
+description = "Chains leave sparking wires between victims for 1.5s (max 6). Enemies crossing take 3 dmg per 0.25s."
+budget = 13
+stats = {
+"wire_time": 1.5,
+"wire_cap": 6,
+"wire_dmg": 3.0,
+"wire_tick": 0.25
+}
+flag = &"zapper.wires"
+
+[sub_resource type="Resource" id="p_a"]
+script = ExtResource("2_p")
+id = &"a"
+display_name = "Arc"
+letter = "A"
+color = Color(0.318, 0.749, 0.706, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Arc"
+tiers = Array[WeaponTier]([SubResource("t_a1"), SubResource("t_a2"), SubResource("t_a3"), SubResource("t_a4"), SubResource("t_a5")])
+
+[sub_resource type="Resource" id="t_b1"]
+script = ExtResource("3_t")
+id = &"zapper_b1_hotter_spark"
+tier = 1
+display_name = "Hotter Spark"
+description = "+30% dmg (9→11.7)."
+budget = 3
+stats = {
+"damage_pct": 0.3
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_b2"]
+script = ExtResource("3_t")
+id = &"zapper_b2_thick_bolt"
+tier = 2
+display_name = "Thick Bolt"
+description = "Bolt width ×2. First strike hits every enemy in a 40px lane. +10% dmg."
+budget = 4
+stats = {
+"arc_width": 1.0,
+"damage_pct": 0.1,
+"lane_px": 40.0
+}
+flag = &"zapper.lane"
+
+[sub_resource type="Resource" id="t_b3"]
+script = ExtResource("3_t")
+id = &"zapper_b3_static_charge"
+tier = 3
+display_name = "Static Charge"
+description = "Every 4th zap is a Big Zap: ×2.5 dmg and a 70px shock on the first target."
+budget = 6
+stats = {
+"big_every": 4,
+"big_mult": 2.5,
+"shock_px": 70.0
+}
+flag = &"zapper.big"
+
+[sub_resource type="Resource" id="t_b4"]
+script = ExtResource("3_t")
+id = &"zapper_b4_thunderclap"
+tier = 4
+display_name = "Thunderclap"
+description = "Big Zap every 3rd zap. Shock 100px, knockback 120, 0.3s stagger."
+budget = 9
+stats = {
+"big_every_set": 3,
+"shock_px_set": 100.0,
+"knock_force": 120.0,
+"stagger": 0.3
+}
+flag = &"zapper.thunder"
+
+[sub_resource type="Resource" id="t_b5"]
+script = ExtResource("3_t")
+id = &"zapper_b5_skyfall"
+tier = 5
+display_name = "Skyfall"
+description = "Big Zap calls a sky bolt: +150% dmg in an 80px circle (screen shake capped to 1 per 2s)."
+budget = 13
+stats = {
+"sky_pct": 1.5,
+"sky_px": 80.0
+}
+flag = &"zapper.skyfall"
+
+[sub_resource type="Resource" id="p_b"]
+script = ExtResource("2_p")
+id = &"b"
+display_name = "Voltage"
+letter = "B"
+color = Color(0.957, 0.561, 0.694, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Voltage"
+tiers = Array[WeaponTier]([SubResource("t_b1"), SubResource("t_b2"), SubResource("t_b3"), SubResource("t_b4"), SubResource("t_b5")])
+
+[sub_resource type="Resource" id="t_c1"]
+script = ExtResource("3_t")
+id = &"zapper_c1_tingle"
+tier = 1
+display_name = "Tingle"
+description = "15% chance to stun 0.6s."
+budget = 3
+stats = {
+"stun_chance": 0.15,
+"stun_time": 0.6
+}
+flag = &"zapper.tingle"
+
+[sub_resource type="Resource" id="t_c2"]
+script = ExtResource("3_t")
+id = &"zapper_c2_quick_charge"
+tier = 2
+display_name = "Quick Charge"
+description = "Charge 0.18→0.08s. Cycle −15% (1.0→0.85s)."
+budget = 4
+stats = {
+"charge_time": -0.1,
+"fire_rate_mult": 1.176
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_c3"]
+script = ExtResource("3_t")
+id = &"zapper_c3_pop_rocks"
+tier = 3
+display_name = "Pop Rocks"
+description = "Stunned enemies take +25% dmg. A stunned enemy that dies pops (40px, 50% dmg)."
+budget = 6
+stats = {
+"stun_vuln": 0.25,
+"pop_px": 40.0,
+"pop_pct": 0.5
+}
+flag = &"zapper.pop"
+
+[sub_resource type="Resource" id="t_c4"]
+script = ExtResource("3_t")
+id = &"zapper_c4_static_cling"
+tier = 4
+display_name = "Static Cling"
+description = "Stunned enemies zap the nearest unstunned enemy within 120px every 0.5s (30% dmg) and pass on the stun 40% of the time."
+budget = 9
+stats = {
+"cling_px": 120.0,
+"cling_tick": 0.5,
+"cling_pct": 0.3,
+"cling_stun": 0.4
+}
+flag = &"zapper.cling"
+
+[sub_resource type="Resource" id="t_c5"]
+script = ExtResource("3_t")
+id = &"zapper_c5_hair_trigger"
+tier = 5
+display_name = "Hair Trigger"
+description = "No charge time. Cycle a further −25% (0.64s). Stun 30%. Bosses resist stun 70%."
+budget = 13
+stats = {
+"charge_time_set": 0.0,
+"fire_rate_mult": 1.333,
+"stun_chance": 0.15
+}
+flag = &"zapper.hair"
+
+[sub_resource type="Resource" id="p_c"]
+script = ExtResource("2_p")
+id = &"c"
+display_name = "Overload"
+letter = "C"
+color = Color(0.557, 0.878, 0.275, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Overload"
+tiers = Array[WeaponTier]([SubResource("t_c1"), SubResource("t_c2"), SubResource("t_c3"), SubResource("t_c4"), SubResource("t_c5")])
+
+[sub_resource type="Resource" id="epic"]
+script = ExtResource("4_e")
+id = &"thundercloud"
+display_name = "Thundercloud Pebble"
+blurb = "A smiling storm cloud follows the densest crowd and rains lightning on it."
+requires = {
+"a": 2,
+"b": 2,
+"c": 2
+}
+flag = &"epic.thundercloud"
+params = {
+"cd": 14.0,
+"dur": 6.0,
+"tick": 0.5,
+"hops": 4,
+"dmg_pct": 0.6
+}
+counts_as_pick = false
+
+[resource]
+script = ExtResource("1_w")
+id = &"zapper"
+display_name = "Zapper"
+blurb = "A timid teal pocket pistol. One slow spark at a time — until you commit to a tree."
+enabled = true
+exclusive_group = &""
+held_sprite = "res://art/weapons/held/zapper.png"
+division = &"firepower"
+projectile_scene = "res://scenes/entities/bolt.tscn"
+hold_sprite = "res://art/weapons/zapper/zapper.png"
+icon = "res://art/weapons/zapper/zapper.png"
+idle_frames_folder = "res://art/weapons/zapper"
+idle_stem = "idle"
+idle_count = 4
+idle_fps = 8.0
+fire_frames_folder = "res://art/weapons/zapper"
+fire_stem = "fire"
+fire_count = 5
+fire_fps = 20.0
+muzzle_flash = "res://art/weapons/zapper/muzzle_flash_1.png"
+arc_texture = "res://art/weapons/zapper/arc_strip.png"
+muzzle_offset = Vector2(53.6, -16.5)
+hold_scale = 0.69
+muzzle_flash_stem = "muzzle_flash"
+muzzle_flash_count = 4
+muzzle_flash_fps = 24.0
+impact_stem = "impact_spark"
+impact_count = 5
+chain_fork_stem = "chain_fork"
+chain_fork_count = 3
+arc_stem = "arc"
+arc_count = 4
+kill_effect_id = &"cooked"
+evolution_id = &"storm_lord"
+max_path_sum = 6
+base_damage = 9.0
+base_fire_rate = 1.0
+base_range = 320.0
+base_speed = 560.0
+base_chain = 2
+base_drones = 0
+base_pierce = 0
+paths = Array[WeaponPath]([SubResource("p_a"), SubResource("p_b"), SubResource("p_c")])
+epic = SubResource("epic")

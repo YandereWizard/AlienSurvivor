@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+
+[sub_resource type="Resource" id="p_blast"]
+script = ExtResource("2_p")
+id = &"blast"
+display_name = "Blast"
+max_rank = 5
+per_rank = 18.0
+card_line = "+18 splash radius ({from} → {to})"
+milestone_3 = "Shockwave punches a wider ring."
+milestone_6 = "Lingering green nova on impact."
+
+[sub_resource type="Resource" id="p_damage"]
+script = ExtResource("2_p")
+id = &"damage"
+display_name = "Payload"
+max_rank = 5
+per_rank = 6.0
+card_line = "+6 blast damage ({from} → {to})"
+milestone_3 = "Packets punch through one extra foe."
+milestone_6 = "Double packet — two shots per cycle."
+
+[sub_resource type="Resource" id="p_execute"]
+script = ExtResource("2_p")
+id = &"execute"
+display_name = "Shatter"
+max_rank = 5
+per_rank = 0.06
+card_line = "+6% green skeleton-shock ({from} → {to})"
+milestone_3 = "Execute chance jumps; non-elites melt faster."
+milestone_6 = "Near-sure execute plus a green nova."
+
+[resource]
+script = ExtResource("1_w")
+id = &"disintegrator"
+enabled = false
+exclusive_group = &"heavy"
+display_name = "Disintegrator"
+blurb = "Slow lime-teal packets. Prefers the toughest farmer in range."
+projectile_scene = "res://scenes/entities/bolt.tscn"
+held_sprite = "res://art/weapons/held/disintegrator.png"
+division = &"firepower"
+emitter_sprite = "res://art/fx/disintegrator_emitter.png"
+icon = "res://art/fx/disintegrator_emitter.png"
+kill_effect_id = &"disintegrate"
+evolution_id = &""
+max_path_sum = 6
+base_damage = 22.0
+base_fire_rate = 0.85
+base_range = 260.0
+base_speed = 280.0
+base_chain = 0
+base_drones = 0
+base_pierce = 0
+paths = Array[WeaponPath]([SubResource("p_blast"), SubResource("p_damage"), SubResource("p_execute")])

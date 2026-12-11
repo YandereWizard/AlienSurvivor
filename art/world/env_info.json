@@ -1,0 +1,499 @@
+{
+ "characters/tractor_boss/hubcap.png": {
+  "size": [
+   90,
+   83
+  ],
+  "anchor": "bottom-center (45,83)"
+ },
+ "characters/tractor_boss/exhaust_pipe.png": {
+  "size": [
+   93,
+   130
+  ],
+  "anchor": "bottom-center (46,130)"
+ },
+ "characters/tractor_boss/driver_ejected.png": {
+  "size": [
+   217,
+   250
+  ],
+  "anchor": "bottom-center (108,250)"
+ },
+ "characters/farmer_armed/a/gun.png": {
+  "size": [
+   110,
+   54
+  ],
+  "anchor": "bottom-center (55,54)"
+ },
+ "characters/farmer_armed/b/gun.png": {
+  "size": [
+   150,
+   38
+  ],
+  "anchor": "bottom-center (75,38)"
+ },
+ "characters/farmer_armed/c/gun.png": {
+  "size": [
+   140,
+   37
+  ],
+  "anchor": "bottom-center (70,37)"
+ },
+ "fx/impact_enemy.png": {
+  "size": [
+   64,
+   37
+  ],
+  "anchor": "bottom-center (32,37)"
+ },
+ "fx/bullet_farmer.png": {
+  "size": [
+   56,
+   26
+  ],
+  "anchor": "bottom-center (28,26)",
+  "note": "points right; centre of pellet at (40,13); rotate to velocity"
+ },
+ "fx/bullet_police.png": {
+  "size": [
+   74,
+   18
+  ],
+  "anchor": "bottom-center (37,18)",
+  "note": "points right; tip at (70,9); yellow-white tracer dash with coral edge"
+ },
+ "environment/grass.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/corn/trampled_corn.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/corn/corn_row_tile.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_straight_v.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_straight_h.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_corner_se.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_corner_sw.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_corner_ne.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_corner_nw.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_t_nse.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_t_nsw.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_t_wes.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_t_wen.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_cross.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_end_n.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_end_s.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_end_e.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/path_end_w.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/paths/dirt_full.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/corn/corn_edge_n.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/corn/corn_edge_s.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/corn/corn_edge_e.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/corn/corn_edge_w.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/corn/stalk_0.png": {
+  "size": [
+   132,
+   305
+  ],
+  "anchor": "bottom-center (66,305)",
+  "note": "sway frame; base at bottom-centre"
+ },
+ "environment/corn/stalk_1.png": {
+  "size": [
+   132,
+   305
+  ],
+  "anchor": "bottom-center (66,305)",
+  "note": "sway frame; base at bottom-centre"
+ },
+ "environment/corn/stalk_2.png": {
+  "size": [
+   132,
+   305
+  ],
+  "anchor": "bottom-center (66,305)",
+  "note": "sway frame; base at bottom-centre"
+ },
+ "environment/farmhouse.png": {
+  "size": [
+   720,
+   695
+  ],
+  "anchor": "bottom-center (360,695)",
+  "collision": {
+   "w": 648,
+   "h": 278,
+   "offset_from_anchor": [
+    -324,
+    -278
+   ]
+  }
+ },
+ "environment/barn.png": {
+  "size": [
+   800,
+   782
+  ],
+  "anchor": "bottom-center (400,782)",
+  "collision": {
+   "w": 736,
+   "h": 328,
+   "offset_from_anchor": [
+    -368,
+    -328
+   ]
+  }
+ },
+ "environment/silo.png": {
+  "size": [
+   305,
+   560
+  ],
+  "anchor": "bottom-center (152,560)",
+  "collision": {
+   "w": 259,
+   "h": 112,
+   "offset_from_anchor": [
+    -130,
+    -112
+   ]
+  }
+ },
+ "environment/tractor.png": {
+  "size": [
+   340,
+   286
+  ],
+  "anchor": "bottom-center (170,286)",
+  "collision": {
+   "w": 289,
+   "h": 128,
+   "offset_from_anchor": [
+    -145,
+    -128
+   ]
+  }
+ },
+ "environment/water_trough.png": {
+  "size": [
+   230,
+   189
+  ],
+  "anchor": "bottom-center (115,189)",
+  "collision": {
+   "w": 218,
+   "h": 113,
+   "offset_from_anchor": [
+    -109,
+    -113
+   ]
+  }
+ },
+ "environment/scarecrow.png": {
+  "size": [
+   192,
+   260
+  ],
+  "anchor": "bottom-center (96,260)",
+  "collision": {
+   "w": 24,
+   "h": 16,
+   "offset_from_anchor": [
+    -12,
+    -16
+   ]
+  }
+ },
+ "environment/hay_bale_0.png": {
+  "size": [
+   190,
+   185
+  ],
+  "anchor": "bottom-center (95,185)",
+  "collision": {
+   "w": 180,
+   "h": 101,
+   "offset_from_anchor": [
+    -90,
+    -101
+   ]
+  }
+ },
+ "environment/hay_bale_1.png": {
+  "size": [
+   175,
+   176
+  ],
+  "anchor": "bottom-center (87,176)",
+  "collision": {
+   "w": 166,
+   "h": 88,
+   "offset_from_anchor": [
+    -83,
+    -88
+   ]
+  }
+ },
+ "environment/tree_0.png": {
+  "size": [
+   300,
+   380
+  ],
+  "anchor": "bottom-center (150,380)",
+  "collision": {
+   "w": 66,
+   "h": 26,
+   "offset_from_anchor": [
+    -33,
+    -26
+   ]
+  }
+ },
+ "environment/tree_1.png": {
+  "size": [
+   277,
+   420
+  ],
+  "anchor": "bottom-center (138,420)",
+  "collision": {
+   "w": 55,
+   "h": 25,
+   "offset_from_anchor": [
+    -28,
+    -25
+   ]
+  }
+ },
+ "environment/bush_0.png": {
+  "size": [
+   170,
+   145
+  ],
+  "anchor": "bottom-center (85,145)",
+  "note": "no collision suggested (or 0.8w x 0.35h if you want blockers)"
+ },
+ "environment/bush_1.png": {
+  "size": [
+   210,
+   165
+  ],
+  "anchor": "bottom-center (105,165)",
+  "note": "no collision suggested"
+ },
+ "environment/fence_horizontal.png": {
+  "size": [
+   256,
+   84
+  ],
+  "anchor": "bottom-center (128,84)",
+  "collision": {
+   "w": 256,
+   "h": 24,
+   "offset_from_anchor": [
+    -128,
+    -24
+   ]
+  }
+ },
+ "environment/fence_vertical.png": {
+  "size": [
+   81,
+   256
+  ],
+  "anchor": "bottom-center (40,256)",
+  "collision": {
+   "w": 36,
+   "h": 256,
+   "offset_from_anchor": [
+    -18,
+    -256
+   ]
+  }
+ },
+ "environment/fence_corner.png": {
+  "size": [
+   143,
+   122
+  ],
+  "anchor": "bottom-center (71,122)",
+  "note": "collision: two rects (horizontal arm and vertical arm), see SPRITES.md"
+ },
+ "environment/fence_post.png": {
+  "size": [
+   27,
+   66
+  ],
+  "anchor": "bottom-center (13,66)",
+  "collision": {
+   "w": 30,
+   "h": 18,
+   "offset_from_anchor": [
+    -15,
+    -18
+   ]
+  }
+ },
+ "environment/corn/corn_edge_ne.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/corn/corn_edge_nw.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/corn/corn_edge_se.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ },
+ "environment/corn/corn_edge_sw.png": {
+  "size": [
+   256,
+   256
+  ],
+  "anchor": "tile"
+ }
+}

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_enemy"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = &"chick"
+display_name = "Baby Chick"
+scene_path = "res://scenes/entities/chick.tscn"
+frames_folder = "res://art/characters/chick"
+max_hp = 6.0
+move_speed = 118.0
+limp_speed = 90.0
+attack_damage = 1.0
+attack_range = 16.0
+xp_value = 3
+radius = 9.0
+separation_radius = 16.0
+role = &"chick"

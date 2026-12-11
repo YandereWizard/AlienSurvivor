@@ -1,0 +1,57 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/run_controller.gd" id="1_run"]
+[ext_resource type="Script" path="res://scripts/world/arena.gd" id="2_arena"]
+[ext_resource type="PackedScene" path="res://scenes/entities/pebble9.tscn" id="3_pebble"]
+[ext_resource type="Script" path="res://scripts/world/game_camera.gd" id="4_cam"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="5_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="6_pause"]
+[ext_resource type="PackedScene" path="res://scenes/ui/death_screen.tscn" id="7_death"]
+[ext_resource type="PackedScene" path="res://scenes/ui/debug_panel.tscn" id="8_debug"]
+[ext_resource type="Script" path="res://scripts/world/wave_spawner.gd" id="9_wave"]
+[ext_resource type="PackedScene" path="res://scenes/ui/level_up.tscn" id="10_lv"]
+[ext_resource type="PackedScene" path="res://scenes/ui/victory_screen.tscn" id="11_win"]
+
+[node name="Game" type="Node2D"]
+script = ExtResource("1_run")
+
+[node name="Arena" type="Node2D" parent="."]
+script = ExtResource("2_arena")
+
+[node name="Entities" type="Node2D" parent="Arena"]
+y_sort_enabled = true
+
+[node name="Pebble9" parent="Arena/Entities" instance=ExtResource("3_pebble")]
+
+[node name="Projectiles" type="Node2D" parent="Arena"]
+z_index = 6
+
+[node name="Props" type="Node2D" parent="Arena"]
+z_index = 4
+
+[node name="Vfx" type="Node2D" parent="Arena"]
+z_index = 8
+
+[node name="Camera" type="Camera2D" parent="."]
+position_smoothing_enabled = false
+script = ExtResource("4_cam")
+
+[node name="HUD" parent="." instance=ExtResource("5_hud")]
+
+[node name="PauseMenu" parent="." instance=ExtResource("6_pause")]
+visible = false
+
+[node name="DeathScreen" parent="." instance=ExtResource("7_death")]
+visible = false
+
+[node name="VictoryScreen" parent="." instance=ExtResource("11_win")]
+visible = false
+
+[node name="DebugPanel" parent="." instance=ExtResource("8_debug")]
+visible = false
+
+[node name="LevelUp" parent="." instance=ExtResource("10_lv")]
+visible = false
+
+[node name="WaveSpawner" type="Node" parent="."]
+script = ExtResource("9_wave")

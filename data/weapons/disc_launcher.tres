@@ -1,0 +1,281 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+[ext_resource type="Script" path="res://scripts/data/weapon_tier.gd" id="3_t"]
+[ext_resource type="Script" path="res://scripts/data/weapon_epic.gd" id="4_e"]
+
+[sub_resource type="Resource" id="t_a1"]
+script = ExtResource("3_t")
+id = &"disc_a1_twin_discs"
+tier = 1
+display_name = "Twin Discs"
+description = "2 discs fly out then loop."
+budget = 3
+stats = {
+"burst_count_set": 2
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_a2"]
+script = ExtResource("3_t")
+id = &"disc_a2_trio"
+tier = 2
+display_name = "Trio"
+description = "3 discs. +10% speed."
+budget = 4
+stats = {
+"burst_count_set": 3,
+"orbit_speed": 0.4
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_a3"]
+script = ExtResource("3_t")
+id = &"disc_a3_boomerang_throw"
+tier = 3
+display_name = "Boomerang Throw"
+description = "Every 5s an extra disc with more loops and longer life."
+budget = 6
+stats = {
+"boom_cd": 5.0,
+"boom_px": 320.0
+}
+flag = &"disc.boom"
+
+[sub_resource type="Resource" id="t_a4"]
+script = ExtResource("3_t")
+id = &"disc_a4_disc_ring"
+tier = 4
+display_name = "Disc Ring"
+description = "5 discs. +15% speed."
+budget = 9
+stats = {
+"burst_count_set": 5,
+"orbit_speed": 0.6
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_a5"]
+script = ExtResource("3_t")
+id = &"disc_a5_starburst"
+tier = 5
+display_name = "Starburst"
+description = "Every 6s extra discs fly out then loop (life 1.2s+)."
+budget = 13
+stats = {
+"star_cd": 6.0,
+"star_px": 300.0,
+"star_t": 1.2
+}
+flag = &"disc.star"
+
+[sub_resource type="Resource" id="p_a"]
+script = ExtResource("2_p")
+id = &"a"
+display_name = "Volley"
+letter = "A"
+color = Color(0.318, 0.749, 0.706, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Volley"
+tiers = Array[WeaponTier]([SubResource("t_a1"), SubResource("t_a2"), SubResource("t_a3"), SubResource("t_a4"), SubResource("t_a5")])
+
+[sub_resource type="Resource" id="t_b1"]
+script = ExtResource("3_t")
+id = &"disc_b1_wide_loop"
+tier = 1
+display_name = "Wide Loop"
+description = "Loops grow wider (max rx 215) and last longer."
+budget = 3
+stats = {
+"orbit_radius": 35.0,
+"arc_time": 0.35,
+"loops": 0.5
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_b2"]
+script = ExtResource("3_t")
+id = &"disc_b2_breathing_loop"
+tier = 2
+display_name = "Breathing Loop"
+description = "Longer life; loop radius pulses 140↔270 every 3s."
+budget = 4
+stats = {
+"breathe_lo": 140.0,
+"breathe_hi": 270.0,
+"breathe_t": 3.0,
+"arc_time": 0.5
+}
+flag = &"disc.breathe"
+
+[sub_resource type="Resource" id="t_b3"]
+script = ExtResource("3_t")
+id = &"disc_b3_drift_orbit"
+tier = 3
+display_name = "Drift Orbit"
+description = "Loop centre drifts 60px in Pebble's move direction."
+budget = 6
+stats = {
+"drift_px": 60.0
+}
+flag = &"disc.drift"
+
+[sub_resource type="Resource" id="t_b4"]
+script = ExtResource("3_t")
+id = &"disc_b4_outer_ring"
+tier = 4
+display_name = "Outer Ring"
+description = "+2 looping discs at 60% dmg; +1 extra turn (rx 310)."
+budget = 9
+stats = {
+"outer_rx": 310.0,
+"outer_n": 2,
+"outer_pct": 0.6,
+"loops": 1.0
+}
+flag = &"disc.outer"
+
+[sub_resource type="Resource" id="t_b5"]
+script = ExtResource("3_t")
+id = &"disc_b5_roaming_orbit"
+tier = 5
+display_name = "Roaming Orbit"
+description = "Loop centre slides toward the densest cluster within 350px."
+budget = 13
+stats = {
+"roam_px": 350.0
+}
+flag = &"disc.roam"
+
+[sub_resource type="Resource" id="p_b"]
+script = ExtResource("2_p")
+id = &"b"
+display_name = "Orbit"
+letter = "B"
+color = Color(0.957, 0.561, 0.694, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Orbit"
+tiers = Array[WeaponTier]([SubResource("t_b1"), SubResource("t_b2"), SubResource("t_b3"), SubResource("t_b4"), SubResource("t_b5")])
+
+[sub_resource type="Resource" id="t_c1"]
+script = ExtResource("3_t")
+id = &"disc_c1_sharp_rim"
+tier = 1
+display_name = "Sharp Rim"
+description = "+30% dmg and +12% disc size."
+budget = 3
+stats = {
+"damage_pct": 0.3,
+"bolt_scale": 0.12
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_c2"]
+script = ExtResource("3_t")
+id = &"disc_c2_spin_up"
+tier = 2
+display_name = "Spin-Up"
+description = "Each consecutive hit by the same disc adds +8% dmg (max +40%, resets after 1.5s)."
+budget = 4
+stats = {
+"spin_pct": 0.08,
+"spin_cap": 0.4,
+"spin_reset": 1.5
+}
+flag = &"disc.spin"
+
+[sub_resource type="Resource" id="t_c3"]
+script = ExtResource("3_t")
+id = &"disc_c3_bounce_back"
+tier = 3
+display_name = "Bounce Back"
+description = "Hit enemies are knocked 60px outward."
+budget = 6
+stats = {
+"rim_knock": 60.0
+}
+flag = &"disc.bounce"
+
+[sub_resource type="Resource" id="t_c4"]
+script = ExtResource("3_t")
+id = &"disc_c4_vacuum_rim"
+tier = 4
+display_name = "Vacuum Rim"
+description = "Discs pull in XP orbs they touch. +10% pickup range."
+budget = 9
+stats = {
+"vac_pickup": 0.1
+}
+flag = &"disc.vacuum"
+
+[sub_resource type="Resource" id="t_c5"]
+script = ExtResource("3_t")
+id = &"disc_c5_razor_halo"
+tier = 5
+display_name = "Razor Halo"
+description = "20% crit for ×2.5. Crits pop a 40px pink sparkle."
+budget = 13
+stats = {
+"crit_chance": 0.2,
+"crit_mult": 2.5,
+"crit_px": 40.0
+}
+flag = &"disc.razor"
+
+[sub_resource type="Resource" id="p_c"]
+script = ExtResource("2_p")
+id = &"c"
+display_name = "Edge"
+letter = "C"
+color = Color(0.557, 0.878, 0.275, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Edge"
+tiers = Array[WeaponTier]([SubResource("t_c1"), SubResource("t_c2"), SubResource("t_c3"), SubResource("t_c4"), SubResource("t_c5")])
+
+[sub_resource type="Resource" id="epic"]
+script = ExtResource("4_e")
+id = &"planetarium"
+display_name = "Pink Planetarium"
+blurb = "A burst of looping discs on three widening rings with a sweeping Mother Disc."
+requires = {
+"a": 4,
+"b": 2
+}
+flag = &"epic.planetarium"
+params = {
+"rings": 3,
+"discs": 12,
+"dmg_pct": 0.6,
+"mother_cd": 8.0,
+"mother_mult": 3.0
+}
+counts_as_pick = false
+
+[resource]
+script = ExtResource("1_w")
+id = &"disc"
+display_name = "Pink Disc"
+blurb = "Throws a pink frisbee that flies out, then loops around Pebble, widening each turn."
+enabled = true
+exclusive_group = &""
+held_sprite = "res://art/weapons/held/disc.png"
+division = &"psychic"
+projectile_scene = "res://scripts/combat/pink_disc.gd"
+emitter_sprite = "res://art/weapons/disc/emitter.png"
+icon = "res://art/ui/upgrade_icons/disc.png"
+kill_effect_id = &"cooked"
+evolution_id = &""
+max_path_sum = 6
+base_damage = 9.0
+base_fire_rate = 0.62
+base_range = 220.0
+base_speed = 240.0
+base_chain = 0
+base_drones = 0
+base_pierce = 2
+paths = Array[WeaponPath]([SubResource("p_a"), SubResource("p_b"), SubResource("p_c")])
+epic = SubResource("epic")

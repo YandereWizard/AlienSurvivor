@@ -1,0 +1,280 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_data.gd" id="1_w"]
+[ext_resource type="Script" path="res://scripts/data/weapon_path.gd" id="2_p"]
+[ext_resource type="Script" path="res://scripts/data/weapon_tier.gd" id="3_t"]
+[ext_resource type="Script" path="res://scripts/data/weapon_epic.gd" id="4_e"]
+
+[sub_resource type="Resource" id="t_a1"]
+script = ExtResource("3_t")
+id = &"saucer_a1_wingman"
+tier = 1
+display_name = "Wingman"
+description = "2 saucers flank Pebble."
+budget = 3
+stats = {
+"saucer_count_set": 2
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_a2"]
+script = ExtResource("3_t")
+id = &"saucer_a2_strafe_ahead"
+tier = 2
+display_name = "Strafe Ahead"
+description = "Saucers lead 90px ahead of your movement, sweeping the ground you walk into."
+budget = 4
+stats = {
+"lead_px": 90.0
+}
+flag = &"saucer.lead"
+
+[sub_resource type="Resource" id="t_a3"]
+script = ExtResource("3_t")
+id = &"saucer_a3_triangle_fleet"
+tier = 3
+display_name = "Triangle Fleet"
+description = "3 saucers. Enemies inside the beam triangle take 25% tick dmg."
+budget = 6
+stats = {
+"saucer_count_set": 3,
+"tri_pct": 0.25
+}
+flag = &"saucer.triangle"
+
+[sub_resource type="Resource" id="t_a4"]
+script = ExtResource("3_t")
+id = &"saucer_a4_autopilot"
+tier = 4
+display_name = "Autopilot"
+description = "Saucers hunt the densest cluster within 300px, hold 1.5s, then return."
+budget = 9
+stats = {
+"auto_px": 300.0,
+"auto_hold": 1.5
+}
+flag = &"saucer.auto"
+
+[sub_resource type="Resource" id="t_a5"]
+script = ExtResource("3_t")
+id = &"saucer_a5_fleet_command"
+tier = 5
+display_name = "Fleet Command"
+description = "5 saucers. Every 12s they line up and sweep a 400px strip for 1.5s."
+budget = 13
+stats = {
+"saucer_count_set": 5,
+"sweep_cd": 12.0,
+"sweep_px": 400.0,
+"sweep_t": 1.5
+}
+flag = &"saucer.fleet"
+
+[sub_resource type="Resource" id="p_a"]
+script = ExtResource("2_p")
+id = &"a"
+display_name = "Squadron"
+letter = "A"
+color = Color(0.318, 0.749, 0.706, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Squadron"
+tiers = Array[WeaponTier]([SubResource("t_a1"), SubResource("t_a2"), SubResource("t_a3"), SubResource("t_a4"), SubResource("t_a5")])
+
+[sub_resource type="Resource" id="t_b1"]
+script = ExtResource("3_t")
+id = &"saucer_b1_wide_ray"
+tier = 1
+display_name = "Wide Ray"
+description = "36→56px."
+budget = 3
+stats = {
+"beam_width": 20.0
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_b2"]
+script = ExtResource("3_t")
+id = &"saucer_b2_scorch_marks"
+tier = 2
+display_name = "Scorch Marks"
+description = "The ray leaves a 2s burn zone (40% tick dmg)."
+budget = 4
+stats = {
+"scorch_t": 2.0,
+"scorch_pct": 0.4
+}
+flag = &"saucer.scorch"
+
+[sub_resource type="Resource" id="t_b3"]
+script = ExtResource("3_t")
+id = &"saucer_b3_heat_focus"
+tier = 3
+display_name = "Heat Focus"
+description = "Dmg ramps +10% per tick on the same enemy (max ×2)."
+budget = 6
+stats = {
+"heat_pct": 0.1,
+"heat_cap": 2.0
+}
+flag = &"saucer.heat"
+
+[sub_resource type="Resource" id="t_b4"]
+script = ExtResource("3_t")
+id = &"saucer_b4_flash_pulse"
+tier = 4
+display_name = "Flash Pulse"
+description = "Every 5s the ray swells to 120px at ×3 dmg for 0.5s."
+budget = 9
+stats = {
+"flash_cd": 5.0,
+"flash_px": 120.0,
+"flash_mult": 3.0,
+"flash_t": 0.5
+}
+flag = &"saucer.flash"
+
+[sub_resource type="Resource" id="t_b5"]
+script = ExtResource("3_t")
+id = &"saucer_b5_sunbeam"
+tier = 5
+display_name = "Sunbeam"
+description = "The ray never switches off and leaves a 3s scorch trail along its path."
+budget = 13
+stats = {
+"sun_t": 3.0
+}
+flag = &"saucer.sun"
+
+[sub_resource type="Resource" id="p_b"]
+script = ExtResource("2_p")
+id = &"b"
+display_name = "Beam"
+letter = "B"
+color = Color(0.957, 0.561, 0.694, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Beam"
+tiers = Array[WeaponTier]([SubResource("t_b1"), SubResource("t_b2"), SubResource("t_b3"), SubResource("t_b4"), SubResource("t_b5")])
+
+[sub_resource type="Resource" id="t_c1"]
+script = ExtResource("3_t")
+id = &"saucer_c1_tractor_tickle"
+tier = 1
+display_name = "Tractor Tickle"
+description = "Enemies in the beam are slowed 25% and pulled toward its centre."
+budget = 3
+stats = {
+"tractor_slow": 0.75,
+"tractor_pull": 40.0
+}
+flag = &"saucer.tractor"
+
+[sub_resource type="Resource" id="t_c2"]
+script = ExtResource("3_t")
+id = &"saucer_c2_abduction_tag"
+tier = 2
+display_name = "Abduction Tag"
+description = "A kill inside the beam has a 15% chance to be beamed up as a mint XP orb (+50% value)."
+budget = 4
+stats = {
+"abduct_on_kill_set": true,
+"abduct_chance_set": 0.15
+}
+flag = &""
+
+[sub_resource type="Resource" id="t_c3"]
+script = ExtResource("3_t")
+id = &"saucer_c3_cow_cargo"
+tier = 3
+display_name = "Cow Cargo"
+description = "Every 8 abductions the saucer drops a cow (120px, 80 dmg, 0.6s stun)."
+budget = 6
+stats = {
+"cargo_n": 8,
+"cargo_px": 120.0,
+"cargo_dmg": 80.0,
+"cargo_stun": 0.6
+}
+flag = &"saucer.cargo"
+
+[sub_resource type="Resource" id="t_c4"]
+script = ExtResource("3_t")
+id = &"saucer_c4_buff_beam"
+tier = 4
+display_name = "Buff Beam"
+description = "Each abduction gives Pebble a random buff for 6s: +10% speed, +8% attack speed or +15% pickup range (stacks to 3)."
+budget = 9
+stats = {
+"buff_t": 6.0
+}
+flag = &"saucer.buff"
+
+[sub_resource type="Resource" id="t_c5"]
+script = ExtResource("3_t")
+id = &"saucer_c5_harvest"
+tier = 5
+display_name = "Harvest"
+description = "Non-boss enemies under 20% HP inside the beam are instantly abducted."
+budget = 13
+stats = {
+"harvest_hp": 0.2
+}
+flag = &"saucer.harvest"
+
+[sub_resource type="Resource" id="p_c"]
+script = ExtResource("2_p")
+id = &"c"
+display_name = "Abduct"
+letter = "C"
+color = Color(0.557, 0.878, 0.275, 1)
+max_rank = 5
+per_rank = 0.0
+card_line = "Abduct"
+tiers = Array[WeaponTier]([SubResource("t_c1"), SubResource("t_c2"), SubResource("t_c3"), SubResource("t_c4"), SubResource("t_c5")])
+
+[sub_resource type="Resource" id="epic"]
+script = ExtResource("4_e")
+id = &"mothership"
+display_name = "Harvest Moon Mothership"
+blurb = "The saucers merge into a mothership that lifts a crowd and drops cows."
+requires = {
+"a": 3,
+"c": 3
+}
+flag = &"epic.mothership"
+params = {
+"cd": 14.0,
+"dur": 5.0,
+"px": 220.0,
+"dps": 25.0,
+"cows": 6,
+"cow_dmg": 60.0,
+"cow_px": 80.0
+}
+counts_as_pick = false
+
+[resource]
+script = ExtResource("1_w")
+id = &"saucer"
+display_name = "Saucer Shadow"
+blurb = "A tiny 1950s saucer trails Pebble and paints a yellow death-ray."
+enabled = true
+exclusive_group = &""
+held_sprite = "res://art/weapons/held/saucer.png"
+division = &"support"
+projectile_scene = "res://scripts/combat/saucer_craft.gd"
+emitter_sprite = "res://art/weapons/saucer/craft.png"
+icon = "res://art/ui/upgrade_icons/saucer.png"
+kill_effect_id = &"cooked"
+evolution_id = &""
+max_path_sum = 6
+base_damage = 6.0
+base_fire_rate = 2.0
+base_range = 220.0
+base_speed = 140.0
+base_chain = 0
+base_drones = 0
+base_pierce = 0
+paths = Array[WeaponPath]([SubResource("p_a"), SubResource("p_b"), SubResource("p_c")])
+epic = SubResource("epic")

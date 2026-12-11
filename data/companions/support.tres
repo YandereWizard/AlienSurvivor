@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="CompanionClass" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/companion_class.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/companion_perk.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+id = &"quick_dispatch"
+display_name = "Quick Dispatch"
+description = "Support companion weapons fire 10% faster per rank."
+max_rank = 3
+per_rank = 0.10
+permanent = true
+source = "meta"
+costs = Array[int]([1, 2, 3])
+in_run = true
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+id = &"field_medic"
+display_name = "Field Medic"
+description = "A support companion heals Pebble 1 HP every 20s."
+max_rank = 1
+per_rank = 1.0
+permanent = true
+source = "meta"
+costs = Array[int]([3])
+requires_id = &"quick_dispatch"
+in_run = true
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+id = &"scrap_magnet"
+display_name = "Scrap Magnet"
+description = "+25% XP pickup radius per rank while a support companion is out."
+max_rank = 2
+per_rank = 0.25
+permanent = true
+source = "meta"
+costs = Array[int]([1, 2])
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+id = &"reinforced_plating"
+display_name = "Reinforced Plating"
+description = "+1 Pebble max HP per rank while a support companion is out."
+max_rank = 2
+per_rank = 1.0
+permanent = true
+source = "meta"
+costs = Array[int]([1, 2])
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+id = &"overclock"
+display_name = "Overclock"
+description = "Every 15s, support weapons fire at 2× speed for 3s."
+max_rank = 1
+per_rank = 1.0
+permanent = true
+source = "meta"
+costs = Array[int]([3])
+requires_id = &"quick_dispatch"
+
+[resource]
+script = ExtResource("1")
+id = &"support"
+display_name = "Support"
+accent = Color(0.318, 0.749, 0.706, 1)
+perks = Array[CompanionPerk]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])
