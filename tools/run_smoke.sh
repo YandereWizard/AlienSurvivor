@@ -179,6 +179,21 @@ if [[ $CP_RC -ne 0 ]] || ! grep -q "COMPANION PASS" "$CP_LOG"; then
   echo "COMPANION FAIL"
   exit 1
 fi
+echo "Goo blob / puddle / slime overlay..."
+GV_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/goo_vfx_test.tscn >"$GV_LOG" 2>&1
+GV_RC=$?
+set -e
+cat "$GV_LOG"
+if [[ $GV_RC -ne 0 ]] || grep -E "SCRIPT ERROR|freed object|Trying to cast" "$GV_LOG"; then
+  echo "GOO_VFX FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "GOO_VFX PASS" "$GV_LOG"; then
+  echo "GOO_VFX FAIL (missing PASS line)"
+  exit 1
+fi
 echo "Booting main scene for 90 frames..."
 "$GODOT" --headless --path "$ROOT" --quit-after 90
 echo "All smoke steps finished."

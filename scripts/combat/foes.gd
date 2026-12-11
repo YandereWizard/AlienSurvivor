@@ -128,6 +128,14 @@ static func tick_dots(delta: float) -> void:
 		n.set_meta("frostbite_acc", acc)
 
 
+static func slime(n: Variant, duration: float) -> void:
+	## Green slime veil on a slowed foe. No-ops on freed nodes.
+	var live := as_live(n)
+	if live == null:
+		return
+	GooSlime.cover(live, duration)
+
+
 static func hit(n: Node, dmg: float, from: Vector2, effect: StringName = &"cooked", status: Dictionary = {}) -> void:
 	if not is_instance_valid(n):
 		return

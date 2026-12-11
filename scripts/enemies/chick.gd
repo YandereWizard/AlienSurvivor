@@ -129,6 +129,7 @@ func apply_slow(remain: float, duration: float, vuln: float = 1.0) -> void:
 	_slow_left = maxf(_slow_left, duration)
 	_slow_remain = minf(_slow_remain, clampf(remain, 0.2, 1.0))
 	_vuln = maxf(_vuln, vuln)
+	Foes.slime(self, duration)
 
 
 func abduct(instant: bool = false) -> void:

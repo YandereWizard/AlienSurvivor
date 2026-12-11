@@ -242,6 +242,7 @@ func reset_farmer() -> void:
 	_frozen = false
 	_slow_left = 0.0
 	_slow_remain = 1.0
+	GooSlime.strip(self)
 	_vuln = 1.0
 	_cooked = false
 	_xp_dropped = false
@@ -344,6 +345,7 @@ func apply_slow(remain: float, duration: float, vuln: float = 1.0) -> void:
 	_slow_left = maxf(_slow_left, duration)
 	_slow_remain = minf(_slow_remain, clampf(remain, 0.5, 1.0))
 	_vuln = maxf(_vuln, vuln)
+	Foes.slime(self, duration)
 
 
 func take_hit(amount: float, from: Vector2, chained: bool = false, effect: StringName = &"cooked", status: Dictionary = {}) -> void:
