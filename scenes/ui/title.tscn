@@ -116,7 +116,7 @@ text = "TEST  ·  CHICKENS"
 [node name="TestOrbs" type="Button" parent="Menu"]
 custom_minimum_size = Vector2(260, 36)
 layout_mode = 2
-text = "TEST  ·  ORBS"
+text = "TEST  ·  FRUIT"
 
 [node name="Upgrades" type="Button" parent="Menu"]
 custom_minimum_size = Vector2(260, 44)

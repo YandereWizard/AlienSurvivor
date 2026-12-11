@@ -138,7 +138,7 @@ extends Resource
 @export var main_dmg_curve: PackedFloat32Array = PackedFloat32Array([2.40, 2.00, 1.65, 1.35, 1.10, 0.95, 0.90])
 
 @export_group("XP")
-@export var xp_base: float = 6.0
+@export var xp_base: float = 9.0
 @export var xp_exponent: float = 1.18
 @export var pickup_radius: float = 78.0
 @export var gem_magnet: float = 260.0

@@ -30,6 +30,7 @@ func _check_level(errors: PackedStringArray, id: StringName, kind: StringName, b
 		for juice_id in [&"juice_strawberry", &"juice_blueberry", &"juice_lime", &"juice_lemon", &"juice_grape"]:
 			_ok(errors, lv.mix_ids.has(juice_id), "test_orbs mix has %s" % juice_id)
 		_ok(errors, lv.mix_ids.size() == 5, "test_orbs is the five juice tiers")
+		_ok(errors, lv.display_name == "Test Fruit", "test_orbs display name is Test Fruit")
 	_ok(errors, lv.arena_size >= 11000.0, "%s huge farm map" % id)
 	_ok(errors, lv.duration >= 240.0 and lv.duration <= 330.0, "%s 4–5 min" % id)
 	_ok(errors, Meta.is_level_open(id), "%s always unlocked" % id)

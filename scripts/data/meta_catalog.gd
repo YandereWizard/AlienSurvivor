@@ -3,7 +3,7 @@ extends Resource
 
 @export var version: int = 1
 @export var max_level: int = 20
-@export var xp_base: float = 36.0
+@export var xp_base: float = 54.0
 @export var xp_per_level_scale: float = 1.15
 @export var run_xp_per_kill: float = 5.0
 @export var run_xp_per_second: float = 0.7

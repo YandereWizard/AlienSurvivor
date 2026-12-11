@@ -166,27 +166,64 @@ def body_sd(kind: str, u: float, v: float) -> float:
     return sd_bunch(u, v)
 
 
+def _fill_jelly_pixel(im: Image.Image, x: int, y: int, u: float, v: float, edge: float, base: tuple) -> None:
+    col = jelly_shade(base, u, v, edge)
+    caustic = math.exp(-((u + 0.12) ** 2 * 8.0 + (v + 0.05) ** 2 * 14.0))
+    col = (
+        clamp(col[0] + caustic * 36),
+        clamp(col[1] + caustic * 40),
+        clamp(col[2] + caustic * 28),
+        col[3],
+    )
+    put(im, x, y, col)
+
+
 def paint_jelly(kind: str, base: tuple, extra_hi: tuple) -> Image.Image:
     im = blank()
     s = 46.0
-    for y in range(W):
-        for x in range(W):
-            u = (x - CX) / s
-            v = (y - CY) / s
-            d = body_sd(kind, u, v)
-            if d > 0.06:
-                continue
-            edge = max(0.0, min(1.0, -d / 0.18))
-            col = jelly_shade(base, u, v, edge)
-            # inner caustic band
-            caustic = math.exp(-((u + 0.12) ** 2 * 8.0 + (v + 0.05) ** 2 * 14.0))
-            col = (
-                clamp(col[0] + caustic * 36),
-                clamp(col[1] + caustic * 40),
-                clamp(col[2] + caustic * 28),
-                col[3],
-            )
-            put(im, x, y, col)
+    if kind == "strawberry":
+        # sd_heart is an implicit curve, not a metric SDF: -d/0.18 stays tiny
+        # down the sides and tip, baking a wide semi-transparent halo. Use true
+        # Euclidean pixel distance from the silhouette boundary instead.
+        mask = [[False] * W for _ in range(W)]
+        for y in range(W):
+            for x in range(W):
+                u = (x - CX) / s
+                v = (y - CY) / s
+                mask[y][x] = body_sd(kind, u, v) <= 0.06
+        edge_w = 14.0
+        rmax = int(edge_w) + 1
+        for y in range(W):
+            for x in range(W):
+                if not mask[y][x]:
+                    continue
+                best = edge_w
+                y0 = max(0, y - rmax)
+                y1 = min(W - 1, y + rmax)
+                x0 = max(0, x - rmax)
+                x1 = min(W - 1, x + rmax)
+                for yy in range(y0, y1 + 1):
+                    dy = yy - y
+                    for xx in range(x0, x1 + 1):
+                        if mask[yy][xx]:
+                            continue
+                        dist = math.hypot(xx - x, dy)
+                        if dist < best:
+                            best = dist
+                edge = max(0.0, min(1.0, best / edge_w))
+                u = (x - CX) / s
+                v = (y - CY) / s
+                _fill_jelly_pixel(im, x, y, u, v, edge, base)
+    else:
+        for y in range(W):
+            for x in range(W):
+                u = (x - CX) / s
+                v = (y - CY) / s
+                d = body_sd(kind, u, v)
+                if d > 0.06:
+                    continue
+                edge = max(0.0, min(1.0, -d / 0.18))
+                _fill_jelly_pixel(im, x, y, u, v, edge, base)
     # specular
     for y in range(W):
         for x in range(W):

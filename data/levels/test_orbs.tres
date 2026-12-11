@@ -6,9 +6,9 @@
 script = ExtResource("1_lv")
 id = &"test_orbs"
 index = 6
-display_name = "TEST Orbs"
+display_name = "Test Fruit"
 subtitle = "Juice Only"
-blurb = "Juice bubbles — strawberry, blueberry, lime, lemon, and grapes. Survive until Ol' Betsy."
+blurb = "Test Fruit — strawberry, blueberry, lime, lemon, and grapes. Survive until Ol' Betsy."
 duration = 300.0
 boss_bars = 2
 boss_name = "OL' BETSY"
