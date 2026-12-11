@@ -2,10 +2,10 @@ class_name CompanionUpgrades
 extends Control
 ## Account Class Point shop. Three columns, five perks each.
 
-@onready var status: Label = $Panel/Status
-@onready var columns: HBoxContainer = $Panel/Columns
-@onready var respec_btn: Button = $Panel/Buttons/Respec
-@onready var back_btn: Button = $Panel/Buttons/Back
+@onready var status: Label = %Status
+@onready var columns: HBoxContainer = %Columns
+@onready var respec_btn: Button = %Respec
+@onready var back_btn: Button = %Back
 
 
 func _ready() -> void:
@@ -16,9 +16,33 @@ func _ready() -> void:
 	back_btn.pressed.connect(_on_back)
 	if not Meta.changed.is_connected(_rebuild):
 		Meta.changed.connect(_rebuild)
+	_paint_panel()
 	_rebuild()
 	back_btn.grab_focus()
 	UiStyle.apply_tree(self)
+	var scroll := find_child("Scroll", true, false) as ScrollContainer
+	if scroll:
+		scroll.clip_contents = true
+		scroll.clip_children = Control.CLIP_CHILDREN_ONLY
+
+
+func _paint_panel() -> void:
+	var panel := %Panel as PanelContainer
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("1A2433")
+	sb.border_color = Color("51BFB4")
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(12)
+	panel.add_theme_stylebox_override("panel", sb)
+	var footer := get_node_or_null("%Footer") as PanelContainer
+	if footer:
+		var fb := StyleBoxFlat.new()
+		fb.bg_color = Color("1A2433")
+		fb.content_margin_top = 8
+		fb.content_margin_bottom = 4
+		fb.content_margin_left = 8
+		fb.content_margin_right = 8
+		footer.add_theme_stylebox_override("panel", fb)
 
 
 func _rebuild() -> void:
@@ -31,24 +55,37 @@ func _rebuild() -> void:
 		c.queue_free()
 	for cid in CompanionCatalog.ORDER:
 		columns.add_child(_column(cid))
-	UiStyle.apply_tree(columns)
 	for b in columns.find_children("*", "Button", true, false):
 		if b is Button:
-			(b as Button).custom_minimum_size = Vector2(92, 28)
-			(b as Button).add_theme_font_size_override("font_size", 13)
+			(b as Button).set_meta("compact", true)
+	UiStyle.apply_tree(columns)
+	for lab in columns.find_children("*", "Label", true, false):
+		(lab as Label).add_theme_constant_override("outline_size", 1)
 
 
 func _column(cid: StringName) -> VBoxContainer:
 	var cc := CompanionCatalog.div_class(cid)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.size_flags_vertical = Control.SIZE_FILL
 	col.add_theme_constant_override("separation", 6)
+	col.add_child(_header(cc, cid))
+	if cc:
+		for perk in cc.perks:
+			if perk:
+				col.add_child(_perk_row(cid, perk, cc.accent))
+	return col
+
+
+func _header(cc: CompanionClass, cid: StringName) -> HBoxContainer:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
+	head.custom_minimum_size = Vector2(0, 34)
 	var port := TextureRect.new()
-	port.custom_minimum_size = Vector2(48, 48)
+	port.custom_minimum_size = Vector2(32, 32)
 	port.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	port.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	port.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var ppath := "res://art/characters/companion/%s.png" % String(cid)
 	if ResourceLoader.exists(ppath):
 		port.texture = load(ppath) as Texture2D
@@ -59,56 +96,49 @@ func _column(cid: StringName) -> VBoxContainer:
 	title.add_theme_color_override("font_color", cc.accent if cc else Color("F3C75E"))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.clip_text = true
 	head.add_child(title)
-	col.add_child(head)
-	if cc:
-		for perk in cc.perks:
-			if perk:
-				col.add_child(_perk_row(cid, perk, cc.accent))
-	return col
+	return head
 
 
-func _perk_row(cid: StringName, perk: CompanionPerk, accent: Color) -> Panel:
-	var panel := Panel.new()
-	panel.custom_minimum_size = Vector2(0, 86)
+func _perk_row(cid: StringName, perk: CompanionPerk, accent: Color) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_FILL
+	panel.custom_minimum_size = Vector2(0, 84)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("1A2433")
+	sb.bg_color = Color("25354C")
 	sb.border_color = accent
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
 	panel.add_theme_stylebox_override("panel", sb)
+
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.add_theme_constant_override("separation", 4)
 	panel.add_child(box)
-	var name_row := HBoxContainer.new()
+
 	var nm := Label.new()
 	nm.text = perk.display_name
-	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nm.add_theme_font_size_override("font_size", 14)
+	nm.add_theme_font_size_override("font_size", 15)
 	nm.add_theme_color_override("font_color", Color("F4E8D1"))
-	name_row.add_child(nm)
+	nm.clip_text = true
+	box.add_child(nm)
+
+	var meta_row := HBoxContainer.new()
+	meta_row.add_theme_constant_override("separation", 8)
 	var rank := Meta.class_perk_meta_rank(cid, perk.id)
 	var pips := Label.new()
 	pips.text = _pips(rank, perk.max_rank)
 	pips.add_theme_font_size_override("font_size", 14)
 	pips.add_theme_color_override("font_color", Color("F3C75E"))
-	name_row.add_child(pips)
-	box.add_child(name_row)
-	var desc := Label.new()
-	desc.text = perk.description
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.add_theme_font_size_override("font_size", 11)
-	desc.add_theme_color_override("font_color", Color("AFCEDB"))
-	box.add_child(desc)
-	var buy_row := HBoxContainer.new()
+	meta_row.add_child(pips)
 	var cost_l := Label.new()
 	cost_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cost_l.add_theme_font_size_override("font_size", 12)
+	cost_l.add_theme_font_size_override("font_size", 13)
 	var gated := Meta.class_perk_gated(cid, perk.id)
 	if rank >= perk.max_rank:
 		cost_l.text = "MAX"
@@ -119,8 +149,9 @@ func _perk_row(cid: StringName, perk: CompanionPerk, accent: Color) -> Panel:
 	else:
 		cost_l.text = "COST %d" % Meta.class_perk_cost(cid, perk.id)
 		cost_l.add_theme_color_override("font_color", Color("F3C75E"))
-	buy_row.add_child(cost_l)
+	meta_row.add_child(cost_l)
 	var b := Button.new()
+	b.set_meta("compact", true)
 	if rank >= perk.max_rank:
 		b.text = "OWNED"
 		b.disabled = true
@@ -135,8 +166,17 @@ func _perk_row(cid: StringName, perk: CompanionPerk, accent: Color) -> Panel:
 			AudioMgr.play_ui()
 			Meta.buy_class_perk(cid, perk_id)
 		)
-	buy_row.add_child(b)
-	box.add_child(buy_row)
+	meta_row.add_child(b)
+	box.add_child(meta_row)
+
+	var desc := Label.new()
+	desc.text = perk.description
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(0, 22)
+	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	desc.add_theme_font_size_override("font_size", 12)
+	desc.add_theme_color_override("font_color", Color("AFCEDB"))
+	box.add_child(desc)
 	return panel
 
 

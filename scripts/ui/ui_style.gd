@@ -24,12 +24,21 @@ static func apply_tree(n: Node) -> void:
 
 
 static func polish_button(b: Button) -> void:
-	b.custom_minimum_size = Vector2(maxf(b.custom_minimum_size.x, 220), 40)
+	if b.get_meta("skip_style", false):
+		return
+	# Card-sized buttons (level-up picks) keep their own chrome and min size.
+	if b.custom_minimum_size.y > 48.0:
+		return
+	if b.get_meta("compact", false):
+		b.custom_minimum_size = Vector2(maxf(b.custom_minimum_size.x, 96), 28)
+		b.add_theme_font_size_override("font_size", 13)
+	else:
+		b.custom_minimum_size = Vector2(maxf(b.custom_minimum_size.x, 220), 40)
+		b.add_theme_font_size_override("font_size", 18)
 	b.add_theme_color_override("font_color", NAVY)
 	b.add_theme_color_override("font_hover_color", NAVY)
 	b.add_theme_color_override("font_pressed_color", CREAM)
 	b.add_theme_color_override("font_focus_color", NAVY)
-	b.add_theme_font_size_override("font_size", 18)
 	var n := StyleBoxFlat.new()
 	n.bg_color = TEAL
 	n.border_color = NAVY
