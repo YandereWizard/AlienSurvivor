@@ -82,7 +82,7 @@ Base kit: 1 icicle, 8 dmg, 1.0s cycle, slow 30% for 2s, freeze chance 10% for 1.
 
 ### Pink Disc — Straight-out then widening loops
 
-Base kit: 1 disc, 9 dmg, flies a short throw from its companion toward a target then widening loops around Pebble (max rx 180, ratio 0.94), 2.8s life, overlap hits with a 0.14s per-enemy cooldown.
+Base kit: 1 disc, 9 dmg, short throw from its companion that eases into a frozen Archimedean spiral around the throw point (max rx 180), 2.8s life, overlap hits with a 0.14s per-enemy cooldown.
 
 | Tier | A · Volley (count / extra discs) | B · Orbit (loops / lifetime) | C · Edge (size / damage) |
 |---|---|---|---|

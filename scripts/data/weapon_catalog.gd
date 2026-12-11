@@ -124,9 +124,9 @@ static func _apply_base_kit(id: StringName, rt: WeaponRuntime) -> void:
 			rt.burst_count = 1
 			rt.arc_time = 2.8
 			rt.orbit_radius = 180.0
-			rt.orbit_speed = 4.4
+			rt.orbit_speed = 4.0
 			rt.params["loops"] = 2.2
-			rt.params["straight"] = 52.0
+			rt.params["straight"] = 56.0
 			rt.params["hit_cd"] = 0.14
 		"goo":
 			rt.blob_count = 1

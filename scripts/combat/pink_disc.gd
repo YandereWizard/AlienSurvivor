@@ -1,54 +1,71 @@
 class_name PinkDisc
 extends Area2D
-## Flat pink frisbee. Flies straight out, then widening loops. Spin is on the face only.
+## Glossy pink frisbee. Short throw eases into a frozen Archimedean spiral.
 
 static var _pool: Array[PinkDisc] = []
 static var _frames: Array[Texture2D] = []
 static var _glow_tex: Texture2D
+static var _spec_tex: Texture2D
 static var _spark_tex: Texture2D
 static var _pod_tex: Texture2D
+static var _add_mat: CanvasItemMaterial
 
-const ASPECT := 2.4
+const ASPECT := 1.0
 const ORBIT_RX := 180.0
-const ORBIT_RATIO := 0.94
-const FACE_FPS := 14.0
-const TRAIL_N := 20
+const ORBIT_RATIO := 1.0
+const FACE_SPIN := 22.0
+const TRAIL_N := 40
 const HIT_R := 18.0
+const R0 := 44.0
+const SIZE := 40
 
-var _life: float = 2.2
+
+var _life: float = 2.8
 var _ang: float = 0.0
-var _spin: float = 4.2
-var _radius: float = 24.0
+var _spin: float = 4.0
+var _radius: float = R0
 var _goal_r: float = 180.0
 var _dmg: float = 7.0
 var _pierce: int = 2
 var _spent: bool = true
 var _hit_at: Dictionary = {}
 var _t: float = 0.0
-var _face_t: float = 0.0
+var _face_spin: float = 0.0
 var _body: Sprite2D
 var _glow: Sprite2D
+var _spec: Sprite2D
 var _trail: Line2D
 var _smear: Line2D
-var _sparkles: Array[Sprite2D] = []
-var _add: CanvasItemMaterial
 var _opts: Dictionary = {}
 var _spin_bonus: float = 0.0
 var _last_hit: float = 0.0
 var _dir: Vector2 = Vector2.RIGHT
 var _phase: int = 0
-var _straight: float = 0.0
-var _straight_len: float = 52.0
-var _loop_center: Vector2 = Vector2.ZERO
-var _loop_ang: float = 0.0
-var _r_per_turn: float = 36.0
 var _hit_cd: float = 0.14
 var _speed: float = 240.0
 var _turns: float = 0.0
 var _path: PackedVector2Array = PackedVector2Array()
-var _world_orbit: bool = false
 var _hits: int = 0
 var _hit_r: float = HIT_R
+var _center: Vector2 = Vector2.ZERO
+var _origin: Vector2 = Vector2.ZERO
+var _r0: float = R0
+var _b: float = 10.0
+var _omega: float = 4.0
+var _theta_join: float = 0.0
+var _r_join: float = R0
+var _t_in: float = 0.22
+var _p0: Vector2 = Vector2.ZERO
+var _p1: Vector2 = Vector2.ZERO
+var _p2: Vector2 = Vector2.ZERO
+var _p3: Vector2 = Vector2.ZERO
+var _fading: bool = false
+var _fade_gen: int = 0
+var _body_scale: float = 1.0
+var _world_orbit: bool = false
+var _loop_center: Vector2 = Vector2.ZERO
+var _loop_ang: float = 0.0
+var _straight_len: float = 56.0
 
 
 static func launch(tree: SceneTree, origin: Vector2, ang: float, dmg: float, opts: Dictionary = {}) -> PinkDisc:
@@ -104,15 +121,16 @@ func _ready() -> void:
 	collision_mask = 2
 	add_to_group("pink_disc")
 	_ensure_art()
-	if _add == null:
-		_add = CanvasItemMaterial.new()
-		_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	if _add_mat == null:
+		_add_mat = CanvasItemMaterial.new()
+		_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	if _glow == null:
 		_glow = Sprite2D.new()
-		_glow.material = _add
-		_glow.z_index = 6
+		_glow.material = _add_mat
+		_glow.z_index = 5
 		_glow.centered = true
 		_glow.texture = _glow_tex
+		_glow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		add_child(_glow)
 	if _body == null:
 		_body = Sprite2D.new()
@@ -121,36 +139,38 @@ func _ready() -> void:
 		_body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_body.texture = _frames[0]
 		add_child(_body)
+	if _spec == null:
+		_spec = Sprite2D.new()
+		_spec.material = _add_mat
+		_spec.z_index = 8
+		_spec.centered = true
+		_spec.texture = _spec_tex
+		_spec.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		_spec.position = Vector2(-4, -5)
+		add_child(_spec)
 	if _smear == null:
 		_smear = Line2D.new()
-		_smear.width = 22.0
+		_smear.width = 14.0
 		_smear.antialiased = true
 		_smear.z_index = 4
 		_smear.joint_mode = Line2D.LINE_JOINT_ROUND
 		_smear.begin_cap_mode = Line2D.LINE_CAP_ROUND
 		_smear.end_cap_mode = Line2D.LINE_CAP_ROUND
-		_smear.gradient = _ribbon_grad(Color(1.0, 0.55, 0.8, 0.28), Color(1.0, 0.4, 0.7, 0.0))
+		_smear.gradient = _ribbon_grad()
+		_smear.width_curve = _taper(0.0, 0.55)
+		_smear.material = _add_mat
 		add_child(_smear)
 	if _trail == null:
 		_trail = Line2D.new()
-		_trail.width = 14.0
+		_trail.width = 8.0
 		_trail.antialiased = true
 		_trail.z_index = 5
 		_trail.joint_mode = Line2D.LINE_JOINT_ROUND
 		_trail.begin_cap_mode = Line2D.LINE_CAP_ROUND
 		_trail.end_cap_mode = Line2D.LINE_CAP_ROUND
-		_trail.gradient = _ribbon_grad(Color(1.0, 0.72, 0.88, 0.7), Color(1.0, 0.45, 0.75, 0.0))
+		_trail.gradient = _ribbon_grad()
+		_trail.width_curve = _taper(0.0, 1.0)
 		add_child(_trail)
-	if _sparkles.is_empty():
-		for i in 4:
-			var sp := Sprite2D.new()
-			sp.texture = _spark_tex
-			sp.centered = true
-			sp.z_index = 6
-			sp.material = _add
-			sp.scale = Vector2(0.55, 0.55)
-			add_child(sp)
-			_sparkles.append(sp)
 	if not body_entered.is_connected(_on_body):
 		body_entered.connect(_on_body)
 	if get_node_or_null("Hit") == null:
@@ -167,9 +187,9 @@ func _activate(origin: Vector2, ang: float, dmg: float, opts: Dictionary) -> voi
 	_dir = Vector2.from_angle(ang)
 	if _dir.length_squared() < 0.01:
 		_dir = Vector2.RIGHT
-	_spin = float(opts.get("spin", 4.4))
+	_omega = maxf(float(opts.get("spin", 4.0)), 1.6)
+	_spin = _omega
 	_goal_r = maxf(float(opts.get("radius", ORBIT_RX)), 90.0)
-	_radius = 22.0
 	_life = float(opts.get("life", 2.8))
 	_dmg = dmg
 	_pierce = int(opts.get("pierce", 8))
@@ -177,135 +197,196 @@ func _activate(origin: Vector2, ang: float, dmg: float, opts: Dictionary) -> voi
 	_spin_bonus = 0.0
 	_last_hit = 0.0
 	_spent = false
+	_fading = false
+	_fade_gen += 1
 	_hit_at.clear()
 	_hits = 0
 	_t = 0.0
-	_face_t = 0.0
+	_face_spin = randf() * TAU
 	_phase = 0
-	_straight = 0.0
+	_turns = 0.0
+	_path = PackedVector2Array()
 	_world_orbit = bool(opts.get("world_orbit", false))
-	var raw_straight := float(opts.get("straight", 52.0))
+	_speed = maxf(float(opts.get("speed", 240.0)), 80.0)
+	_hit_cd = maxf(float(opts.get("hit_cd", 0.14)), 0.08)
+	_hit_r = HIT_R * maxf(float(opts.get("bolt_scale", 1.0)), 0.7)
+	_body_scale = maxf(float(opts.get("bolt_scale", 1.0)), 0.5)
+	_r0 = R0
+	var loops := maxf(float(opts.get("loops", 2.2)), 1.2)
+	_b = maxf((_goal_r - _r0) / (loops * TAU), 4.0)
+	if opts.has("r_per_turn"):
+		_b = maxf(float(opts.get("r_per_turn", 36.0)) / TAU, 4.0)
+	var raw_straight := float(opts.get("straight", 56.0))
 	if _world_orbit:
 		_straight_len = maxf(raw_straight, 0.0)
 	else:
-		_straight_len = clampf(raw_straight, 28.0, 72.0)
-	_loop_center = origin
-	_loop_ang = ang
-	var loops := maxf(float(opts.get("loops", 2.2)), 1.2)
-	_r_per_turn = maxf((_goal_r - 48.0) / loops, 18.0)
-	if opts.has("r_per_turn"):
-		_r_per_turn = maxf(float(opts.get("r_per_turn", _r_per_turn)), 16.0)
-	_hit_cd = maxf(float(opts.get("hit_cd", 0.14)), 0.08)
-	_speed = maxf(float(opts.get("speed", 240.0)), 80.0)
-	_turns = 0.0
-	_path = PackedVector2Array()
-	_hit_r = HIT_R * maxf(float(opts.get("bolt_scale", 1.0)), 0.7)
+		_straight_len = clampf(raw_straight, 36.0, 80.0)
+	_origin = origin
+	_setup_path(opts)
 	rotation = 0.0
-	global_position = origin
+	global_position = _eval(0.0)
 	visible = true
 	modulate = Color(1, 1, 1, 1)
-	var scl := maxf(float(opts.get("bolt_scale", 1.0)), 0.5)
+	scale = Vector2.ONE
 	if _body:
-		_body.scale = Vector2(scl, scl)
+		_body.scale = Vector2(_body_scale, _body_scale)
+		_body.rotation = _face_spin
+		_body.modulate = Color(1, 1, 1, 1)
+	if _glow:
+		_glow.scale = Vector2(_body_scale * 1.05, _body_scale * 1.05)
+		_glow.modulate = Color(1.0, 0.65, 0.88, 0.38)
+	if _spec:
+		_spec.scale = Vector2(_body_scale, _body_scale)
+		_spec.modulate = Color(1, 1, 1, 0.85)
 	var hit := get_node_or_null("Hit") as CollisionShape2D
 	if hit and hit.shape is CircleShape2D:
 		(hit.shape as CircleShape2D).radius = _hit_r
 	if _trail:
 		_trail.clear_points()
-		_trail.width = 14.0
 	if _smear:
 		_smear.clear_points()
-		_smear.width = 22.0
-	if _world_orbit and _straight_len <= 4.0:
-		_begin_loop()
-		_radius = _goal_r
 	set_deferred("monitoring", true)
 	set_physics_process(true)
+	set_process(true)
 
 
-func _home() -> Vector2:
-	if _world_orbit:
-		return _loop_center
-	var p := Game.live_player()
-	if p and is_instance_valid(p):
-		return p.global_position
-	return _loop_center
+func _setup_path(opts: Dictionary) -> void:
+	var n := maxi(int(opts.get("count", 1)), 1)
+	var idx := clampi(int(opts.get("index", 0)), 0, n - 1)
+	var perp := Vector2(-_dir.y, _dir.x)
+	if _world_orbit and _straight_len <= 4.0:
+		_center = _origin
+		_loop_center = _center
+		_t_in = 0.0
+		_theta_join = _ang
+		_r_join = _goal_r
+		_r0 = _goal_r
+		_radius = _goal_r
+		_p0 = _origin
+		_p1 = _origin
+		_p2 = _origin
+		_p3 = _origin + Vector2.from_angle(_theta_join) * _r_join
+		_phase = 1
+		return
+	_center = _origin + _dir * _straight_len + perp * _r0
+	_loop_center = _center
+	var theta0 := (-perp).angle()
+	var mid := (float(n) - 1.0) * 0.5
+	var total := 0.0 if n <= 1 else minf(1.2 * float(n - 1), 2.6)
+	_theta_join = theta0
+	if n > 1:
+		_theta_join = theta0 + (float(idx) - mid) * (total / float(n - 1))
+	_p3 = _center + Vector2.from_angle(_theta_join) * _r0
+	_r_join = _r0
+	var tang := Vector2.from_angle(_theta_join + PI * 0.5)
+	_t_in = _straight_len / _speed
+	var handle := _omega * _r0 * _t_in / 3.0
+	_p0 = _origin
+	_p1 = _origin + _dir * (_straight_len / 3.0)
+	_p2 = _p3 - tang * handle
+	_radius = _r0
 
 
-func _begin_loop() -> void:
-	_phase = 1
-	var home := _home()
-	var delta := global_position - home
-	if delta.length_squared() < 64.0:
-		delta = _dir * 36.0
-	_loop_ang = delta.angle()
-	if _world_orbit:
-		_radius = maxf(delta.length(), 36.0)
-		_loop_center = home
-	else:
-		_radius = clampf(delta.length(), 36.0, 80.0)
+func _eval(t: float) -> Vector2:
+	if t <= _t_in and _t_in > 0.001:
+		var u := clampf(t / _t_in, 0.0, 1.0)
+		return _bezier(u)
+	var ts := maxf(t - _t_in, 0.0)
+	var cap := _cap_r(t)
+	var theta := _theta_join + _omega * ts
+	var r := minf(_r_join + _b * _omega * ts, cap)
+	return _center + Vector2.from_angle(theta) * r
 
 
-func _physics_process(delta: float) -> void:
+func _cap_r(t: float) -> float:
+	if bool(_opts.get("breathe", false)):
+		var period := maxf(float(_opts.get("breathe_t", 3.0)), 0.4)
+		var u := 0.5 + 0.5 * sin(t * TAU / period)
+		return lerpf(float(_opts.get("breathe_lo", 140.0)), float(_opts.get("breathe_hi", 270.0)), u)
+	return _goal_r
+
+
+func _bezier(u: float) -> Vector2:
+	var o := 1.0 - u
+	return _p0 * (o * o * o) + _p1 * (3.0 * o * o * u) + _p2 * (3.0 * o * u * u) + _p3 * (u * u * u)
+
+
+func _process(delta: float) -> void:
 	if _spent:
 		return
 	_t += delta
 	_life -= delta
-	_face_t += delta
+	_face_spin += FACE_SPIN * delta
 	if bool(_opts.get("spin_up", false)) and _t - _last_hit > float(_opts.get("spin_reset", 1.5)):
 		_spin_bonus = 0.0
-	var prev := global_position
-	if _phase == 0:
-		global_position += _dir * _speed * delta
-		_straight += _speed * delta
-		if _straight >= _straight_len:
-			_begin_loop()
-	else:
-		var home := _home()
-		if bool(_opts.get("drift", false)) and not _world_orbit:
-			var body := Game.live_body()
-			var vel := body.velocity if body else Vector2.ZERO
-			if vel.length_squared() > 16.0:
-				home += vel.normalized() * float(_opts.get("drift_px", 60.0)) * 0.35
-		if bool(_opts.get("roam", false)):
-			var dens := Foes.densest_point(home, float(_opts.get("roam_px", 350.0)))
-			if dens.x < 900000.0:
-				home = home.lerp(dens, clampf(0.35 * delta, 0.0, 0.15))
-		_loop_ang += _spin * delta
-		_turns += absf(_spin) * delta / TAU
-		var cap := _goal_r
-		if bool(_opts.get("breathe", false)):
-			var period := maxf(float(_opts.get("breathe_t", 3.0)), 0.4)
-			var u := 0.5 + 0.5 * sin(_t * TAU / period)
-			cap = lerpf(float(_opts.get("breathe_lo", 140.0)), float(_opts.get("breathe_hi", 270.0)), u)
-		_radius = minf(_radius + _r_per_turn * absf(_spin) / TAU * delta, cap)
-		var wob := 1.0 + 0.03 * sin(_t * 6.0)
-		global_position = home + Vector2(cos(_loop_ang) * _radius * wob, sin(_loop_ang) * _radius * wob * ORBIT_RATIO)
+	_nudge_center(delta)
+	var pos := _eval(_t)
+	global_position = pos
 	rotation = 0.0
-	var tangent := global_position - prev
-	if tangent.length_squared() > 0.0001 and _body:
-		_body.rotation = tangent.angle()
-		if _glow:
-			_glow.rotation = _body.rotation
-			_glow.modulate.a = 0.42 + 0.16 * (0.5 + 0.5 * sin(_t * 7.0))
-	_path.append(global_position)
-	if _path.size() > TRAIL_N + 8:
-		_path.remove_at(0)
-	_paint_face()
-	_draw_ribbon(_home(), _radius, _radius * ORBIT_RATIO)
-	_strike()
-	if _life <= 0.0:
-		_release()
+	if _t >= _t_in:
+		_phase = 1
+		var ts := _t - _t_in
+		_turns = _omega * ts / TAU
+		_radius = minf(_r_join + _b * _omega * ts, _cap_r(_t))
+		_loop_ang = _theta_join + _omega * ts
+	else:
+		_phase = 0
+		_radius = pos.distance_to(_center)
+	if _body:
+		_body.rotation = _face_spin
+		var fi := int(floor(_face_spin / TAU * float(_frames.size()))) % _frames.size()
+		if fi < 0:
+			fi += _frames.size()
+		_body.texture = _frames[fi]
+	if _glow:
+		_glow.modulate.a = 0.42 + 0.14 * (0.5 + 0.5 * sin(_t * 6.0))
+	_stamp_trail(pos)
+	_draw_ribbon()
+	if _life <= 0.18 and not _fading:
+		_begin_fade()
+	elif _life <= 0.0 and not _fading:
+		_begin_fade()
 
 
-func _paint_face() -> void:
-	if _body == null or _frames.is_empty():
+func _physics_process(_delta: float) -> void:
+	if _spent or _fading:
 		return
-	var i := int(floor(_face_t * FACE_FPS)) % _frames.size()
-	_body.texture = _frames[i]
+	_strike()
 
 
-func _draw_ribbon(_center: Vector2, _rx: float, _ry: float) -> void:
+func _nudge_center(delta: float) -> void:
+	if _world_orbit:
+		return
+	if bool(_opts.get("drift", false)):
+		var body := Game.live_body()
+		var vel := body.velocity if body else Vector2.ZERO
+		if vel.length_squared() > 16.0:
+			_center += vel.normalized() * float(_opts.get("drift_px", 60.0)) * delta * 0.35
+			_loop_center = _center
+	if bool(_opts.get("roam", false)):
+		var dens := Foes.densest_point(_center, float(_opts.get("roam_px", 350.0)))
+		if dens.x < 900000.0:
+			_center = _center.lerp(dens, clampf(0.18 * delta, 0.0, 0.08))
+			_loop_center = _center
+
+
+func _stamp_trail(pos: Vector2) -> void:
+	if _path.is_empty():
+		_path.append(pos)
+		return
+	var last := _path[_path.size() - 1]
+	var gap := pos.distance_to(last)
+	if gap > 8.0:
+		var steps := clampi(int(gap / 4.0), 1, 8)
+		for k in range(1, steps):
+			_path.append(last.lerp(pos, float(k) / float(steps)))
+	if gap >= 1.2:
+		_path.append(pos)
+	while _path.size() > TRAIL_N:
+		_path.remove_at(0)
+
+
+func _draw_ribbon() -> void:
 	if _trail == null:
 		return
 	_trail.clear_points()
@@ -318,25 +399,31 @@ func _draw_ribbon(_center: Vector2, _rx: float, _ry: float) -> void:
 		_trail.add_point(p)
 		if _smear:
 			_smear.add_point(p)
-	for i in _sparkles.size():
-		var sp := _sparkles[i]
-		if not is_instance_valid(sp):
-			continue
-		var u := float(i + 1) / float(_sparkles.size() + 1)
-		var idx := n - 1 - int(u * float(maxi(n - 1, 1)))
-		idx = clampi(idx, 0, maxi(n - 1, 0))
-		if n == 0:
-			sp.visible = false
-			continue
-		sp.visible = true
-		sp.position = _path[idx] - global_position
-		sp.modulate.a = 0.55 * (1.0 - u)
-		sp.rotation = _body.rotation if _body else 0.0
-		sp.scale = Vector2(0.45 + (1.0 - u) * 0.25, 0.28)
+
+
+func _begin_fade() -> void:
+	if _fading:
+		return
+	_fading = true
+	_fade_gen += 1
+	var gen := _fade_gen
+	set_deferred("monitoring", false)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(self, "modulate:a", 0.0, 0.22)
+	if _body:
+		tw.tween_property(_body, "scale", Vector2(_body_scale * 0.42, _body_scale * 0.42), 0.22)
+	if _glow:
+		tw.tween_property(_glow, "modulate:a", 0.0, 0.22)
+	tw.set_parallel(false)
+	tw.tween_callback(func() -> void:
+		if gen == _fade_gen:
+			_release()
+	)
 
 
 func _strike() -> void:
-	if _spent:
+	if _spent or _fading:
 		return
 	var reach := _hit_r + 12.0
 	var r2 := reach * reach
@@ -354,7 +441,7 @@ func _on_body(body: Node) -> void:
 
 
 func _hit_body(body: Node) -> void:
-	if _spent or not is_instance_valid(body):
+	if _spent or _fading or not is_instance_valid(body):
 		return
 	if not body.is_in_group("enemies"):
 		return
@@ -391,8 +478,10 @@ func _hit_body(body: Node) -> void:
 
 func _release() -> void:
 	_spent = true
+	_fading = false
 	visible = false
 	set_physics_process(false)
+	set_process(false)
 	set_deferred("monitoring", false)
 	if not is_instance_valid(self) or is_queued_for_deletion():
 		return
@@ -409,121 +498,158 @@ static func clear_pool() -> void:
 	_pool.clear()
 
 
-static func _ribbon_grad(a: Color, b: Color) -> Gradient:
+static func _ribbon_grad() -> Gradient:
 	var g := Gradient.new()
-	g.colors = PackedColorArray([a, b])
-	g.offsets = PackedFloat32Array([0.0, 1.0])
+	g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	g.colors = PackedColorArray([
+		Color(1.0, 0.45, 0.72, 0.0),
+		Color(1.0, 0.62, 0.84, 0.28),
+		Color(1.0, 0.82, 0.94, 0.85),
+	])
 	return g
 
 
+static func _taper(lo: float, hi: float) -> Curve:
+	var c := Curve.new()
+	c.add_point(Vector2(0.0, lo))
+	c.add_point(Vector2(0.55, lerpf(lo, hi, 0.45)))
+	c.add_point(Vector2(1.0, hi))
+	return c
+
+
 static func _ensure_art() -> void:
-	if not _frames.is_empty() and _glow_tex and _spark_tex and _pod_tex:
+	if not _frames.is_empty() and _glow_tex and _spark_tex and _pod_tex and _spec_tex:
 		return
 	_frames.clear()
-	for i in 4:
+	for i in 8:
 		_frames.append(_paint_disc(i))
 	_glow_tex = _paint_glow()
+	_spec_tex = _paint_spec()
 	_spark_tex = _paint_sparkle()
 	_pod_tex = _paint_pod()
 
 
 static func _paint_disc(frame: int) -> Texture2D:
-	var w := 42
-	var h := 18
+	var w := SIZE
+	var h := SIZE
 	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	var cx := (float(w) - 1.0) * 0.5
 	var cy := (float(h) - 1.0) * 0.5
-	var rx := cx - 0.4
-	var ry := cy - 0.4
-	var spin := float(frame) * TAU * 0.25
+	var rr := 15.4
+	var spin := float(frame) * TAU / 8.0
+	var outline := Color(0.36, 0.05, 0.22, 1.0)
+	var rim := Color(1.0, 0.84, 0.93, 1.0)
+	var plate := Color(0.96, 0.38, 0.66, 1.0)
+	var rose := Color(0.84, 0.18, 0.48, 1.0)
+	var gloss := Color(1.0, 0.94, 0.98, 1.0)
 	for y in h:
 		for x in w:
-			var u := (float(x) - cx) / rx
-			var v := (float(y) - cy) / ry
+			var u := float(x) - cx
+			var v := float(y) - cy
 			var d := sqrt(u * u + v * v)
-			if d > 1.0:
+			if d > rr + 0.65:
 				continue
-			var ang := atan2(v * ASPECT, u) + spin
+			var ang := atan2(v, u) + spin
 			var col: Color
-			if d > 0.84:
-				var notch := fposmod(ang, TAU / 7.0)
-				if notch < 0.28:
-					col = Color(0.58, 0.12, 0.36, 1.0)
-				else:
-					col = Color(0.84, 0.20, 0.50, 1.0)
-			elif d > 0.30:
-				# Flat plate: a wide equator band, never a sphere speckle.
-				var band := 1.0 if absf(v) < 0.18 else 0.0
-				col = Color(0.98, 0.62 + band * 0.12, 0.80, 1.0)
-				if absf(fposmod(ang, 1.15) - 0.55) < 0.09 and d > 0.42:
-					col = Color(0.92, 0.42, 0.66, 1.0)
-			elif d > 0.16:
-				col = Color(0.72, 0.18, 0.44, 1.0)
+			if d > rr - 0.75:
+				col = outline
+				col.a = clampf((rr + 0.65 - d) / 1.2, 0.0, 1.0)
+			elif d > rr - 2.4:
+				var shine := 0.45 + 0.55 * cos(ang * 2.0 - 0.6)
+				col = rim.lerp(Color(1.0, 0.96, 0.99, 1.0), shine * 0.5)
 			else:
-				col = Color(1.0, 0.82, 0.90, 1.0)
-			if d > 0.96:
-				col.a = clampf((1.0 - d) / 0.04, 0.0, 1.0)
+				var nd := d / rr
+				var ring := 0.5 + 0.5 * cos(nd * TAU * 1.6)
+				var blade := 0.5 + 0.5 * cos(ang * 3.0)
+				col = plate.lerp(rose, 0.22 + 0.28 * ring)
+				col = col.lerp(Color(1.0, 0.58, 0.78, 1.0), blade * 0.28 * nd)
+				# Filled hub, not a hole.
+				if d < 5.2:
+					col = col.lerp(Color(0.72, 0.14, 0.42, 1.0), 0.35)
+				if d < 2.4:
+					col = Color(0.98, 0.62, 0.80, 1.0)
+				var nx := u / rr
+				var ny := v / rr
+				var spec := clampf(1.0 - ((nx + 0.28) * (nx + 0.28) + (ny + 0.38) * (ny + 0.38)) * 5.4, 0.0, 1.0)
+				col = col.lerp(gloss, spec * spec * 0.62)
 			im.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(im)
 
 
 static func _paint_glow() -> Texture2D:
-	var w := 46
-	var h := 20
+	var w := 44
+	var h := 44
 	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	var cx := (float(w) - 1.0) * 0.5
 	var cy := (float(h) - 1.0) * 0.5
-	var rx := cx - 0.4
-	var ry := cy - 0.4
+	var rr := 19.0
 	for y in h:
 		for x in w:
-			var u := (float(x) - cx) / rx
-			var v := (float(y) - cy) / ry
+			var u := (float(x) - cx) / rr
+			var v := (float(y) - cy) / rr
 			var d := sqrt(u * u + v * v)
 			if d < 1.0:
-				var a := clampf(0.38 * (1.0 - d * 0.85), 0.0, 0.38)
-				im.set_pixel(x, y, Color(1.0, 0.55, 0.82, a))
+				var a := clampf((1.0 - d) * (1.0 - d) * 0.42, 0.0, 0.42)
+				im.set_pixel(x, y, Color(1.0, 0.58, 0.84, a))
+	return ImageTexture.create_from_image(im)
+
+
+static func _paint_spec() -> Texture2D:
+	var im := Image.create(18, 14, false, Image.FORMAT_RGBA8)
+	var cx := 8.0
+	var cy := 6.0
+	for y in 14:
+		for x in 18:
+			var u := (float(x) - cx) / 7.2
+			var v := (float(y) - cy) / 4.4
+			var d := sqrt(u * u + v * v)
+			if d < 1.0:
+				var a := clampf((1.0 - d) * (1.0 - d) * 0.9, 0.0, 0.9)
+				im.set_pixel(x, y, Color(1.0, 0.92, 0.98, a))
 	return ImageTexture.create_from_image(im)
 
 
 static func _paint_sparkle() -> Texture2D:
-	var im := Image.create(7, 5, false, Image.FORMAT_RGBA8)
-	for y in 5:
-		for x in 7:
-			var u := (float(x) - 3.0) / 3.2
-			var v := (float(y) - 2.0) / 2.0
+	var im := Image.create(11, 11, false, Image.FORMAT_RGBA8)
+	var cx := 5.0
+	var cy := 5.0
+	for y in 11:
+		for x in 11:
+			var u := float(x) - cx
+			var v := float(y) - cy
 			var d := sqrt(u * u + v * v)
-			if d < 1.0:
-				im.set_pixel(x, y, Color(1.0, 0.85, 0.95, clampf(1.0 - d, 0.0, 1.0)))
+			var a := 0.0
+			if absf(u) < 0.6 or absf(v) < 0.6:
+				a = clampf(1.0 - d / 5.4, 0.0, 1.0)
+			a = maxf(a, clampf(1.0 - d / 2.2, 0.0, 1.0) * 0.85)
+			if a > 0.02:
+				im.set_pixel(x, y, Color(1.0, 0.88, 0.96, a))
 	return ImageTexture.create_from_image(im)
 
 
 static func _paint_pod() -> Texture2D:
 	var w := 28
-	var h := 22
+	var h := 28
 	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	_stamp_ellipse(im, Vector2(13.5, 16.0), 11.0, 4.2, Color(0.72, 0.18, 0.44, 1.0), 0.0)
-	_stamp_ellipse(im, Vector2(13.5, 12.5), 11.5, 4.4, Color(0.92, 0.38, 0.62, 1.0), 0.4)
-	_stamp_ellipse(im, Vector2(13.5, 9.0), 12.0, 4.6, Color(1.0, 0.58, 0.78, 1.0), 0.8)
-	return ImageTexture.create_from_image(im)
-
-
-static func _stamp_ellipse(im: Image, at: Vector2, rx: float, ry: float, col: Color, spin: float) -> void:
-	var w := im.get_width()
-	var h := im.get_height()
+	var cx := 13.5
+	var cy := 13.5
 	for y in h:
 		for x in w:
-			var u := (float(x) - at.x) / rx
-			var v := (float(y) - at.y) / ry
+			var u := float(x) - cx
+			var v := float(y) - cy
 			var d := sqrt(u * u + v * v)
-			if d > 1.0:
+			if d > 12.2:
 				continue
-			var out := col
-			if d > 0.82:
-				out = col.darkened(0.18)
-			elif d < 0.22:
-				out = col.lightened(0.25)
-			var ang := atan2(v, u) + spin
-			if d > 0.5 and fposmod(ang, 1.2) < 0.12:
-				out = out.darkened(0.12)
-			im.set_pixel(x, y, out)
+			var col: Color
+			if d > 11.2:
+				col = Color(0.42, 0.07, 0.26, 1.0)
+			elif d > 8.6:
+				col = Color(1.0, 0.76, 0.90, 1.0)
+			elif d > 4.0:
+				col = Color(0.93, 0.34, 0.62, 1.0)
+			else:
+				col = Color(0.55, 0.10, 0.34, 1.0)
+			var spec := clampf(1.0 - ((u + 3.0) * (u + 3.0) + (v + 4.0) * (v + 4.0)) / 40.0, 0.0, 1.0)
+			col = col.lerp(Color(1.0, 0.9, 0.96, 1.0), spec * spec * 0.5)
+			im.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(im)

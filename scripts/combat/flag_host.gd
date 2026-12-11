@@ -251,16 +251,22 @@ func _tick_disc(delta: float) -> void:
 				"radius": st.param("star_px", 300.0),
 				"spin": 7.0,
 				"loops": st.param("loops", 2.2) + 1.0,
-				"straight": 64.0,
+				"straight": 0.0,
+				"world_orbit": true,
 			})
 	if st.has_flag(&"disc.outer") and _due("outer", 2.4, delta):
-		for i in int(st.param("outer_n", 2.0)):
-			PinkDisc.launch(get_tree(), origin, TAU * 0.5 * float(i), st.damage * st.param("outer_pct", 0.6) * Game.buff_damage_mult(), {
+		var on := int(st.param("outer_n", 2.0))
+		var pnode := Game.live_player()
+		var oang := origin.angle_to_point(pnode.global_position) if pnode else 0.0
+		for i in on:
+			PinkDisc.launch(get_tree(), origin, oang, st.damage * st.param("outer_pct", 0.6) * Game.buff_damage_mult(), {
 				"life": st.arc_time + 0.4,
 				"radius": st.param("outer_rx", 310.0),
 				"spin": 3.6,
 				"loops": st.param("loops", 2.2) + 1.0,
 				"straight": 64.0,
+				"count": on,
+				"index": i,
 			})
 
 

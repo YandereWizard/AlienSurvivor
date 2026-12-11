@@ -876,7 +876,7 @@ func _run() -> void:
 	_check(errors, is_equal_approx(XpGem.SCALE, 0.43) and is_equal_approx(XpGem.PULSE, 0.07) and is_equal_approx(XpGem.PULSE_PERIOD, 1.2), "XP gem scale 0.43 pulse 7%/1.2s")
 	_check(errors, XpGem.COL_SMALL_RIM.b > XpGem.COL_SMALL_RIM.g, "XP gems are blue not teal")
 	_check(errors, UfoRide.ABDUCT_CAP == 6 and is_equal_approx(UfoRide.FOOT_RX, 56.0), "UFO beam footprint + abduct cap 6")
-	_check(errors, is_equal_approx(PinkDisc.ORBIT_RX, 180.0) and is_equal_approx(PinkDisc.ORBIT_RATIO, 0.94), "disc orbit 180 x 0.94")
+	_check(errors, is_equal_approx(PinkDisc.ORBIT_RX, 180.0) and is_equal_approx(PinkDisc.ORBIT_RATIO, 1.0), "disc orbit 180 circular spiral")
 	_check(errors, is_equal_approx(WeaponCatalog.resolve(&"disc").orbit_radius, 180.0), "disc base orbit radius 180")
 	Game.run_loadout[&"disc"] = {"owned": true, "paths": {"a": 0, "b": 5, "c": 0}}
 	_check(errors, is_equal_approx(WeaponCatalog.resolve(&"disc").orbit_radius, 215.0), "disc Orbit T1 Wide Loop 215")

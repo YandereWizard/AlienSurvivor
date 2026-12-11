@@ -799,9 +799,9 @@ func _disc_opts(st: WeaponRuntime, extra: Dictionary = {}) -> Dictionary:
 		"life": st.arc_time if st.arc_time > 0.4 else 2.8,
 		"pierce": st.pierce,
 		"radius": st.orbit_radius if st.orbit_radius > 40.0 else PinkDisc.ORBIT_RX,
-		"spin": st.orbit_speed if st.orbit_speed > 1.5 else 4.4,
+		"spin": st.orbit_speed if st.orbit_speed > 1.5 else 4.0,
 		"loops": st.param("loops", 2.2),
-		"straight": st.param("straight", 52.0),
+		"straight": st.param("straight", 56.0),
 		"hit_cd": st.param("hit_cd", 0.14),
 		"speed": st.projectile_speed if st.projectile_speed > 40.0 else 240.0,
 		"bolt_scale": st.bolt_scale,
@@ -849,8 +849,7 @@ func _fire_discs(st: WeaponRuntime, origin: Vector2, host: Node2D) -> void:
 	var dmg := st.damage * Game.buff_damage_mult()
 	var base_ang := _disc_aim(origin, st)
 	for i in n:
-		var spread := (float(i) - (float(n) - 1.0) * 0.5) * 0.22
-		PinkDisc.launch(get_tree(), origin, base_ang + spread, dmg, _disc_opts(st))
+		PinkDisc.launch(get_tree(), origin, base_ang, dmg, _disc_opts(st, {"count": n, "index": i}))
 
 
 func _cluster_point(from: Vector2, radius: float) -> Vector2:
