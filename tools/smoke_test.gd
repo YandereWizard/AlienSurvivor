@@ -474,7 +474,7 @@ func _run() -> void:
 	_check(errors, b1d != null and b1d.bubble_layers == 3 and b1d.role == &"bubble", "juice_lime data (3 layers)")
 	_check(errors, b2d != null and b2d.bubble_layers == 4 and b2d.xp_value > b1d.xp_value, "juice_lemon nested + more XP")
 	_check(errors, b3d != null and b3d.bubble_layers == 5 and b3d.xp_value > b2d.xp_value and b3d.move_speed < b2d.move_speed, "juice_grape slowest outer + most XP")
-	_check(errors, b1d.xp_value == 7 and b2d.xp_value == 8 and b3d.xp_value == 9, "juice layer XP 7/8/9")
+	_check(errors, b1d.xp_value == 18 and b2d.xp_value == 26 and b3d.xp_value == 35, "juice core XP 18/26/35 by spawn tier")
 	var bub := (load("res://scenes/entities/juice_bubble.tscn") as PackedScene).instantiate()
 	world.add_child(bub)
 	bub.configure(b3d, Callable())

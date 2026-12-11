@@ -6,7 +6,9 @@ extends CharacterBody2D
 ## 1 strawberry (core) … 5 grapes (outer).
 const LAYER_HP: Array[float] = [0.0, 7.0, 9.0, 11.0, 13.0, 16.0]
 const LAYER_SPEED: Array[float] = [0.0, 82.0, 70.0, 58.0, 48.0, 40.0]
-const LAYER_XP: Array[int] = [0, 5, 6, 7, 8, 9]
+## Strawberry-core XP by original spawn layers (1 strawberry … 5 grapes).
+## Outer pops grant 0; only the core drop uses this table.
+const CORE_XP: Array[int] = [0, 5, 11, 18, 26, 35]
 const LAYER_SCALE: Array[float] = [0.0, 0.72, 0.828, 0.952, 1.095, 1.259]
 const LAYER_BOB: Array[float] = [0.0, 7.0, 8.5, 10.0, 11.5, 13.0]
 const LAYER_NAME: Array[String] = ["", "strawberry", "blueberry", "lime", "lemon", "grapes"]
@@ -22,6 +24,7 @@ const SHADOW := "res://art/vfx/shadow.png"
 var data: EnemyData
 var hp: float = 7.0
 var layers_left: int = 1
+var spawn_layers: int = 1
 var _iframes: float = 0.0
 var _flash: float = 0.0
 var _bob_t: float = 0.0
@@ -44,6 +47,7 @@ var _slow_left: float = 0.0
 var _slow_remain: float = 1.0
 var _vuln: float = 1.0
 var last_pop_layer: int = 0
+var last_pop_xp: int = 0
 var last_pop_fx: Node = null
 
 const KNOCK_HIT := 200.0
@@ -97,6 +101,7 @@ func configure(p_data: EnemyData, on_out: Callable) -> void:
 	modulate = Color.WHITE
 	layers_left = maxi(p_data.bubble_layers, 1) if p_data else 1
 	layers_left = clampi(layers_left, 1, 5)
+	spawn_layers = layers_left
 	_apply_layer(true)
 	var lv := Game.current_level
 	if lv and lv.test_level:
@@ -128,6 +133,14 @@ static func speed_for(n: int) -> float:
 
 static func scale_for(n: int) -> float:
 	return LAYER_SCALE[clampi(n, 1, 5)]
+
+
+static func xp_for_origin(n: int) -> int:
+	return CORE_XP[clampi(n, 1, 5)]
+
+
+func core_xp() -> int:
+	return xp_for_origin(spawn_layers)
 
 
 func _apply_layer(snap: bool = false) -> void:
@@ -177,10 +190,8 @@ func abduct(instant: bool = false) -> void:
 		return
 	_abducted = true
 	_iframes = 9.0
-	var xp := 0
-	for n in range(1, layers_left + 1):
-		xp += LAYER_XP[n]
-	Game.add_run_xp(float(maxi(xp, 5)))
+	# Beam-up never popped the core, so pay the origin-tier strawberry value.
+	Game.add_run_xp(float(core_xp()))
 	Game.register_kill()
 	set_physics_process(false)
 	if instant:
@@ -231,8 +242,10 @@ func _pop(from: Vector2) -> void:
 	var at := global_position
 	last_pop_fx = JuicePopFx.burst(parent, at, layers_left)
 	AudioMgr.play_juice_pop(layers_left)
-	var xp := LAYER_XP[layer_id()]
-	XpGem.spawn(get_tree(), global_position + Vector2(0, -6), float(xp))
+	last_pop_xp = 0
+	if layers_left <= 1:
+		last_pop_xp = core_xp()
+		XpGem.spawn(get_tree(), global_position + Vector2(0, -6), float(last_pop_xp))
 	Game.register_kill()
 	if layers_left > 1:
 		layers_left -= 1
