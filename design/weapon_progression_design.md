@@ -181,3 +181,4 @@ Three large cards. Path letter + tier + x/6. A cyan, B hot pink, C lime. T4/T5 g
 - Offer RNG is seeded with `hash([run_seed, offers_seen])`.
 - Disintegrator: `enabled = false`, `exclusive_group = heavy`. Placeholder Overdrive Epic is removed.
 - Headless coverage: `tools/progression_test.tscn` walks each weapon's recipe into its Epic, asserts the pin, apply, 6-cap, crate, and Disintegrator hold.
+- Companion divisions (data only): see `docs/companion_divisions.md`. Support / Firepower / Psychic tags live on `WeaponData.division`.

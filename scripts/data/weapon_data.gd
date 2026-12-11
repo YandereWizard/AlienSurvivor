@@ -10,6 +10,10 @@ extends Resource
 @export var exclusive_group: StringName = &""
 @export var projectile_scene: String = "res://scenes/entities/bolt.tscn"
 @export var hold_sprite: String = ""
+## Discoverable held-weapon prop (Pebble main / companion extras). Not wired into gameplay drawing yet.
+@export var held_sprite: String = ""
+## Companion division: &"support", &"firepower", or &"psychic".
+@export var division: StringName = &"firepower"
 @export var emitter_sprite: String = ""
 @export var icon: String = ""
 @export var idle_frames_folder: String = ""

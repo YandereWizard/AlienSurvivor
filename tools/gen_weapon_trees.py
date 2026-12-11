@@ -10,6 +10,16 @@ PINK = "Color(0.957, 0.561, 0.694, 1)"
 LIME = "Color(0.557, 0.878, 0.275, 1)"
 
 BUDGET = {1: 3, 2: 4, 3: 6, 4: 9, 5: 13}
+DIVISIONS = {
+    "zapper": "firepower",
+    "probe": "support",
+    "grenade": "firepower",
+    "cryo": "support",
+    "disc": "psychic",
+    "goo": "support",
+    "probe_rain": "psychic",
+    "saucer": "support",
+}
 
 
 def gd_dict(d: dict) -> str:
@@ -484,6 +494,9 @@ counts_as_pick = false
     en = "true" if spec["enabled"] else "false"
     grp = spec["group"]
     grp_line = f'exclusive_group = &"{grp}"\n' if grp else 'exclusive_group = &""\n'
+    held = spec.get("held", f"res://art/weapons/held/{wid}.png")
+    div = spec.get("division", DIVISIONS.get(wid, "firepower"))
+    extra = f'held_sprite = "{held}"\ndivision = &"{div}"\n'
     load_steps = 4 + len(subs) + 1
     body = "\n".join(subs)
     text = f"""[gd_resource type="Resource" script_class="WeaponData" load_steps={load_steps} format=3]
@@ -500,7 +513,7 @@ id = &"{wid}"
 display_name = "{spec['display']}"
 blurb = "{esc(spec['blurb'])}"
 enabled = {en}
-{grp_line}{spec['visual']}max_path_sum = 6
+{grp_line}{extra}{spec['visual']}max_path_sum = 6
 base_damage = {b['damage']}
 base_fire_rate = {b['fire_rate']}
 base_range = {b['range']}
@@ -522,6 +535,12 @@ def patch_disintegrator() -> None:
     if "enabled =" in t:
         return
     t = t.replace("id = &\"disintegrator\"\n", "id = &\"disintegrator\"\nenabled = false\nexclusive_group = &\"heavy\"\n")
+    if "held_sprite" not in t:
+        t = t.replace(
+            "emitter_sprite =",
+            'held_sprite = "res://art/weapons/held/disintegrator.png"\ndivision = &"firepower"\nemitter_sprite =',
+            1,
+        )
     p.write_text(t)
     print("patched disintegrator enabled=false")
 
