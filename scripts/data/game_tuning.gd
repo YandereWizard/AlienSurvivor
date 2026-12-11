@@ -4,9 +4,9 @@ extends Resource
 
 @export_group("Player")
 @export var player_speed: float = 168.0
-@export var player_accel: float = 2600.0
-@export var player_friction: float = 3000.0
-@export var player_turn_accel: float = 4200.0
+@export var player_accel: float = 2800.0
+@export var player_friction: float = 3400.0
+@export var player_turn_accel: float = 5000.0
 @export var player_max_hp: float = 5.0
 @export var player_iframes: float = 0.65
 

@@ -76,7 +76,7 @@ func _go() -> void:
 	_ok(errors, ch != null, "companion host exists")
 	if ch:
 		_ok(errors, int(ch._mates.size()) >= 3, "extras spawned companions")
-		_ok(errors, not ch._mates.has(&"zapper"), "main zapper has no companion node")
+		_ok(errors, ch._alive_mate(&"zapper") == null, "main zapper has no companion node")
 	Game.run_loadout[&"goo"] = {"owned": true, "paths": {"a": 0, "b": 3, "c": 0}}
 	_ok(errors, WeaponCatalog.resolve(&"goo").acid or WeaponCatalog.resolve(&"goo").has_flag(&"goo.acid"), "goo upgrades to Acid Goo at B3")
 	Game.run_loadout[&"probe_rain"] = {"owned": true, "paths": {"a": 5, "b": 0, "c": 0}}

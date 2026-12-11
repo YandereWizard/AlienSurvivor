@@ -251,7 +251,7 @@ evolution_id = &""
     "disc": {
         "file": "disc_launcher.tres",
         "display": "Pink Disc",
-        "blurb": "Throws a pink frisbee that orbits Pebble and slices through the farm.",
+        "blurb": "Throws a pink frisbee that flies at a target then loops wider each turn.",
         "enabled": True,
         "group": "",
         "visual": """projectile_scene = "res://scripts/combat/pink_disc.gd"
@@ -264,28 +264,28 @@ evolution_id = &""
         "epic": dict(
             id="planetarium",
             name="Pink Planetarium",
-            blurb="Your discs become counter-rotating planetary rings with a sweeping Mother Disc.",
+            blurb="A burst of looping discs on three widening rings with a sweeping Mother Disc.",
             requires={"a": 4, "b": 2},
             flag="epic.planetarium",
             params={"rings": 3, "discs": 12, "dmg_pct": 0.6, "mother_cd": 8.0, "mother_mult": 3.0},
         ),
         "paths": [
             ("a", "Volley", "A", CYAN, [
-                ("Twin Discs", "2 discs on opposite phases.", {"burst_count_set": 2}, ""),
+                ("Twin Discs", "2 discs fly out then loop.", {"burst_count_set": 2}, ""),
                 ("Trio", "3 discs. +10% speed.", {"burst_count_set": 3, "orbit_speed": 0.4}, ""),
-                ("Boomerang Throw", "Every 5s one disc flies out 320px and returns, hitting both ways.", {"boom_cd": 5.0, "boom_px": 320.0}, "disc.boom"),
+                ("Boomerang Throw", "Every 5s an extra disc with more loops and longer life.", {"boom_cd": 5.0, "boom_px": 320.0}, "disc.boom"),
                 ("Disc Ring", "5 discs. +15% speed.", {"burst_count_set": 5, "orbit_speed": 0.6}, ""),
-                ("Starburst", "Every 6s all discs fly out 300px and snap back over 1.2s.", {"star_cd": 6.0, "star_px": 300.0, "star_t": 1.2}, "disc.star"),
+                ("Starburst", "Every 6s extra discs fly out then loop (life 1.2s+).", {"star_cd": 6.0, "star_px": 300.0, "star_t": 1.2}, "disc.star"),
             ]),
             ("b", "Orbit", "B", PINK, [
-                ("Wide Loop", "rx 180→215.", {"orbit_radius": 35.0}, ""),
-                ("Breathing Loop", "Orbit radius pulses 140↔270 every 3s, sweeping the field.", {"breathe_lo": 140.0, "breathe_hi": 270.0, "breathe_t": 3.0}, "disc.breathe"),
-                ("Drift Orbit", "Orbit centre leads Pebble by 60px in the move direction.", {"drift_px": 60.0}, "disc.drift"),
-                ("Outer Ring", "A second oval (rx 310) with 2 free discs at 60% dmg.", {"outer_rx": 310.0, "outer_n": 2, "outer_pct": 0.6}, "disc.outer"),
-                ("Roaming Orbit", "Ring centre slides toward the densest cluster within 350px, tethered to Pebble by a pink ribbon.", {"roam_px": 350.0}, "disc.roam"),
+                ("Wide Loop", "Loops grow wider (max rx 215) and last longer.", {"orbit_radius": 35.0, "arc_time": 0.35, "loops": 0.5}, ""),
+                ("Breathing Loop", "Longer life; loop radius pulses 140↔270 every 3s.", {"breathe_lo": 140.0, "breathe_hi": 270.0, "breathe_t": 3.0, "arc_time": 0.5}, "disc.breathe"),
+                ("Drift Orbit", "Loop centre drifts 60px in Pebble's move direction.", {"drift_px": 60.0}, "disc.drift"),
+                ("Outer Ring", "+2 looping discs at 60% dmg; +1 extra turn (rx 310).", {"outer_rx": 310.0, "outer_n": 2, "outer_pct": 0.6, "loops": 1.0}, "disc.outer"),
+                ("Roaming Orbit", "Loop centre slides toward the densest cluster within 350px.", {"roam_px": 350.0}, "disc.roam"),
             ]),
             ("c", "Edge", "C", LIME, [
-                ("Sharp Rim", "+30% dmg.", {"damage_pct": 0.30}, ""),
+                ("Sharp Rim", "+30% dmg and +12% disc size.", {"damage_pct": 0.30, "bolt_scale": 0.12}, ""),
                 ("Spin-Up", "Each consecutive hit by the same disc adds +8% dmg (max +40%, resets after 1.5s).", {"spin_pct": 0.08, "spin_cap": 0.40, "spin_reset": 1.5}, "disc.spin"),
                 ("Bounce Back", "Hit enemies are knocked 60px outward.", {"rim_knock": 60.0}, "disc.bounce"),
                 ("Vacuum Rim", "Discs pull in XP orbs they touch. +10% pickup range.", {"vac_pickup": 0.10}, "disc.vacuum"),

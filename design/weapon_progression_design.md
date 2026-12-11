@@ -80,17 +80,17 @@ Base kit: 1 icicle, 8 dmg, 1.0s cycle, slow 30% for 2s, freeze chance 10% for 1.
 | T4 | Ricochet Ice: bounce up to 3 times (160px) | Icicle Burst: frozen that dies/thaws bursts 6 shards | Ice Skates: +10% move speed and a 2s frost trail |
 | T5 | Blizzard Fan: 5-icicle fan over 60°; hailstorm every 3s | Deep Freeze Shot: every 6th shot freezes target + 80px for 1.5s (bosses 0.4s) | Cold Aura: r110 slows 30%; every 8s pulse freezes 1s |
 
-### Pink Disc — Orbiting frisbees
+### Pink Disc — Straight-out then widening loops
 
-Base kit: 1 disc, 10 dmg, oval orbit rx 180 (ratio 0.82), 2.2s per arc.
+Base kit: 1 disc, 10 dmg, flies straight from its companion toward a target then loops that widen each turn (max rx 180, ratio 0.82), 2.2s life, pass-through hits with a 0.2s per-enemy cooldown.
 
-| Tier | A · Volley | B · Orbit | C · Edge |
+| Tier | A · Volley (count / extra discs) | B · Orbit (loops / lifetime) | C · Edge (size / damage) |
 |---|---|---|---|
-| T1 | Twin Discs: 2 discs on opposite phases | Wide Loop: rx 180→215 | Sharp Rim: +30% dmg |
-| T2 | Trio: 3 discs, +10% speed | Breathing Loop: radius pulses 140↔270 every 3s | Spin-Up: consecutive hits +8% (max +40%) |
-| T3 | Boomerang Throw: every 5s one disc flies out 320px and returns | Drift Orbit: centre leads Pebble by 60px | Bounce Back: knock 60px outward |
-| T4 | Disc Ring: 5 discs, +15% speed | Outer Ring: second oval (rx 310) with 2 discs at 60% dmg | Vacuum Rim: discs pull XP orbs; +10% pickup range |
-| T5 | Starburst: every 6s all discs fly out 300px and snap back | Roaming Orbit: ring centre slides toward densest cluster | Razor Halo: 20% crit for ×2.5 |
+| T1 | Twin Discs: 2 discs fly out then loop | Wide Loop: max rx 180→215, longer life, +0.5 turns | Sharp Rim: +30% dmg and +12% size |
+| T2 | Trio: 3 discs, +10% speed | Breathing Loop: longer life; loop radius pulses 140↔270 every 3s | Spin-Up: consecutive hits +8% (max +40%) |
+| T3 | Boomerang Throw: every 5s an extra disc with more loops and longer life | Drift Orbit: loop centre drifts 60px in the move direction | Bounce Back: knock 60px outward |
+| T4 | Disc Ring: 5 discs, +15% speed | Outer Ring: +2 looping discs at 60% dmg; +1 extra turn (rx 310) | Vacuum Rim: discs pull XP orbs; +10% pickup range |
+| T5 | Starburst: every 6s extra discs fly out then loop | Roaming Orbit: loop centre slides toward densest cluster | Razor Halo: 20% crit for ×2.5 |
 
 ### Goo Blaster — Sticky zones
 

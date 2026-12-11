@@ -503,9 +503,10 @@ def disc_volley() -> Image.Image:
 
 def disc_orbit() -> Image.Image:
     m, d = mask()
-    d.ellipse((CX - 40, CY - 40, CX + 40, CY + 40), fill=255)
-    d.arc((CX - 190, CY - 190, CX + 190, CY + 190), 20, 300, fill=255, width=28)
-    d.ellipse((CX + 150, CY - 90, CX + 210, CY - 30), fill=255)
+    d.ellipse((CX - 36, CY - 36, CX + 36, CY + 36), fill=255)
+    d.arc((CX - 110, CY - 110, CX + 110, CY + 110), 210, 70, fill=255, width=24)
+    d.arc((CX - 190, CY - 190, CX + 190, CY + 190), 40, 280, fill=255, width=28)
+    d.ellipse((CX + 140, CY - 50, CX + 200, CY + 10), fill=255)
     return compose(outlined(m, PINK, NAVY, 12))
 
 
@@ -780,7 +781,7 @@ LABELS = [
     ("grenade_barrage.png", "Barrage"),
     ("disc.png", "Disc"),
     ("disc_volley.png", "Volley"),
-    ("disc_orbit.png", "Orbit"),
+    ("disc_orbit.png", "Loop"),
     ("disc_edge.png", "Edge"),
     ("goo.png", "Goo Blaster"),
     ("goo_gloop.png", "Gloop"),

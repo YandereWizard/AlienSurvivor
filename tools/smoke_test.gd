@@ -49,6 +49,7 @@ func _run() -> void:
 	_check(errors, not ResourceLoader.exists("res://art/weapons/held/telekinesis.png"), "no held/telekinesis.png")
 	_check(errors, ResourceLoader.exists("res://art/ui/upgrade_icons/telekinesis.png") and ResourceLoader.exists("res://art/weapons/telekinesis/aura.png"), "telekinesis icon + aura")
 	_check(errors, ResourceLoader.exists("res://art/characters/companion/support.png") and ResourceLoader.exists("res://art/characters/companion/firepower.png") and ResourceLoader.exists("res://art/characters/companion/psychic.png"), "companion division sprites")
+	_check(errors, ResourceLoader.exists("res://art/characters/companion/support/walk_0.png") and ResourceLoader.exists("res://art/characters/companion/psychic/use_0.png") and ResourceLoader.exists("res://art/characters/companion/firepower/spawn_0.png"), "companion idle/walk/use/spawn frames")
 	_check(errors, CompanionCatalog.div_class(&"support") != null and CompanionCatalog.div_class(&"firepower") != null and CompanionCatalog.div_class(&"psychic") != null, "companion class data")
 	_check(errors, not Meta.can_buy_class_perk(&"psychic", &"focus"), "class perk meta stub off")
 	var cryo := WeaponCatalog.get_data(&"cryo")

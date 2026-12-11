@@ -1,5 +1,5 @@
 extends Node
-## Headless: pink disc is a flat ellipse on a 180×0.82 orbit, Area2D unrotated.
+## Headless: pink disc flies straight out, then widening loops. Area2D unrotated.
 
 
 func _ready() -> void:
@@ -18,6 +18,7 @@ func _go() -> void:
 	Game.is_dead = false
 	Game.god_mode = true
 	Game.damage_numbers = false
+	Game.run_main = &"zapper"
 	Game.run_loadout = {
 		&"zapper": WeaponCatalog.blank_entry(&"zapper"),
 		&"disc": WeaponCatalog.blank_entry(&"disc"),
@@ -32,35 +33,62 @@ func _go() -> void:
 	if Game.player:
 		Game.player.global_position = Vector2.ZERO
 		Game.player.rebuild_arsenal()
+	var origin := Vector2(40, 8)
+	var launch_ang := 0.0
 	var ars: Arsenal = Game.player.arsenal if Game.player else null
 	_ok(errors, ars != null, "arsenal")
+	PinkDisc.hide_live()
 	if ars:
-		ars._fire_discs(WeaponCatalog.resolve(&"disc"), Game.player.global_position, ars._emitters.get(&"disc"))
-	await _frames(50)
+		ars._cd[&"disc"] = 999.0
+		PinkDisc.launch(get_tree(), origin, launch_ang, 10.0, {
+			"life": 4.0,
+			"radius": 180.0,
+			"spin": 4.2,
+			"loops": 2.5,
+			"straight": 88.0,
+			"speed": 260.0,
+		})
+		PinkDisc.launch(get_tree(), origin, 0.22, 10.0, {
+			"life": 4.0,
+			"radius": 180.0,
+			"spin": 4.2,
+			"loops": 2.5,
+			"straight": 88.0,
+			"speed": 260.0,
+		})
+	await _frames(12)
 	var discs: Array = []
 	for n in get_tree().get_nodes_in_group("pink_disc"):
 		if n is PinkDisc and (n as PinkDisc).visible:
 			discs.append(n)
 	_ok(errors, discs.size() >= 2, "2+ live discs (got %d)" % discs.size())
-	var origin := Game.player.global_position if Game.player else Vector2.ZERO
 	for d in discs:
 		var disc := d as PinkDisc
 		_ok(errors, is_equal_approx(disc.rotation, 0.0), "Area2D rotation stays 0")
 		_ok(errors, disc._trail != null and disc._trail.width >= 8.0, "ribbon trail width")
-		var off: Vector2 = disc.global_position - origin
-		var rx := disc._radius
-		var ry := rx * PinkDisc.ORBIT_RATIO
-		_ok(errors, rx >= 150.0, "grown toward 180 (rx=%.1f)" % rx)
-		var u := off.x / maxf(rx, 1.0)
-		var v := off.y / maxf(ry, 1.0)
-		var e := absf(u * u + v * v - 1.0)
-		_ok(errors, e < 0.25, "on ellipse (err=%.3f)" % e)
+		var traveled := disc.global_position.distance_to(origin)
+		_ok(errors, traveled >= 36.0, "straight-out travel (%.1f)" % traveled)
+		_ok(errors, disc._phase == 0 or traveled >= 70.0, "still throwing or already looping")
 		if disc._body and disc._body.texture:
 			var sz := disc._body.texture.get_size()
 			var asp := sz.x / maxf(sz.y, 1.0)
 			_ok(errors, asp >= 2.0 and asp <= 2.8, "disc texture aspect %.2f" % asp)
+	await _frames(40)
+	discs.clear()
+	for n in get_tree().get_nodes_in_group("pink_disc"):
+		if n is PinkDisc and (n as PinkDisc).visible:
+			discs.append(n)
+	_ok(errors, discs.size() >= 1, "discs still live into the loop")
+	for d in discs:
+		var disc := d as PinkDisc
+		_ok(errors, disc._phase == 1, "entered widening-loop phase")
+		_ok(errors, disc._radius >= 28.0, "loop radius grew (r=%.1f)" % disc._radius)
+		_ok(errors, disc._turns >= 0.15, "completed part of a turn (%.2f)" % disc._turns)
+		var around_player := disc.global_position.distance_to(Game.player.global_position if Game.player else Vector2.ZERO)
+		_ok(errors, around_player > 40.0, "not glued to Pebble (d=%.1f)" % around_player)
 	var src := FileAccess.get_file_as_string("res://scripts/combat/pink_disc.gd")
 	_ok(errors, src.find("rotation += delta") < 0, "no whole-node spin")
+	_ok(errors, src.find("_phase") >= 0 and src.find("_hit_cd") >= 0, "straight-then-loop + hit cooldown")
 	if errors.is_empty():
 		print("DISC_ORBIT PASS")
 		get_tree().quit(0)
@@ -74,6 +102,8 @@ func _go() -> void:
 func _ok(errors: PackedStringArray, cond: bool, msg: String) -> void:
 	if not cond:
 		errors.append(msg)
+	else:
+		print("  ok  ", msg)
 
 
 func _frames(n: int) -> void:

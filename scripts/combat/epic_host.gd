@@ -247,7 +247,8 @@ func _planetarium(st: WeaponRuntime, origin: Vector2) -> void:
 				"life": 8.0,
 				"radius": rx,
 				"spin": 3.0 + float(ring_i),
-				"pierce": 8,
+				"loops": 4.0,
+				"straight": 48.0 + float(ring_i) * 18.0,
 			})
 
 

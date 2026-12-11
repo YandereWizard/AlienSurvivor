@@ -2,13 +2,13 @@ extends Node
 ## Close-up of 2–3 flat pink discs looping on the elliptical orbit.
 
 const OUT := "/tmp/pebble-shots"
-const ART := "/opt/cursor/artifacts/pebble-shots"
+const ART := "/opt/cursor/artifacts"
 
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT)
 	DirAccess.make_dir_recursive_absolute(ART)
-	get_tree().create_timer(8.0).timeout.connect(func() -> void:
+	get_tree().create_timer(14.0).timeout.connect(func() -> void:
 		print("DISC ORBIT SHOT TIMEOUT")
 		get_tree().quit(0)
 	)
@@ -27,7 +27,7 @@ func _go() -> void:
 		&"zapper": WeaponCatalog.blank_entry(&"zapper"),
 		&"disc": WeaponCatalog.blank_entry(&"disc"),
 	}
-	Game.apply_offer({"id": &"disc", "is_new": false, "path_id": &"volley", "next": 6})
+	Game.apply_offer({"id": &"disc", "is_new": false, "path_id": &"a", "next": 2})
 	if Game.current_level:
 		Tuning.data.arena_size = Game.current_level.arena_size
 	var game := (load("res://scenes/game/game.tscn") as PackedScene).instantiate()
@@ -51,23 +51,33 @@ func _go() -> void:
 		elif n is CanvasItem:
 			(n as CanvasItem).visible = false
 	var ars: Arsenal = Game.player.arsenal if Game.player else null
-	if ars:
-		ars._cd[&"disc"] = 999.0
-		ars._fire_discs(WeaponCatalog.resolve(&"disc"), Game.player.global_position, ars._emitters.get(&"disc"))
+	var origin := Game.player.global_position + Vector2(18, -12) if Game.player else Vector2.ZERO
+	PinkDisc.hide_live()
+	PinkDisc.launch(get_tree(), origin, 0.15, 10.0, {"life": 4.0, "radius": 180.0, "spin": 4.2, "loops": 2.5, "straight": 88.0, "speed": 260.0})
+	PinkDisc.launch(get_tree(), origin, -0.12, 10.0, {"life": 4.0, "radius": 180.0, "spin": 4.2, "loops": 2.5, "straight": 88.0, "speed": 260.0})
 	print("DISC ORBIT SHOT frames")
-	await _frames(40)
-	await RenderingServer.frame_post_draw
-	var tex := get_viewport().get_texture()
-	if tex:
-		var img: Image = tex.get_image()
-		if img:
-			if img.get_width() > 1280:
-				img.resize(1280, 720, Image.INTERPOLATE_NEAREST)
-			img.save_png("%s/disc_orbit.png" % OUT)
-			img.save_png("%s/disc_orbit.png" % ART)
-			print("SHOT disc_orbit")
+	await _frames(10)
+	await _capture("disc_straight")
+	await _frames(36)
+	await _capture("disc_orbit")
+	await _capture("disc_loops")
 	print("DISC ORBIT SHOT DONE")
 	get_tree().quit(0)
+
+
+func _capture(stem: String) -> void:
+	await RenderingServer.frame_post_draw
+	var tex := get_viewport().get_texture()
+	if tex == null:
+		return
+	var img: Image = tex.get_image()
+	if img == null:
+		return
+	if img.get_width() > 1280:
+		img.resize(1280, 720, Image.INTERPOLATE_NEAREST)
+	img.save_png("%s/%s.png" % [OUT, stem])
+	img.save_png("%s/%s.png" % [ART, stem])
+	print("SHOT ", stem)
 
 
 func _frames(n: int) -> void:

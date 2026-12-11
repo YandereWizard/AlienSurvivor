@@ -1,28 +1,37 @@
 class_name CompanionAlien
 extends Node2D
-## Extra-weapon buddy. Non-colliding, follows Pebble, presents that weapon.
+## Extra-weapon buddy. Non-colliding, follows Pebble with a real walk cycle.
 
-const SPRITE := {
+const FRAMES := {
+	&"support": "res://art/characters/companion/support",
+	&"firepower": "res://art/characters/companion/firepower",
+	&"psychic": "res://art/characters/companion/psychic",
+}
+const FALLBACK := {
 	&"support": "res://art/characters/companion/support.png",
 	&"firepower": "res://art/characters/companion/firepower.png",
 	&"psychic": "res://art/characters/companion/psychic.png",
 }
-const GLOW := "res://art/characters/companion/psychic_glow.png"
 const RADIO := "res://art/characters/companion/radio.png"
-const SLOT: Array[Vector2] = [Vector2(-52, 18), Vector2(52, 18), Vector2(0, 40)]
+const CANVAS := Vector2(128, 160)
+const ANCHOR := Vector2(64, 154)
+const ART_SCALE := 0.40
+## Left, right, and slightly behind-left — never under Pebble's body.
+const SLOT: Array[Vector2] = [Vector2(-70, 18), Vector2(70, 18), Vector2(88, -24)]
 
 var weapon_id: StringName = &""
 var division: StringName = &"support"
 var slot: int = 0
-var _body: Sprite2D
+var _anim: AnimatedSprite2D
 var _held: Sprite2D
 var _aura: Sprite2D
-var _bob: float = 0.0
 var _use: float = 0.0
-var _spawn: float = 0.35
+var _spawn: float = 0.42
 var _kick: float = 0.0
 var _radio: bool = false
 var _psychic: bool = false
+var _flip: bool = false
+var _walking: bool = false
 
 
 func setup(id: StringName, div: StringName, index: int) -> void:
@@ -31,36 +40,59 @@ func setup(id: StringName, div: StringName, index: int) -> void:
 	slot = index
 	_radio = div == &"support" and (id == &"saucer" or id == &"probe")
 	_psychic = div == &"psychic"
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	z_index = 6
 	z_as_relative = false
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_body = Sprite2D.new()
-	_body.centered = true
-	_body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var path: String = SPRITE.get(div, SPRITE[&"support"])
-	if ResourceLoader.exists(path):
-		_body.texture = load(path) as Texture2D
-	_body.scale = Vector2(0.72, 0.72)
-	_body.offset = Vector2(0, -28)
-	add_child(_body)
+	_anim = AnimatedSprite2D.new()
+	_anim.centered = true
+	_anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var folder: String = FRAMES.get(div, FRAMES[&"support"])
+	if ResourceLoader.exists("%s/idle_0.png" % folder):
+		_anim.sprite_frames = FrameSheets.from_folder(folder, {
+			"idle": [4, 6.0, "idle"],
+			"walk": [6, 12.0, "walk"],
+			"use": [3, 10.0, "use"],
+			"spawn": [3, 14.0, "spawn"],
+		}, {"use": false, "spawn": false})
+		FrameSheets.apply_feet(_anim, CANVAS, ANCHOR)
+		_anim.scale = Vector2(ART_SCALE, ART_SCALE)
+	else:
+		var path: String = FALLBACK.get(div, FALLBACK[&"support"])
+		if ResourceLoader.exists(path):
+			var sf := SpriteFrames.new()
+			sf.add_animation(&"idle")
+			sf.add_frame(&"idle", load(path) as Texture2D)
+			_anim.sprite_frames = sf
+			_anim.scale = Vector2(0.72, 0.72)
+			_anim.offset = Vector2(0, -28)
+	add_child(_anim)
+	if not _anim.animation_finished.is_connected(_on_anim_done):
+		_anim.animation_finished.connect(_on_anim_done)
 	_held = Sprite2D.new()
 	_held.centered = true
 	_held.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_held.z_index = 1
-	_held.position = Vector2(12, -10)
-	_held.scale = Vector2(0.85, 0.85)
+	_held.position = Vector2(14, -18)
+	_held.scale = Vector2(0.72, 0.72)
 	add_child(_held)
 	_aura = Sprite2D.new()
 	_aura.centered = true
 	_aura.z_index = -1
 	_aura.modulate = Color(0.62, 0.48, 0.91, 0.0)
-	_aura.scale = Vector2(0.7, 0.7)
+	_aura.scale = Vector2(0.55, 0.55)
 	if ResourceLoader.exists("res://art/weapons/telekinesis/aura.png"):
 		_aura.texture = load("res://art/weapons/telekinesis/aura.png") as Texture2D
 	add_child(_aura)
 	_apply_held()
-	modulate.a = 0.0
-	position = SLOT[clampi(slot, 0, 2)] + Vector2(0, -40)
+	modulate.a = 1.0
+	visible = true
+	position = SLOT[clampi(slot, 0, SLOT.size() - 1)] + Vector2(0, -36)
+	if _anim.sprite_frames and _anim.sprite_frames.has_animation(&"spawn"):
+		_anim.play(&"spawn")
+	else:
+		_anim.play(&"idle")
+		_spawn = 0.0
 
 
 func _apply_held() -> void:
@@ -71,7 +103,7 @@ func _apply_held() -> void:
 		if ResourceLoader.exists(RADIO):
 			_held.texture = load(RADIO) as Texture2D
 		_held.visible = true
-		_held.position = Vector2(11, -8)
+		_held.position = Vector2(12, -16)
 		return
 	var data := WeaponCatalog.get_data(weapon_id)
 	var spr := data.held_sprite if data else ""
@@ -83,43 +115,65 @@ func _apply_held() -> void:
 
 
 func play_use() -> void:
-	_use = 0.28
-	_kick = 4.0
+	_use = 0.32
+	_kick = 5.0
 	if _psychic:
-		_use = 0.4
-		if ResourceLoader.exists(GLOW):
-			_body.texture = load(GLOW) as Texture2D
+		_use = 0.45
+	if _anim.sprite_frames and _anim.sprite_frames.has_animation(&"use"):
+		_anim.play(&"use")
+
+
+func _on_anim_done() -> void:
+	if _anim.animation == &"spawn":
+		_spawn = 0.0
+		_anim.play(&"idle")
+	elif _anim.animation == &"use":
+		_anim.play(&"walk" if _walking else &"idle")
 
 
 func _process(delta: float) -> void:
 	if Game.player == null or Game.is_dead:
 		return
-	_bob += delta
 	_spawn = maxf(_spawn - delta, 0.0)
 	_use = maxf(_use - delta, 0.0)
 	_kick = move_toward(_kick, 0.0, delta * 18.0)
 	var want: Vector2 = SLOT[clampi(slot, 0, SLOT.size() - 1)]
 	if _spawn > 0.0:
-		want += Vector2(0, -28.0 * (_spawn / 0.35))
-		modulate.a = 1.0 - _spawn / 0.35
+		want += Vector2(0, -22.0 * (_spawn / 0.42))
+	var pebble := Game.player as Node2D
+	var vel := Vector2.ZERO
+	if pebble is CharacterBody2D:
+		vel = (pebble as CharacterBody2D).velocity
+	_walking = vel.length_squared() > 90.0
+	if absf(vel.x) > 12.0:
+		_flip = vel.x < 0.0
+	_anim.flip_h = _flip
+	var lean := clampf(vel.x / 280.0, -0.18, 0.18) if _walking else 0.0
+	rotation = move_toward(rotation, lean, delta * 8.0)
+	if _anim.animation != &"use" and _anim.animation != &"spawn":
+		var want_anim := &"walk" if _walking else &"idle"
+		if _anim.animation != want_anim:
+			_anim.play(want_anim)
+	var dist := position.distance_to(want)
+	if dist > 0.4:
+		var k := 6.5 if dist > 8.0 else 9.0
+		position = position.lerp(want, 1.0 - exp(-delta * k))
 	else:
-		modulate.a = 1.0
-	want.y += sin(_bob * 3.2 + float(slot)) * 2.4
-	position = position.lerp(want, 1.0 - exp(-delta * 8.0))
+		position = want
+	var hand := Vector2(-14 if _flip else 14, -18)
 	if _held.visible:
-		_held.position = Vector2(12, -10) + Vector2(-_kick, 0)
+		_held.position = hand + Vector2(-_kick if not _flip else _kick, 0)
+		_held.flip_h = _flip
 		if _radio and _use > 0.0:
-			_held.rotation = sin(_bob * 18.0) * 0.12
+			_held.rotation = sin(Time.get_ticks_msec() * 0.018) * 0.14
 		else:
 			_held.rotation = move_toward(_held.rotation, 0.0, delta * 6.0)
 	if _psychic:
-		_aura.modulate.a = 0.55 if _use > 0.0 else 0.12
-		_aura.scale = Vector2.ONE * (0.85 if _use > 0.0 else 0.55)
-		if _use <= 0.0 and ResourceLoader.exists(SPRITE[&"psychic"]):
-			_body.texture = load(SPRITE[&"psychic"]) as Texture2D
+		_aura.modulate.a = 0.6 if _use > 0.0 else 0.1
+		_aura.scale = Vector2.ONE * (0.8 if _use > 0.0 else 0.5)
 	queue_redraw()
 
 
 func _draw() -> void:
 	if _psychic and _use > 0.0:
-		draw_arc(Vector2(0, -22), 16.0, 0.0, TAU, 16, Color(0.62, 0.48, 0.91, 0.5), 1.4, true)
+		draw_arc(Vector2(0, -28), 14.0, 0.0, TAU, 16, Color(0.62, 0.48, 0.91, 0.5), 1.4, true)

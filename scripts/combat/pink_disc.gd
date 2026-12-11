@@ -1,6 +1,6 @@
 class_name PinkDisc
 extends Area2D
-## Flat pink frisbee. Elliptical orbit around Pebble; spin is on the face only.
+## Flat pink frisbee. Flies straight out, then widening loops. Spin is on the face only.
 
 static var _pool: Array[PinkDisc] = []
 static var _frames: Array[Texture2D] = []
@@ -17,12 +17,12 @@ const TRAIL_N := 8
 var _life: float = 2.2
 var _ang: float = 0.0
 var _spin: float = 4.2
-var _radius: float = 48.0
+var _radius: float = 24.0
 var _goal_r: float = 180.0
 var _dmg: float = 7.0
 var _pierce: int = 2
 var _spent: bool = true
-var _hit: Array[Node] = []
+var _hit_at: Dictionary = {}
 var _t: float = 0.0
 var _face_t: float = 0.0
 var _body: Sprite2D
@@ -34,6 +34,17 @@ var _add: CanvasItemMaterial
 var _opts: Dictionary = {}
 var _spin_bonus: float = 0.0
 var _last_hit: float = 0.0
+var _dir: Vector2 = Vector2.RIGHT
+var _phase: int = 0
+var _straight: float = 0.0
+var _straight_len: float = 88.0
+var _loop_center: Vector2 = Vector2.ZERO
+var _loop_ang: float = 0.0
+var _r_per_turn: float = 52.0
+var _hit_cd: float = 0.20
+var _speed: float = 260.0
+var _turns: float = 0.0
+var _path: PackedVector2Array = PackedVector2Array()
 
 
 static func launch(tree: SceneTree, origin: Vector2, ang: float, dmg: float, opts: Dictionary = {}) -> PinkDisc:
@@ -142,23 +153,42 @@ func _ready() -> void:
 
 func _activate(origin: Vector2, ang: float, dmg: float, opts: Dictionary) -> void:
 	_ang = ang
+	_dir = Vector2.from_angle(ang)
+	if _dir.length_squared() < 0.01:
+		_dir = Vector2.RIGHT
 	_spin = float(opts.get("spin", 4.2))
-	_goal_r = maxf(float(opts.get("radius", ORBIT_RX)), 120.0)
-	_radius = minf(48.0, _goal_r * 0.32)
+	_goal_r = maxf(float(opts.get("radius", ORBIT_RX)), 80.0)
+	_radius = 22.0
 	_life = float(opts.get("life", 2.2))
 	_dmg = dmg
-	_pierce = int(opts.get("pierce", 2))
+	_pierce = int(opts.get("pierce", 8))
 	_opts = opts.duplicate()
 	_spin_bonus = 0.0
 	_last_hit = 0.0
 	_spent = false
-	_hit.clear()
+	_hit_at.clear()
 	_t = 0.0
 	_face_t = 0.0
+	_phase = 0
+	_straight = 0.0
+	_straight_len = maxf(float(opts.get("straight", 88.0)), 36.0)
+	_loop_center = origin
+	_loop_ang = ang + PI * 0.5
+	var loops := maxf(float(opts.get("loops", 2.5)), 1.2)
+	_r_per_turn = maxf((_goal_r - 22.0) / loops, 24.0)
+	if opts.has("r_per_turn"):
+		_r_per_turn = maxf(float(opts.get("r_per_turn", _r_per_turn)), 24.0)
+	_hit_cd = maxf(float(opts.get("hit_cd", 0.20)), 0.08)
+	_speed = maxf(float(opts.get("speed", 260.0)), 80.0)
+	_turns = 0.0
+	_path = PackedVector2Array()
 	rotation = 0.0
 	global_position = origin
 	visible = true
 	modulate = Color(1, 1, 1, 1)
+	var scl := maxf(float(opts.get("bolt_scale", 1.0)), 0.5)
+	if _body:
+		_body.scale = Vector2(scl, scl)
 	if _trail:
 		_trail.clear_points()
 	if _smear:
@@ -173,39 +203,49 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	_life -= delta
 	_face_t += delta
-	_ang += _spin * delta
-	_radius = move_toward(_radius, _goal_r, delta * 220.0)
-	var wob := 1.0 + 0.05 * sin(_t * 5.5)
-	var rx := _radius * wob
-	var ry := rx * ORBIT_RATIO
-	var host := Game.player
-	var center := host.global_position if host and is_instance_valid(host) else global_position
-	if bool(_opts.get("breathe", false)):
-		var period := maxf(float(_opts.get("breathe_t", 3.0)), 0.4)
-		var u := 0.5 + 0.5 * sin(_t * TAU / period)
-		_goal_r = lerpf(float(_opts.get("breathe_lo", 140.0)), float(_opts.get("breathe_hi", 270.0)), u)
-	if bool(_opts.get("drift", false)) and host is CharacterBody2D:
-		var vel := (host as CharacterBody2D).velocity
-		if vel.length_squared() > 16.0:
-			center += vel.normalized() * float(_opts.get("drift_px", 60.0))
-	if bool(_opts.get("roam", false)):
-		var dens := Foes.densest_point(center, float(_opts.get("roam_px", 350.0)))
-		if dens.x < 900000.0:
-			center = center.lerp(dens, 0.35)
 	if bool(_opts.get("spin_up", false)) and _t - _last_hit > float(_opts.get("spin_reset", 1.5)):
 		_spin_bonus = 0.0
-	var c := cos(_ang)
-	var s := sin(_ang)
-	global_position = center + Vector2(c * rx, s * ry)
+	var prev := global_position
+	if _phase == 0:
+		global_position += _dir * _speed * delta
+		_straight += _speed * delta
+		if _straight >= _straight_len:
+			_phase = 1
+			_loop_center = global_position
+			_loop_ang = _dir.angle() + PI * 0.5
+			_radius = 22.0
+	else:
+		_loop_ang += _spin * delta
+		_turns += absf(_spin) * delta / TAU
+		var cap := _goal_r
+		if bool(_opts.get("breathe", false)):
+			var period := maxf(float(_opts.get("breathe_t", 3.0)), 0.4)
+			var u := 0.5 + 0.5 * sin(_t * TAU / period)
+			cap = lerpf(float(_opts.get("breathe_lo", 140.0)), float(_opts.get("breathe_hi", 270.0)), u)
+		var r := minf(22.0 + _turns * _r_per_turn, cap)
+		_radius = r
+		if bool(_opts.get("drift", false)) and Game.player is CharacterBody2D:
+			var vel := (Game.player as CharacterBody2D).velocity
+			if vel.length_squared() > 16.0:
+				_loop_center += vel.normalized() * float(_opts.get("drift_px", 60.0)) * delta * 1.6
+		if bool(_opts.get("roam", false)):
+			var dens := Foes.densest_point(_loop_center, float(_opts.get("roam_px", 350.0)))
+			if dens.x < 900000.0:
+				_loop_center = _loop_center.lerp(dens, clampf(0.55 * delta, 0.0, 0.2))
+		var wob := 1.0 + 0.04 * sin(_t * 5.5)
+		global_position = _loop_center + Vector2(cos(_loop_ang) * r * wob, sin(_loop_ang) * r * wob * ORBIT_RATIO)
 	rotation = 0.0
-	var tangent := Vector2(-rx * s, ry * c)
+	var tangent := global_position - prev
 	if tangent.length_squared() > 0.0001 and _body:
 		_body.rotation = tangent.angle()
 		if _glow:
 			_glow.rotation = _body.rotation
 			_glow.modulate.a = 0.32 + 0.12 * (0.5 + 0.5 * sin(_t * 7.0))
+	_path.append(global_position)
+	if _path.size() > TRAIL_N + 6:
+		_path.remove_at(0)
 	_paint_face()
-	_draw_ribbon(center, rx, ry)
+	_draw_ribbon(_loop_center, _radius, _radius * ORBIT_RATIO)
 	if _life <= 0.0:
 		_release()
 
@@ -217,15 +257,16 @@ func _paint_face() -> void:
 	_body.texture = _frames[i]
 
 
-func _draw_ribbon(center: Vector2, rx: float, ry: float) -> void:
+func _draw_ribbon(_center: Vector2, _rx: float, _ry: float) -> void:
 	if _trail == null:
 		return
 	_trail.clear_points()
 	if _smear:
 		_smear.clear_points()
-	for i in TRAIL_N:
-		var a := _ang - float(i) * 0.14
-		var p := center + Vector2(cos(a) * rx, sin(a) * ry) - global_position
+	var n := _path.size()
+	var start := maxi(n - TRAIL_N, 0)
+	for i in range(start, n):
+		var p := _path[i] - global_position
 		_trail.add_point(p)
 		if _smear:
 			_smear.add_point(p)
@@ -234,10 +275,15 @@ func _draw_ribbon(center: Vector2, rx: float, ry: float) -> void:
 		if not is_instance_valid(sp):
 			continue
 		var u := float(i + 1) / float(_sparkles.size() + 1)
-		var a := _ang - u * 0.7
-		sp.position = center + Vector2(cos(a) * rx, sin(a) * ry) - global_position
+		var idx := n - 1 - int(u * float(maxi(n - 1, 1)))
+		idx = clampi(idx, 0, maxi(n - 1, 0))
+		if n == 0:
+			sp.visible = false
+			continue
+		sp.visible = true
+		sp.position = _path[idx] - global_position
 		sp.modulate.a = 0.55 * (1.0 - u)
-		sp.rotation = a
+		sp.rotation = _body.rotation if _body else 0.0
 		sp.scale = Vector2(0.45 + (1.0 - u) * 0.25, 0.28)
 
 
@@ -246,11 +292,13 @@ func _on_body(body: Node) -> void:
 		return
 	if not body.is_in_group("enemies"):
 		return
-	if body in _hit:
-		return
 	if body.has_method("is_targetable") and not body.is_targetable():
 		return
-	_hit.append(body)
+	var hid := body.get_instance_id()
+	var last := float(_hit_at.get(hid, -999.0))
+	if _t - last < _hit_cd:
+		return
+	_hit_at[hid] = _t
 	_last_hit = _t
 	var dmg := _dmg
 	if bool(_opts.get("spin_up", false)):
@@ -269,9 +317,6 @@ func _on_body(body: Node) -> void:
 				g.global_position = g.global_position.move_toward(Game.player.global_position if Game.player else g.global_position, 40.0)
 	Vfx.disc_spark(global_position)
 	AudioMgr.play(&"disc_hit", 0.1, -12.0)
-	_pierce -= 1
-	if _pierce < 0:
-		_release()
 
 
 func _release() -> void:

@@ -228,29 +228,36 @@ func _tick_disc(delta: float) -> void:
 	if not Game.owns_weapon(&"disc"):
 		return
 	var st := _st(&"disc")
+	var origin := Game.weapon_origin(&"disc")
 	if st.has_flag(&"disc.boom") and _due("boom", st.param("boom_cd", 5.0), delta):
-		PinkDisc.launch(get_tree(), Game.player.global_position, randf() * TAU, st.damage * Game.buff_damage_mult(), {
-			"life": 1.4,
-			"radius": st.param("boom_px", 320.0),
+		var tgt := Foes.nearest(origin, 420.0)
+		var ang := origin.angle_to_point(tgt.global_position) if tgt else randf() * TAU
+		PinkDisc.launch(get_tree(), origin, ang, st.damage * Game.buff_damage_mult(), {
+			"life": st.arc_time + 0.8,
+			"radius": st.orbit_radius,
 			"spin": 6.0,
-			"pierce": 8,
+			"loops": st.param("loops", 2.5) + 1.5,
+			"straight": 120.0,
+			"speed": 300.0,
 		})
 	if st.has_flag(&"disc.star") and _due("star", st.param("star_cd", 6.0), delta):
 		var n := clampi(st.burst_count, 1, 6)
 		for i in n:
-			PinkDisc.launch(get_tree(), Game.player.global_position, TAU * float(i) / float(n), st.damage * Game.buff_damage_mult(), {
-				"life": st.param("star_t", 1.2),
+			PinkDisc.launch(get_tree(), origin, TAU * float(i) / float(n), st.damage * Game.buff_damage_mult(), {
+				"life": st.param("star_t", 1.2) + 0.8,
 				"radius": st.param("star_px", 300.0),
 				"spin": 7.0,
-				"pierce": 6,
+				"loops": st.param("loops", 2.5) + 1.0,
+				"straight": 70.0,
 			})
 	if st.has_flag(&"disc.outer") and _due("outer", 2.4, delta):
 		for i in int(st.param("outer_n", 2.0)):
-			PinkDisc.launch(get_tree(), Game.player.global_position, TAU * 0.5 * float(i), st.damage * st.param("outer_pct", 0.6) * Game.buff_damage_mult(), {
-				"life": 2.2,
+			PinkDisc.launch(get_tree(), origin, TAU * 0.5 * float(i), st.damage * st.param("outer_pct", 0.6) * Game.buff_damage_mult(), {
+				"life": st.arc_time + 0.4,
 				"radius": st.param("outer_rx", 310.0),
 				"spin": 3.2,
-				"pierce": 4,
+				"loops": st.param("loops", 2.5) + 1.0,
+				"straight": 100.0,
 			})
 
 

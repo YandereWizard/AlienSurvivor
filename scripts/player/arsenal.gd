@@ -791,37 +791,62 @@ func force_fire(id: StringName) -> void:
 	_tick_weapon(id, 0.0)
 
 
+func _disc_opts(st: WeaponRuntime, extra: Dictionary = {}) -> Dictionary:
+	var opts := {
+		"life": st.arc_time if st.arc_time > 0.4 else 2.2,
+		"pierce": st.pierce,
+		"radius": st.orbit_radius if st.orbit_radius > 40.0 else PinkDisc.ORBIT_RX,
+		"spin": 4.0 + (0.4 if Game.path_rank(&"disc", &"a") >= 2 else 0.0),
+		"loops": st.param("loops", 2.5),
+		"straight": st.param("straight", 88.0),
+		"hit_cd": st.param("hit_cd", 0.20),
+		"speed": st.projectile_speed if st.projectile_speed > 40.0 else 260.0,
+		"bolt_scale": st.bolt_scale,
+		"breathe": st.has_flag(&"disc.breathe"),
+		"breathe_lo": st.param("breathe_lo", 140.0),
+		"breathe_hi": st.param("breathe_hi", 270.0),
+		"breathe_t": st.param("breathe_t", 3.0),
+		"drift": st.has_flag(&"disc.drift"),
+		"drift_px": st.param("drift_px", 60.0),
+		"roam": st.has_flag(&"disc.roam"),
+		"roam_px": st.param("roam_px", 350.0),
+		"spin_up": st.has_flag(&"disc.spin"),
+		"spin_pct": st.param("spin_pct", 0.08),
+		"spin_cap": st.param("spin_cap", 0.40),
+		"bounce": st.has_flag(&"disc.bounce"),
+		"rim_knock": st.param("rim_knock", 60.0),
+		"vacuum": st.has_flag(&"disc.vacuum"),
+		"razor": st.has_flag(&"disc.razor"),
+		"crit": st.crit_chance,
+		"crit_mult": st.param("crit_mult", 2.5),
+	}
+	for k in extra.keys():
+		opts[k] = extra[k]
+	return opts
+
+
+func _disc_aim(origin: Vector2, st: WeaponRuntime) -> float:
+	var tgt := _nearest(origin, st.attack_range)
+	if tgt:
+		return origin.angle_to_point(tgt.global_position)
+	if Game.player is Pebble9 and (Game.player as Pebble9)._flip:
+		return PI
+	var vel := _pvel()
+	if vel.length_squared() > 16.0:
+		return vel.angle()
+	return 0.0
+
+
 func _fire_discs(st: WeaponRuntime, origin: Vector2, host: Node2D) -> void:
 	var n := clampi(st.burst_count, 1, 6)
 	AudioMgr.play(&"disc_throw", 0.08, -14.0)
 	_play_muzzle(&"disc", host, null, 1.0)
 	Vfx.muzzle_bloom(&"disc", origin)
 	var dmg := st.damage * Game.buff_damage_mult()
+	var base_ang := _disc_aim(origin, st)
 	for i in n:
-		var ang := _orbit_t * 0.7 + TAU * float(i) / float(n)
-		PinkDisc.launch(get_tree(), origin, ang, dmg, {
-			"life": st.arc_time if st.arc_time > 0.4 else 2.2,
-			"pierce": st.pierce,
-			"radius": st.orbit_radius if st.orbit_radius > 40.0 else PinkDisc.ORBIT_RX,
-			"spin": 4.0 + (0.4 if Game.path_rank(&"disc", &"a") >= 2 else 0.0),
-			"breathe": st.has_flag(&"disc.breathe"),
-			"breathe_lo": st.param("breathe_lo", 140.0),
-			"breathe_hi": st.param("breathe_hi", 270.0),
-			"breathe_t": st.param("breathe_t", 3.0),
-			"drift": st.has_flag(&"disc.drift"),
-			"drift_px": st.param("drift_px", 60.0),
-			"roam": st.has_flag(&"disc.roam"),
-			"roam_px": st.param("roam_px", 350.0),
-			"spin_up": st.has_flag(&"disc.spin"),
-			"spin_pct": st.param("spin_pct", 0.08),
-			"spin_cap": st.param("spin_cap", 0.40),
-			"bounce": st.has_flag(&"disc.bounce"),
-			"rim_knock": st.param("rim_knock", 60.0),
-			"vacuum": st.has_flag(&"disc.vacuum"),
-			"razor": st.has_flag(&"disc.razor"),
-			"crit": st.crit_chance,
-			"crit_mult": st.param("crit_mult", 2.5),
-		})
+		var spread := (float(i) - (float(n) - 1.0) * 0.5) * 0.22
+		PinkDisc.launch(get_tree(), origin, base_ang + spread, dmg, _disc_opts(st))
 
 
 func _cluster_point(from: Vector2, radius: float) -> Vector2:

@@ -432,6 +432,7 @@ func apply_offer(offer: Dictionary) -> void:
 		run_loadout[id] = e
 	if player and player.has_method("rebuild_arsenal"):
 		player.rebuild_arsenal()
+		player.call_deferred("rebuild_arsenal")
 
 
 func _crate_candidates() -> Array[StringName]:

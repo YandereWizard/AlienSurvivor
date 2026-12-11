@@ -22,6 +22,7 @@ const WALK_HEAD := [
 	Vector2(1, -1), Vector2(1, -2), Vector2(1, -1),
 	Vector2(-1, -1), Vector2(-1, -2), Vector2(-1, -1),
 ]
+const WALK_BOB := [0.0, 0.7, 0.0, 0.0, 0.7, 0.0]
 
 @onready var visual: Node2D = $Visual
 @onready var body: AnimatedSprite2D = $Visual/Body
@@ -64,7 +65,7 @@ func _ready() -> void:
 	visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	body.sprite_frames = FrameSheets.from_folder(FRAMES_DIR, {
 		"idle": [4, 6.0, "body_idle"],
-		"walk": [6, 12.0, "body_walk"],
+		"walk": [6, 14.0, "body_walk"],
 	})
 	body.play("idle")
 	FrameSheets.apply_feet(body, CANVAS, ANCHOR)
@@ -165,7 +166,7 @@ func _physics_process(delta: float) -> void:
 		velocity = velocity.move_toward(wish, accel * delta)
 	else:
 		velocity = velocity.move_toward(Vector2.ZERO, t.player_friction * delta)
-		if velocity.length() < 8.0:
+		if velocity.length() < 12.0:
 			velocity = Vector2.ZERO
 	move_and_slide()
 	_clamp_to_arena()
@@ -175,20 +176,25 @@ func _physics_process(delta: float) -> void:
 	_aura_t += delta
 	var walking := want
 	if walking and not _was_moving:
-		_squash = Vector2(1.18, 0.82)
+		_squash = Vector2(1.10, 0.92)
 		Vfx.dust(global_position + Vector2(0, 10), 3)
 	elif not walking and _was_moving:
-		_squash = Vector2(0.86, 1.16)
+		_squash = Vector2(0.94, 1.08)
 		Vfx.dust(global_position + Vector2(0, 10), 2)
 	_was_moving = walking
-	_squash = _squash.lerp(Vector2.ONE, 1.0 - exp(-18.0 * delta))
+	_squash = _squash.lerp(Vector2.ONE, 1.0 - exp(-22.0 * delta))
 	visual.scale = Vector2(ART_SCALE * _squash.x, ART_SCALE * _squash.y)
 
 	if walking:
-		_bob_t += delta * 14.0
+		_bob_t += delta * 16.0
 	else:
-		_bob_t = 0.0
-	var bob_y := sin(_bob_t) * 2.2 if walking else 0.0
+		_bob_t += delta * 5.0
+	var bob_y := 0.0
+	if walking and body.animation == "walk":
+		var fi := clampi(body.frame, 0, WALK_BOB.size() - 1)
+		bob_y = WALK_BOB[fi]
+	else:
+		bob_y = sin(_bob_t) * 0.35
 	visual.position = Vector2(0, bob_y)
 	var head_off := Vector2.ZERO
 	if walking and body.animation == "walk":

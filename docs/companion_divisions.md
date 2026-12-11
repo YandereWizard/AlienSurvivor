@@ -2,7 +2,7 @@
 
 Concept by Joanna (Phillip's wife). Extra-weapon companions are in.
 
-Companions are small cute three-eyed teardrop-headed aliens, about half Pebble's height. Pebble holds the **main** weapon (chosen on the title screen). Each of the **3 extra** weapons is shown by its own companion. Guns fire from the companion. Summon weapons (for example Saucer Shadow) show the companion on a radio instead of a gun.
+Companions are small cute three-eyed teardrop-headed aliens, about Pebble's shoulder height (~half his height). Pebble holds the **main** weapon (chosen on the title screen). Each of the **3 extra** weapons is shown by its own companion. Guns fire from the companion. Summon weapons (for example Saucer Shadow) show the companion on a radio instead of a gun.
 
 **Join rule:** companions are **not** present at run start. Each time the player picks an extra weapon (Weapon Crate), that weapon's companion alien beam-pops in, follows Pebble in a formation slot (up to 3), and auto-uses that weapon. The MAIN weapon stays on Pebble. Free main + up to 3 extras, 6-pick cap, and Epic bonus 7th pick are unchanged.
 
@@ -12,7 +12,7 @@ Division outfits: Support = teal utility vest + headset mic; Firepower = orange 
 
 Presentation: Support with Saucer Shadow or Probe Drone holds a chunky retro radio. Support with Goo/Cryo holds that gun's held sprite. Firepower holds its held sprite (Zapper, Grenade, Plasma). Psychic holds nothing — hand-to-forehead + violet aura when firing (Telekinesis, Probe Rain, Pink Disc).
 
-Companions are non-colliding, can't be hurt, idle-bob, and play a short use animation (radio talk / recoil / forehead glow). Extra weapons originate from the companion.
+Companions are non-colliding, can't be hurt, and use multi-frame sprites (idle breathing/blink, 6-frame walk, use/attack, beam-in pop). Use anims (radio talk / recoil / forehead glow) layer on top of walk. Extra weapons originate from the companion. Formation follow eases to a slot (left, right, behind-left) so a third buddy is never hidden under Pebble.
 
 ## Companion classes and permanent upgrades: foundation only
 
