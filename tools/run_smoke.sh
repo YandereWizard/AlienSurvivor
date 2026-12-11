@@ -138,6 +138,21 @@ if ! grep -q "CLASS_PERK PASS" "$CL_LOG"; then
   echo "CLASS_PERK FAIL (missing PASS line)"
   exit 1
 fi
+echo "Placeholder weapon nodes (every enabled node changes a stat)..."
+NE_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/node_effect_test.tscn >"$NE_LOG" 2>&1
+NE_RC=$?
+set -e
+cat "$NE_LOG"
+if [[ $NE_RC -ne 0 ]] || grep -E "SCRIPT ERROR|freed object|Trying to cast" "$NE_LOG"; then
+  echo "NODE_EFFECT FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "NODE_EFFECT PASS" "$NE_LOG"; then
+  echo "NODE_EFFECT FAIL (missing PASS line)"
+  exit 1
+fi
 echo "Boss bar layering + Cluck shockwave/eggs..."
 BF_LOG="$(mktemp)"
 set +e

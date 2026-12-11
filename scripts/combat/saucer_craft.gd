@@ -18,6 +18,12 @@ var _t: float = 0.0
 var _add: CanvasItemMaterial
 var _blink: float = 0.0
 var _cd_flash: float = 0.0
+var _heat: Dictionary = {}
+static var abducts: int = 0
+
+
+static func reset_abducts() -> void:
+	abducts = 0
 
 
 func _ready() -> void:
@@ -142,9 +148,9 @@ func _fire(st: WeaponRuntime, target: Node2D) -> void:
 	var half := _beam_w * 0.5
 	var foot := Vector2(global_position.x, _aim.y)
 	foot.x = lerpf(global_position.x, _aim.x, 0.85)
-	var dmg := st.damage * Game.buff_damage_mult()
+	var base_dmg := st.damage * Game.buff_damage_mult()
 	if st.has_flag(&"saucer.flash") and _beam_w > 80.0:
-		dmg *= st.param("flash_mult", 3.0)
+		base_dmg *= st.param("flash_mult", 3.0)
 	var hit_any := false
 	for n in get_tree().get_nodes_in_group("enemies"):
 		if n == null or not is_instance_valid(n):
@@ -159,6 +165,12 @@ func _fire(st: WeaponRuntime, target: Node2D) -> void:
 			if at.distance_squared_to(foot) > (half + 14.0) * (half + 14.0):
 				continue
 		hit_any = true
+		var dmg := base_dmg
+		if st.has_flag(&"saucer.heat"):
+			var iid := n.get_instance_id()
+			var stacks := int(_heat.get(iid, 0)) + 1
+			_heat[iid] = stacks
+			dmg *= minf(1.0 + float(stacks - 1) * st.param("heat_pct", 0.1), st.param("heat_cap", 2.0))
 		var lethal := false
 		var hpv: Variant = n.get("hp")
 		if (typeof(hpv) == TYPE_FLOAT or typeof(hpv) == TYPE_INT) and float(hpv) <= dmg + 0.01 and not n.is_in_group("boss"):
@@ -184,21 +196,59 @@ func _fire(st: WeaponRuntime, target: Node2D) -> void:
 func _abduct(n: Node, st: WeaponRuntime) -> void:
 	if not is_instance_valid(n):
 		return
+	var at: Vector2 = global_position
+	if n is Node2D:
+		at = (n as Node2D).global_position
 	if n.has_method("abduct"):
 		n.abduct()
 	elif n.has_method("take_hit"):
 		n.take_hit(9999.0, global_position, false, &"electric", {})
 	Vfx.sparks(global_position, 4)
 	AudioMgr.play(&"beam", 0.08, -10.0)
+	abducts += 1
+	if st.has_flag(&"saucer.cargo"):
+		var every := maxi(1, int(st.param("cargo_n", 8.0)))
+		if abducts % every == 0:
+			_drop_cow(at, st)
+	if st.has_flag(&"saucer.buff"):
+		Game.grant_abduct_buff(st.param("buff_t", 6.0))
 	if st.abduct_chance >= 0.28:
 		if randf() < 0.5:
 			var kinds: Array[StringName] = [&"speed", &"damage", &"rapid", &"double_xp"]
-			var at: Vector2 = global_position
-			if is_instance_valid(n) and n is Node2D:
-				at = (n as Node2D).global_position
 			BuffPickup.spawn(get_tree(), at, kinds[randi() % kinds.size()])
 		else:
 			XpGem.spawn(get_tree(), global_position + Vector2(0, 20), 8.0)
+
+
+func _drop_cow(at: Vector2, st: WeaponRuntime) -> void:
+	var spr := Sprite2D.new()
+	spr.centered = true
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.z_index = 16
+	var path := "res://art/vfx/cow_poof.png"
+	if ResourceLoader.exists("res://art/characters/cow/walk_00.png"):
+		path = "res://art/characters/cow/walk_00.png"
+	if ResourceLoader.exists(path):
+		spr.texture = load(path) as Texture2D
+	spr.scale = Vector2(0.55, 0.55)
+	var parent := get_tree().get_first_node_in_group("entity_layer")
+	if parent == null:
+		parent = get_parent()
+	parent.add_child(spr)
+	spr.global_position = at + Vector2(0, -90)
+	spr.add_to_group("saucer_cow")
+	var tw := spr.create_tween()
+	tw.tween_property(spr, "global_position", at, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		if not is_instance_valid(spr):
+			return
+		var r := st.param("cargo_px", 120.0)
+		var dmg := st.param("cargo_dmg", 80.0)
+		Foes.splash(spr.global_position, r, dmg, spr.global_position, &"cooked", {"stun": true, "stun_time": st.param("cargo_stun", 0.6)})
+		Vfx.explosion(spr.global_position, 1.1, Color(0.85, 0.7, 0.4))
+		AudioMgr.play(&"grenade_thump", 0.06, -6.0)
+		spr.queue_free()
+	)
 
 
 func _drop_scorch(at: Vector2, st: WeaponRuntime) -> void:

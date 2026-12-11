@@ -114,6 +114,7 @@ var last_round: Dictionary = {}
 var run_xp_earned: float = 0.0
 var bosses_downed: int = 0
 var active_buffs: Dictionary = {} ## StringName -> remaining seconds
+var abduct_buffs: Dictionary = {} ## "spd"|"atk"|"pick" stacks + "_t" timers, max 3
 var _magnet_chime: int = 0
 var ufo_active: bool = false
 var active_boss_name: String = ""
@@ -217,6 +218,8 @@ func start_run(level_id: StringName = &"") -> void:
 	run_loadout = {run_main: WeaponCatalog.blank_entry(run_main)}
 	run_class_ranks = Meta.seed_run_class_ranks() if Meta.has_method("seed_run_class_ranks") else {}
 	overclock_left = 0.0
+	abduct_buffs.clear()
+	SaucerCraft.reset_abducts()
 	run_seed = randi()
 	offers_seen = 0
 	run_xp = 0.0
@@ -294,12 +297,57 @@ func buff_left(id: StringName) -> float:
 
 func clear_buffs() -> void:
 	active_buffs.clear()
+	abduct_buffs.clear()
 	_magnet_chime = 0
 	buffs_changed.emit()
 
 
+func grant_abduct_buff(seconds: float) -> StringName:
+	var kinds: Array[StringName] = [&"spd", &"atk", &"pick"]
+	var k: StringName = kinds[randi() % kinds.size()]
+	abduct_buffs[k] = mini(int(abduct_buffs.get(k, 0)) + 1, 3)
+	abduct_buffs[String(k) + "_t"] = seconds
+	buffs_changed.emit()
+	return k
+
+
+func abduct_buff_stacks(kind: StringName) -> int:
+	if float(abduct_buffs.get(String(kind) + "_t", 0.0)) <= 0.0:
+		return 0
+	return int(abduct_buffs.get(kind, 0))
+
+
+func remaining_hp_frac(n: Node) -> float:
+	if n == null or not is_instance_valid(n):
+		return 1.0
+	var hp := 0.0
+	var mx := 0.0
+	var hpv: Variant = n.get("hp")
+	var mxv: Variant = n.get("max_hp")
+	if typeof(hpv) == TYPE_FLOAT or typeof(hpv) == TYPE_INT:
+		hp = float(hpv)
+	if typeof(mxv) == TYPE_FLOAT or typeof(mxv) == TYPE_INT:
+		mx = float(mxv)
+	if "bars" in n and "hp_per_bar" in n and "bar_index" in n:
+		var bars := int(n.get("bars"))
+		var per := float(n.get("hp_per_bar"))
+		var idx := int(n.get("bar_index"))
+		if bars > 0 and per > 0.0:
+			var remain := float(maxi(bars - 1 - idx, 0)) * per + hp
+			var total := float(bars) * per
+			if total > 0.0:
+				return remain / total
+	if mx <= 0.0 and "hp_per_bar" in n:
+		mx = float(n.hp_per_bar)
+	if mx <= 0.0:
+		return 1.0
+	return hp / mx
+
+
 func buff_speed_mult() -> float:
-	return 1.55 if has_buff(&"speed") else 1.0
+	var m := 1.55 if has_buff(&"speed") else 1.0
+	m *= 1.0 + 0.10 * float(abduct_buff_stacks(&"spd"))
+	return m
 
 
 func buff_damage_mult() -> float:
@@ -307,21 +355,33 @@ func buff_damage_mult() -> float:
 
 
 func buff_fire_mult() -> float:
-	return 1.85 if has_buff(&"rapid") else 1.0
+	var m := 1.85 if has_buff(&"rapid") else 1.0
+	m *= 1.0 + 0.08 * float(abduct_buff_stacks(&"atk"))
+	return m
 
 
 func _tick_buffs(delta: float) -> void:
-	if active_buffs.is_empty():
-		return
 	var changed := false
-	var keys: Array = active_buffs.keys()
-	for k in keys:
-		var left := float(active_buffs[k]) - delta
+	if not active_buffs.is_empty():
+		var keys: Array = active_buffs.keys()
+		for k in keys:
+			var left := float(active_buffs[k]) - delta
+			if left <= 0.0:
+				active_buffs.erase(k)
+				changed = true
+			else:
+				active_buffs[k] = left
+	for kind in [&"spd", &"atk", &"pick"]:
+		var tk := String(kind) + "_t"
+		if not abduct_buffs.has(tk):
+			continue
+		var left := float(abduct_buffs[tk]) - delta
 		if left <= 0.0:
-			active_buffs.erase(k)
+			abduct_buffs.erase(tk)
+			abduct_buffs.erase(kind)
 			changed = true
 		else:
-			active_buffs[k] = left
+			abduct_buffs[tk] = left
 	if changed:
 		buffs_changed.emit()
 
@@ -418,7 +478,13 @@ func scrap_magnet_mult() -> float:
 
 
 func pickup_radius() -> float:
-	return Tuning.data.pickup_radius * Meta.pickup_mult() * scrap_magnet_mult()
+	var r := Tuning.data.pickup_radius * Meta.pickup_mult() * scrap_magnet_mult()
+	if owns_weapon(&"disc"):
+		var st := WeaponCatalog.resolve(&"disc")
+		if st.has_flag(&"disc.vacuum"):
+			r *= 1.0 + st.param("vac_pickup", 0.1)
+	r *= 1.0 + 0.15 * abduct_buff_stacks(&"pick")
+	return r
 
 
 func plating_bonus() -> int:
@@ -436,17 +502,7 @@ func outgoing_hit(n: Node, dmg: float, status: Dictionary) -> float:
 	if not has_companion_division(div):
 		return dmg
 	if div == &"firepower" and class_perk_rank(&"executioner") >= 1:
-		var hp := 0.0
-		var mx := 0.0
-		var hpv: Variant = n.get("hp")
-		var mxv: Variant = n.get("max_hp")
-		if typeof(hpv) == TYPE_FLOAT or typeof(hpv) == TYPE_INT:
-			hp = float(hpv)
-		if typeof(mxv) == TYPE_FLOAT or typeof(mxv) == TYPE_INT:
-			mx = float(mxv)
-		if mx <= 0.0 and "hp_per_bar" in n:
-			mx = float(n.hp_per_bar)
-		if mx > 0.0 and hp / mx <= 0.25:
+		if remaining_hp_frac(n) <= 0.25:
 			dmg *= 1.2 if Foes.is_boss(n) else 1.5
 	if div == &"psychic" and class_perk_rank(&"mind_spike") >= 1 and n.has_method("apply_slow"):
 		n.apply_slow(0.80, 1.0)

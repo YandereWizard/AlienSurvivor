@@ -96,9 +96,42 @@ static func in_radius(at: Vector2, radius: float) -> Array[Node2D]:
 	return out
 
 
+static func seed_status(n: Node, status: Dictionary) -> void:
+	if n == null or not is_instance_valid(n) or status.is_empty():
+		return
+	var dps := float(status.get("frostbite_dps", 0.0))
+	if dps > 0.0:
+		var left := float(status.get("frostbite_t", 3.0))
+		if n.has_meta("frostbite_left"):
+			left = maxf(float(n.get_meta("frostbite_left")), left)
+		n.set_meta("frostbite_dps", dps)
+		n.set_meta("frostbite_left", left)
+		if not n.has_meta("frostbite_acc"):
+			n.set_meta("frostbite_acc", 0.0)
+
+
+static func tick_dots(delta: float) -> void:
+	for n in living():
+		if not n.has_meta("frostbite_left"):
+			continue
+		var left := float(n.get_meta("frostbite_left")) - delta
+		if left <= 0.0:
+			n.remove_meta("frostbite_left")
+			continue
+		n.set_meta("frostbite_left", left)
+		var acc := float(n.get_meta("frostbite_acc", 0.0)) + delta
+		if acc >= 0.25:
+			acc -= 0.25
+			var dps := float(n.get_meta("frostbite_dps", 0.0))
+			if dps > 0.0 and n.has_method("take_hit"):
+				n.take_hit(dps * 0.25, n.global_position, true, &"ice", {})
+		n.set_meta("frostbite_acc", acc)
+
+
 static func hit(n: Node, dmg: float, from: Vector2, effect: StringName = &"cooked", status: Dictionary = {}) -> void:
 	if not is_instance_valid(n):
 		return
+	seed_status(n, status)
 	if n.has_method("take_hit"):
 		n.take_hit(dmg, from, true, effect, status)
 

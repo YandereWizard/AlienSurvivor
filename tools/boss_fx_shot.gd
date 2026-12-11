@@ -62,6 +62,14 @@ func _go() -> void:
 	wave.queue_redraw()
 	await RenderingServer.frame_post_draw
 	_save("boss_shockwave")
+	wave.queue_free()
+	var dust := BossShockwave.spawn(get_tree(), Vector2.ZERO, {"kind": &"dust"})
+	dust.radius = 110.0
+	dust.speed = 0.0
+	await get_tree().process_frame
+	dust.queue_redraw()
+	await RenderingServer.frame_post_draw
+	_save("boss_shockwave_dust")
 	print("BOSS_FX SHOT DONE")
 	get_tree().quit(0)
 

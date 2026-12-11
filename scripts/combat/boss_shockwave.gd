@@ -8,6 +8,8 @@ const SPEED := 210.0
 const PLAYER_R := 14.0
 const RING := Color(0.55, 0.95, 1.0, 0.92)
 const RING_INNER := Color(0.95, 1.0, 1.0, 0.55)
+const DUST := Color(0.78, 0.58, 0.32, 0.94)
+const DUST_INNER := Color(0.95, 0.82, 0.52, 0.62)
 
 var radius: float = 18.0
 var max_radius: float = MAX_R
@@ -15,9 +17,13 @@ var thick: float = THICK
 var speed: float = SPEED
 var hit_once: bool = false
 var damage: float = 1.0
+var kind: StringName = &"ice"
+var ring_color: Color = RING
+var ring_inner: Color = RING_INNER
+var glow_color: Color = Color(0.45, 0.85, 1.0, 1)
 
 
-static func spawn(tree: SceneTree, at: Vector2) -> BossShockwave:
+static func spawn(tree: SceneTree, at: Vector2, opts: Dictionary = {}) -> BossShockwave:
 	var w := BossShockwave.new()
 	var parent := tree.get_first_node_in_group("projectile_layer")
 	if parent == null:
@@ -26,6 +32,11 @@ static func spawn(tree: SceneTree, at: Vector2) -> BossShockwave:
 		parent = tree.current_scene
 	parent.add_child(w)
 	w.global_position = at
+	w.kind = opts.get("kind", &"ice")
+	if w.kind == &"dust":
+		w.ring_color = DUST
+		w.ring_inner = DUST_INNER
+		w.glow_color = Color(0.55, 0.38, 0.16, 1)
 	return w
 
 
@@ -73,7 +84,7 @@ func _draw() -> void:
 	var a := 0.95 * (1.0 - u * u)
 	var outer := radius + thick * 0.5
 	var inner := maxf(radius - thick * 0.5, 2.0)
-	draw_arc(Vector2.ZERO, outer, 0.0, TAU, 64, Color(RING.r, RING.g, RING.b, a), 3.2, true)
-	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 56, Color(RING_INNER.r, RING_INNER.g, RING_INNER.b, a * 0.85), thick, true)
-	draw_arc(Vector2.ZERO, inner, 0.0, TAU, 48, Color(0.75, 1.0, 1.0, a * 0.55), 2.0, true)
-	draw_arc(Vector2.ZERO, outer + 6.0, 0.0, TAU, 40, Color(0.45, 0.85, 1.0, a * 0.28), 1.4, true)
+	draw_arc(Vector2.ZERO, outer, 0.0, TAU, 64, Color(ring_color.r, ring_color.g, ring_color.b, a), 3.2, true)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 56, Color(ring_inner.r, ring_inner.g, ring_inner.b, a * 0.85), thick, true)
+	draw_arc(Vector2.ZERO, inner, 0.0, TAU, 48, Color(ring_inner.r, ring_inner.g, ring_inner.b, a * 0.55), 2.0, true)
+	draw_arc(Vector2.ZERO, outer + 6.0, 0.0, TAU, 40, Color(glow_color.r, glow_color.g, glow_color.b, a * 0.28), 1.4, true)

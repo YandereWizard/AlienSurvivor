@@ -31,6 +31,7 @@ func _go() -> void:
 	_check_bars(errors)
 	await _check_shockwave(errors, entities)
 	_check_eggs(errors, world)
+	_check_betsy(errors, world)
 
 	if errors.is_empty():
 		print("BOSS_FX PASS")
@@ -151,6 +152,43 @@ func _check_eggs(errors: PackedStringArray, world: Node2D) -> void:
 		spread = spread and pts[pts.size() - 2].distance_to(pts[pts.size() - 3]) > 8.0
 	_ok(errors, spread, "triple lay spreads eggs around Cluck")
 	hen.queue_free()
+
+
+func _check_betsy(errors: PackedStringArray, world: Node2D) -> void:
+	Game.current_level = LevelCatalog.get_data(&"level_1")
+	var betsy := (load("res://scenes/entities/tractor_boss.tscn") as PackedScene).instantiate() as TractorBoss
+	world.add_child(betsy)
+	betsy.global_position = Vector2(80, 0)
+	betsy.bar_index = 0
+	_ok(errors, not betsy.is_enraged(), "Betsy bar 0 is not enraged")
+	_ok(errors, is_equal_approx(betsy.telegraph_time(), Tuning.data.boss_telegraph), "bar 0 telegraph is the base windup")
+	_ok(errors, is_equal_approx(betsy.charge_mult(), 1.0), "bar 0 charge is 1.0×")
+	_ok(errors, betsy.salvo_count() == 1, "bar 0 spit/summon is 1")
+	var before := _live_waves()
+	betsy._begin_skid()
+	_ok(errors, _live_waves() == before + 1, "charge stop/skid emits a dust shockwave")
+	var dust: BossShockwave = null
+	for n in get_tree().get_nodes_in_group("boss_shockwave"):
+		if is_instance_valid(n) and n is BossShockwave and not n.is_queued_for_deletion():
+			dust = n as BossShockwave
+	_ok(errors, dust != null and dust.kind == &"dust", "Betsy ring is the dust tint")
+	betsy.bar_index = 1
+	_ok(errors, betsy.is_enraged(), "after bar 1 Betsy is permanently enraged")
+	_ok(errors, is_equal_approx(betsy.telegraph_time(), 0.65), "enraged telegraph is 0.65s")
+	_ok(errors, is_equal_approx(betsy.charge_mult(), 1.25), "enraged charge is 1.25×")
+	_ok(errors, betsy.salvo_count() == 3, "enraged spit/summon is 3")
+	betsy._begin_rev()
+	_ok(errors, betsy._double, "enraged rev always queues a double charge")
+	_ok(errors, is_equal_approx(betsy._windup, 0.65), "enraged rev uses the short telegraph")
+	betsy.queue_free()
+
+
+func _live_waves() -> int:
+	var n := 0
+	for e in get_tree().get_nodes_in_group("boss_shockwave"):
+		if is_instance_valid(e) and not e.is_queued_for_deletion():
+			n += 1
+	return n
 
 
 func _live_eggs() -> int:

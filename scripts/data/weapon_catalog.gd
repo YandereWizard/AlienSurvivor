@@ -232,6 +232,26 @@ static func _apply_epic(id: StringName, rt: WeaponRuntime) -> void:
 	_apply_stat_dict(rt, e.stats)
 
 
+static func fingerprint(rt: WeaponRuntime) -> String:
+	var bits: PackedStringArray = []
+	for f in FIELD_NUM:
+		bits.append("%s=%.5f" % [f, float(rt.get(f))])
+	for f in FIELD_INT:
+		bits.append("%s=%d" % [f, int(rt.get(f))])
+	for f in FIELD_BOOL:
+		bits.append("%s=%s" % [f, str(bool(rt.get(f)))])
+	var fk: Array = rt.flags.keys()
+	fk.sort()
+	for k in fk:
+		if bool(rt.flags[k]):
+			bits.append("flag:%s" % String(k))
+	var pk: Array = rt.params.keys()
+	pk.sort()
+	for k in pk:
+		bits.append("p:%s=%s" % [String(k), str(rt.params[k])])
+	return ",".join(bits)
+
+
 static func _scale_for_slot(id: StringName, rt: WeaponRuntime) -> void:
 	var d := get_data(id)
 	if d == null or Tuning.data == null:

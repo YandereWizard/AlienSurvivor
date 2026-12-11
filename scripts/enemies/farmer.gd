@@ -349,6 +349,7 @@ func apply_slow(remain: float, duration: float, vuln: float = 1.0) -> void:
 func take_hit(amount: float, from: Vector2, chained: bool = false, effect: StringName = &"cooked", status: Dictionary = {}) -> void:
 	if _dying or not _targetable:
 		return
+	Foes.seed_status(self, status)
 	amount = Game.outgoing_hit(self, amount, status)
 	var t := Tuning.data
 	_pending_effect = effect

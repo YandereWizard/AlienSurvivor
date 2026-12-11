@@ -239,7 +239,7 @@ func _push(n: Node, at: Vector2, force: float) -> void:
 		dir = Vector2.RIGHT.rotated(randf() * TAU)
 	else:
 		dir = dir.normalized()
-	Knock.apply(n, dir * force)
+	Knock.apply(n, dir * force, float(_opts.get("collide_dmg", 0.0)))
 
 
 func _release() -> void:

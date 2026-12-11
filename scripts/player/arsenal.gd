@@ -42,7 +42,7 @@ var _orbit_t: float = 0.0
 var _mist: Array[Sprite2D] = []
 var _motes: Array[Sprite2D] = []
 var _add_mat: CanvasItemMaterial
-var _rain_sat: Sprite2D
+var _rain_sats: Array[Sprite2D] = []
 var _saucers: Array[SaucerCraft] = []
 var _tk: TelekinesisGun
 var _shots: Dictionary = {}
@@ -548,6 +548,9 @@ func _fire_probe_burst(drone: Node2D, st: WeaponRuntime) -> void:
 			dd *= st.param("rail_mult", 3.5)
 			shot["pierce"] = 12
 			shot["scale"] = 1.15
+		if st.has_flag(&"probe.splinter"):
+			shot["splinter"] = true
+			shot["splinter_pct"] = st.param("splinter_pct", 0.5)
 		Bolt.spawn(get_tree(), origin, null, dd, spd, shot)
 
 
@@ -589,6 +592,7 @@ func _fire_grenades(st: WeaponRuntime, origin: Vector2, land: Vector2, host: Nod
 		"chain_pct": st.param("chain_pct", 0.4),
 		"chain_px": st.param("chain_px", 60.0),
 		"chain_left": st.param("chain_cap", 3.0),
+		"collide_dmg": st.param("collide_dmg", 10.0) if st.has_flag(&"grenade.concussive") else 0.0,
 	}
 	for i in n:
 		var dest := land
@@ -640,20 +644,37 @@ func _fire_goo(st: WeaponRuntime, origin: Vector2, land: Vector2, host: Node2D) 
 	for i in n:
 		var dest := land
 		if n > 1:
-			var side := float(i) - float(n - 1) * 0.5
 			var along := land - origin
 			if along.length_squared() < 16.0:
 				along = Vector2.RIGHT * 80.0
-			var perp := Vector2(-along.y, along.x).normalized()
-			dest = land + perp * side * 38.0 + along.normalized() * side * 6.0
+			var dist := along.length()
+			var ang := along.angle()
+			var side := float(i) - float(n - 1) * 0.5
+			if st.has_flag(&"goo.fan"):
+				var spread := deg_to_rad(st.param("spread_deg", 25.0))
+				var u := 0.0 if n <= 1 else float(i) / float(n - 1) - 0.5
+				dest = origin + Vector2.from_angle(ang + u * spread) * dist
+			else:
+				var perp := Vector2(-along.y, along.x).normalized()
+				dest = land + perp * side * 38.0 + along.normalized() * side * 6.0
 			opts = opts.duplicate()
 			opts["arc"] = 0.4 + side * 0.03
 		GooBlob.launch(get_tree(), origin, dest, dmg, opts)
 
 
 func _fire_rain(st: WeaponRuntime) -> void:
+	var origins: Array[Vector2] = []
+	for sat in _rain_sats:
+		if sat and is_instance_valid(sat) and sat.visible:
+			origins.append(sat.global_position)
+	if origins.is_empty():
+		origins.append(global_position)
+	for origin in origins:
+		_fire_rain_from(st, origin)
+
+
+func _fire_rain_from(st: WeaponRuntime, origin: Vector2) -> void:
 	var n := clampi(st.dart_count, 1, 6)
-	var origin := _rain_sat.global_position if _rain_sat else global_position
 	var used: Array[Node2D] = []
 	var dmg := st.damage * Game.buff_damage_mult()
 	for i in n:
@@ -709,45 +730,63 @@ func _fire_rain(st: WeaponRuntime) -> void:
 		})
 
 
+func _make_rain_sat() -> Sprite2D:
+	var sat := Sprite2D.new()
+	if ResourceLoader.exists("res://art/weapons/probe_rain/sat.png"):
+		sat.texture = load("res://art/weapons/probe_rain/sat.png") as Texture2D
+	sat.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sat.z_index = 7
+	sat.centered = true
+	sat.scale = Vector2(0.95, 0.95)
+	var glow := Sprite2D.new()
+	glow.name = "Glow"
+	glow.texture = sat.texture
+	glow.material = _add_mat
+	glow.modulate = Color(0.4, 0.85, 1.0, 0.35)
+	glow.scale = Vector2(1.12, 1.12)
+	glow.z_index = -1
+	sat.add_child(glow)
+	add_child(sat)
+	return sat
+
+
 func _sync_rain() -> void:
-	var want := Game.owns_weapon(&"probe_rain")
-	if not want:
-		if _rain_sat:
-			_rain_sat.visible = false
-		return
-	if _rain_sat == null:
-		_rain_sat = Sprite2D.new()
-		if ResourceLoader.exists("res://art/weapons/probe_rain/sat.png"):
-			_rain_sat.texture = load("res://art/weapons/probe_rain/sat.png") as Texture2D
-		_rain_sat.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_rain_sat.z_index = 7
-		_rain_sat.centered = true
-		_rain_sat.scale = Vector2(0.95, 0.95)
-		var glow := Sprite2D.new()
-		glow.name = "Glow"
-		glow.texture = _rain_sat.texture
-		glow.material = _add_mat
-		glow.modulate = Color(0.4, 0.85, 1.0, 0.35)
-		glow.scale = Vector2(1.12, 1.12)
-		glow.z_index = -1
-		_rain_sat.add_child(glow)
-		add_child(_rain_sat)
-	_rain_sat.visible = true
-	_cd[&"probe_rain"] = 0.0
+	var want := 0
+	if Game.owns_weapon(&"probe_rain"):
+		want = maxi(1, int(WeaponCatalog.resolve(&"probe_rain").param("sats", 1.0)))
+	while _rain_sats.size() < want:
+		_rain_sats.append(_make_rain_sat())
+	while _rain_sats.size() > want:
+		var extra: Sprite2D = _rain_sats.pop_back()
+		if extra:
+			extra.queue_free()
+	for sat in _rain_sats:
+		if sat:
+			sat.visible = want > 0
+	if want > 0:
+		_cd[&"probe_rain"] = 0.0
 
 
 func _place_rain(_delta: float) -> void:
-	if _rain_sat == null or not _rain_sat.visible:
+	if _rain_sats.is_empty():
 		return
+	var offsets: Array[Vector2] = [Vector2(22.0, -46.0), Vector2(-22.0, -46.0), Vector2(0.0, -58.0)]
 	var bob := sin(_orbit_t * 2.6) * 3.0
-	if Game.has_companion_for(&"probe_rain"):
-		_rain_sat.global_position = Game.weapon_origin(&"probe_rain") + Vector2(0, -22.0 + bob)
-	else:
-		_rain_sat.position = Vector2(22.0, -46.0 + bob)
-	_rain_sat.rotation = sin(_orbit_t * 1.4) * 0.08
-	var glow := _rain_sat.get_node_or_null("Glow") as Sprite2D
-	if glow:
-		glow.modulate.a = 0.28 + 0.22 * (0.5 + 0.5 * sin(_orbit_t * 5.0))
+	var origin := Game.weapon_origin(&"probe_rain") if Game.has_companion_for(&"probe_rain") else global_position
+	var companion := Game.has_companion_for(&"probe_rain")
+	for i in _rain_sats.size():
+		var sat := _rain_sats[i]
+		if sat == null or not is_instance_valid(sat) or not sat.visible:
+			continue
+		var off: Vector2 = offsets[i % offsets.size()]
+		if companion:
+			sat.global_position = origin + Vector2(off.x * 0.55, -22.0 + bob + off.y * 0.15)
+		else:
+			sat.position = off + Vector2(0, bob)
+		sat.rotation = sin(_orbit_t * 1.4 + float(i)) * 0.08
+		var glow := sat.get_node_or_null("Glow") as Sprite2D
+		if glow:
+			glow.modulate.a = 0.28 + 0.22 * (0.5 + 0.5 * sin(_orbit_t * 5.0 + float(i)))
 
 
 func _sync_saucers() -> void:
@@ -917,6 +956,9 @@ func _status(id: StringName, st: WeaponRuntime) -> Dictionary:
 	if id == &"cryo":
 		s["freeze"] = randf() < st.freeze_chance
 		s["slow"] = 2.0
+		if st.has_flag(&"cryo.bite"):
+			s["frostbite_dps"] = st.param("frostbite_dps", 3.0)
+			s["frostbite_t"] = st.param("frostbite_t", 3.0)
 	if id == &"probe" and st.has_flag(&"probe.tag"):
 		s["mark"] = randf() < st.mark_chance
 	return WeaponCatalog.class_status(id, st, s)

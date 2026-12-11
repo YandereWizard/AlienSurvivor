@@ -232,7 +232,7 @@ func _physics_process(delta: float) -> void:
 			if _phase_t <= 0.0:
 				_begin_charge()
 		Phase.CHARGE:
-			velocity = _dir * _charge_speed * _rage
+			velocity = _dir * _charge_speed * _rage * charge_mult()
 			if body.animation != "charge":
 				body.play("charge")
 			_plow()
@@ -292,9 +292,31 @@ func _face_dir() -> void:
 	lane.rotation = _dir.angle()
 
 
+func is_enraged() -> bool:
+	## After the first bar is gone, Ol' Betsy stays escalated for the rest of the fight.
+	return bar_index >= 1
+
+
+func telegraph_time() -> float:
+	## Enraged telegraph is shorter (0.65s) but still a readable lane + glyph.
+	if is_enraged():
+		return 0.65
+	return Tuning.data.boss_telegraph if Tuning.data else 1.0
+
+
+func charge_mult() -> float:
+	## Enraged charges are 1.25× faster (on top of existing _rage).
+	return 1.25 if is_enraged() else 1.0
+
+
+func salvo_count() -> int:
+	## Spit / summon: 1 before bar 1, 3 after.
+	return 3 if is_enraged() else 1
+
+
 func _begin_rev() -> void:
 	phase = Phase.REV
-	_windup = Tuning.data.boss_telegraph if Tuning.data else 1.0
+	_windup = telegraph_time()
 	_phase_t = _windup
 	var player := Game.player
 	if player:
@@ -308,7 +330,8 @@ func _begin_rev() -> void:
 	AudioMgr.play(&"boss_telegraph", 0.0, -4.0)
 	AudioMgr.duck(0.5, 0.9)
 	_cycle += 1
-	if hp / maxf(hp_per_bar, 1.0) < 0.45 or bar_index >= 1:
+	## After bar 1: always a double charge. Before that, only when the current bar is <45%.
+	if is_enraged() or hp / maxf(hp_per_bar, 1.0) < 0.45:
 		_double = true
 
 
@@ -451,6 +474,7 @@ func _begin_skid() -> void:
 	_phase_t = 0.4
 	velocity *= 0.55
 	body.play("skid")
+	BossShockwave.spawn(get_tree(), global_position, {"kind": &"dust"})
 
 
 func _begin_spit() -> void:
@@ -458,8 +482,10 @@ func _begin_spit() -> void:
 	_phase_t = 0.55
 	var player := Game.player
 	var base := (player.global_position - global_position).normalized() if player else _dir
-	for i in 3:
-		var d := base.rotated((i - 1) * 0.22)
+	var n := salvo_count()
+	for i in n:
+		var spread := 0.0 if n <= 1 else (float(i) - float(n - 1) * 0.5) * 0.22
+		var d := base.rotated(spread)
 		EnemyShot.spawn(get_tree(), global_position + d * 36.0, d, 140.0, {"kind": &"hay", "life": 1.6, "scale": 1.4})
 	AudioMgr.play(&"gun_boing", 0.08, -6.0)
 
@@ -469,7 +495,7 @@ func _begin_summon() -> void:
 	_phase_t = 0.6
 	var spawner := get_tree().get_first_node_in_group("wave_spawner") as WaveSpawner
 	if spawner:
-		for i in 3:
+		for i in salvo_count():
 			spawner.spawn_one()
 	AudioMgr.play(&"farmer_grunt", 0.08, -4.0)
 

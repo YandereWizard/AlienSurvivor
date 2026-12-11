@@ -16,6 +16,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if Game.ufo_active or Game.live_player() == null or Game.is_dead or get_tree().paused:
 		return
+	Foes.tick_dots(delta)
 	_tick_zapper(delta)
 	_tick_probe(delta)
 	_tick_grenade(delta)
@@ -316,6 +317,8 @@ func _tick_saucer(delta: float) -> void:
 	if not Game.owns_weapon(&"saucer"):
 		return
 	var st := _st(&"saucer")
+	if st.has_flag(&"saucer.triangle") and st.saucer_count >= 3 and _due("tri", 0.4, delta):
+		_tick_triangle(st)
 	if st.has_flag(&"saucer.fleet") and _due("fleet", st.param("sweep_cd", 12.0), delta):
 		var origin := Game.weapon_origin(&"saucer")
 		var dir := _pvel().normalized() if _pvel().length_squared() > 16.0 else Vector2.RIGHT
@@ -326,6 +329,39 @@ func _tick_saucer(delta: float) -> void:
 			tw.tween_interval(st.param("sweep_t", 1.5) * float(i) / float(steps))
 			var at := origin + along * (float(i) / float(steps))
 			tw.tween_callback(_fleet_strip.bind(at, st.damage * Game.buff_damage_mult(), st.beam_width))
+
+
+func _tick_triangle(st: WeaponRuntime) -> void:
+	var crafts: Array[Vector2] = []
+	for n in get_tree().get_nodes_in_group("saucer_craft"):
+		if n == null or not is_instance_valid(n) or not (n as CanvasItem).visible:
+			continue
+		if n is Node2D:
+			crafts.append((n as Node2D).global_position)
+		if crafts.size() >= 3:
+			break
+	if crafts.size() < 3:
+		return
+	var a := crafts[0]
+	var b := crafts[1]
+	var c := crafts[2]
+	var dmg := st.damage * st.param("tri_pct", 0.25) * Game.buff_damage_mult()
+	for n in Foes.living():
+		if _in_triangle(n.global_position, a, b, c):
+			Foes.hit(n, dmg, a, &"cooked")
+
+
+static func _in_triangle(p: Vector2, a: Vector2, b: Vector2, c: Vector2) -> bool:
+	var d1 := _tri_sign(p, a, b)
+	var d2 := _tri_sign(p, b, c)
+	var d3 := _tri_sign(p, c, a)
+	var has_neg := d1 < 0.0 or d2 < 0.0 or d3 < 0.0
+	var has_pos := d1 > 0.0 or d2 > 0.0 or d3 > 0.0
+	return not (has_neg and has_pos)
+
+
+static func _tri_sign(p: Vector2, a: Vector2, b: Vector2) -> float:
+	return (p.x - b.x) * (a.y - b.y) - (a.x - b.x) * (p.y - b.y)
 
 
 func _fleet_strip(at: Vector2, dmg: float, w: float) -> void:

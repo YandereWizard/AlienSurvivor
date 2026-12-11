@@ -34,6 +34,8 @@ var _hit: Array[Node] = []
 var _home: bool = true
 var _visual_only: bool = false
 var _tier: float = 1.0
+var _splinter: bool = false
+var _splinter_pct: float = 0.5
 var _glow: Sprite2D
 var _tracer: Line2D
 
@@ -63,6 +65,7 @@ static func spawn(tree: SceneTree, origin: Vector2, target: Node2D, damage: floa
 
 
 func _ready() -> void:
+	add_to_group("bolt")
 	monitoring = true
 	monitorable = false
 	collision_layer = 8
@@ -102,6 +105,8 @@ func _activate(origin: Vector2, target: Node2D, damage: float, speed: float, opt
 	_home = bool(opts.get("home", true))
 	_visual_only = bool(opts.get("visual_only", false))
 	_tier = float(opts.get("tier", 1.0))
+	_splinter = bool(opts.get("splinter", false))
+	_splinter_pct = float(opts.get("splinter_pct", 0.5))
 	visible = true
 	set_deferred("monitoring", true)
 	modulate = Color.WHITE
@@ -231,8 +236,12 @@ func _try_hit(node: Node) -> void:
 	var st: Dictionary = _status.duplicate()
 	if _slow > 0.0:
 		st["slow"] = _slow
+	Foes.seed_status(node, st)
+	var was_hp := _hp_of(node)
 	if node.has_method("take_hit"):
 		node.take_hit(_damage, global_position, _chained, _effect, st)
+	if _splinter and not _chained and was_hp > 0.0 and _hp_of(node) <= 0.01 and not Foes.is_boss(node):
+		_spawn_splinters()
 	_splash_near(node)
 	if _kind == &"zapper":
 		Vfx.sparks(global_position, 4)
@@ -247,6 +256,35 @@ func _try_hit(node: Node) -> void:
 		return
 	_spent = true
 	_release()
+
+
+func _hp_of(n: Node) -> float:
+	if n == null or not is_instance_valid(n):
+		return 0.0
+	var hpv: Variant = n.get("hp")
+	if typeof(hpv) == TYPE_FLOAT or typeof(hpv) == TYPE_INT:
+		return float(hpv)
+	return 0.0
+
+
+func _spawn_splinters() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	var pct := _splinter_pct if _splinter_pct > 0.0 else 0.5
+	for i in 2:
+		var ang := randf() * TAU
+		Bolt.spawn(tree, global_position, null, _damage * pct, _speed * 0.85, {
+			"kind": _kind,
+			"effect": _effect,
+			"pierce": 0,
+			"life": 0.32,
+			"scale": 0.55,
+			"home": false,
+			"splinter": false,
+			"dir": Vector2.from_angle(ang),
+			"status": {},
+		})
 
 
 func _splash_near(primary: Node) -> void:
