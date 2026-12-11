@@ -123,6 +123,21 @@ if ! grep -q "PEBBLE_FEEL PASS" "$PF_LOG"; then
   echo "PEBBLE_FEEL FAIL (missing PASS line)"
   exit 1
 fi
+echo "UI layout (companions + level-up picks)..."
+UI_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/ui_layout_test.tscn >"$UI_LOG" 2>&1
+UI_RC=$?
+set -e
+cat "$UI_LOG"
+if [[ $UI_RC -ne 0 ]] || grep -E "SCRIPT ERROR|freed object|Trying to cast" "$UI_LOG"; then
+  echo "UI_LAYOUT FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "UI_LAYOUT PASS" "$UI_LOG"; then
+  echo "UI_LAYOUT FAIL (missing PASS line)"
+  exit 1
+fi
 echo "Class perk shop..."
 CL_LOG="$(mktemp)"
 set +e
