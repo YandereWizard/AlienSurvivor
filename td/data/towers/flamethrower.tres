@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TdTowerDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_tower_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"flamethrower"
+display_name = "Flamethrower"
+blurb = "Short cone and a burn. Borrows the disintegrator emitter plus the explosion frames until a flame nozzle exists."
+cost = 160
+range_px = 120.0
+damage = 6.0
+fire_rate = 8.0
+role = &"dot"
+visual_path = "res://art/weapons/disintegrator/emitter.png"
+effect_path = "res://art/vfx/explosion/explosion_2.png"

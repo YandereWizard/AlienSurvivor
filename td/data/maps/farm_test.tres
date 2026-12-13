@@ -1,0 +1,75 @@
+[gd_resource type="Resource" script_class="TdMapDef" load_steps=15 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_map_def.gd" id="1_map"]
+[ext_resource type="Script" path="res://td/data/td_point_list.gd" id="2_pts"]
+[ext_resource type="Script" path="res://td/data/td_prop_def.gd" id="3_prop"]
+
+[sub_resource type="Resource" id="lane0"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(16, 210, 160, 230, 300, 270, 440, 310, 560, 340, 640, 360)
+
+[sub_resource type="Resource" id="lane1"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(900, 16, 880, 100, 820, 180, 740, 250, 680, 310, 640, 360)
+
+[sub_resource type="Resource" id="lane2"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(1264, 560, 1100, 540, 960, 500, 820, 440, 720, 390, 640, 360)
+
+[sub_resource type="Resource" id="build_sw"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(70, 450, 320, 450, 320, 660, 70, 660)
+
+[sub_resource type="Resource" id="build_south"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(400, 500, 860, 500, 860, 670, 400, 670)
+
+[sub_resource type="Resource" id="build_ne"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(1040, 70, 1230, 70, 1230, 240, 1040, 240)
+
+[sub_resource type="Resource" id="prop_barn"]
+script = ExtResource("3_prop")
+texture_path = "res://art/world/barn.png"
+position = Vector2(190, 102)
+sprite_scale = 0.2
+blocked = PackedVector2Array(80, 36, 300, 36, 300, 168, 80, 168)
+
+[sub_resource type="Resource" id="prop_hay"]
+script = ExtResource("3_prop")
+texture_path = "res://art/world/hay_bale_0.png"
+position = Vector2(460, 122)
+sprite_scale = 0.55
+blocked = PackedVector2Array(390, 70, 530, 70, 530, 175, 390, 175)
+
+[sub_resource type="Resource" id="prop_silo"]
+script = ExtResource("3_prop")
+texture_path = "res://art/world/silo.png"
+position = Vector2(1146, 400)
+sprite_scale = 0.36
+blocked = PackedVector2Array(1088, 280, 1205, 280, 1205, 520, 1088, 520)
+
+[sub_resource type="Resource" id="prop_tree"]
+script = ExtResource("3_prop")
+texture_path = "res://art/world/tree_0.png"
+position = Vector2(1120, 640)
+sprite_scale = 0.42
+blocked = PackedVector2Array(1060, 680, 1180, 680, 1180, 712, 1060, 712)
+
+[sub_resource type="Resource" id="prop_core"]
+script = ExtResource("3_prop")
+texture_path = ""
+position = Vector2(640, 360)
+sprite_scale = 1.0
+blocked = PackedVector2Array(604, 360, 640, 324, 676, 360, 640, 396)
+
+[resource]
+script = ExtResource("1_map")
+id = &"farm_test"
+display_name = "Farm Test"
+world_size = Vector2(1280, 720)
+core_position = Vector2(640, 360)
+spawn_points = PackedVector2Array(180, 520, 600, 580, 900, 300, 460, 230)
+paths = Array[TdPointList]([SubResource("lane0"), SubResource("lane1"), SubResource("lane2")])
+build_areas = Array[TdPointList]([SubResource("build_sw"), SubResource("build_south"), SubResource("build_ne")])
+props = Array[TdPropDef]([SubResource("prop_barn"), SubResource("prop_hay"), SubResource("prop_silo"), SubResource("prop_tree"), SubResource("prop_core")])

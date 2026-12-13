@@ -20,6 +20,7 @@ Meta="*res://scripts/autoload/meta.gd"
 AudioMgr="*res://scripts/autoload/audio_mgr.gd"
 Vfx="*res://scripts/autoload/vfx_pool.gd"
 HitStop="*res://scripts/autoload/hit_stop.gd"
+TdNet="*res://td/autoload/td_net.gd"
 
 [display]
 

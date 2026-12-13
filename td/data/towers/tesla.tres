@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TdTowerDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_tower_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"tesla"
+display_name = "Tesla"
+blurb = "Chain lightning through a cluster. Borrows the Zapper arc."
+cost = 220
+range_px = 170.0
+damage = 14.0
+fire_rate = 1.15
+role = &"chain"
+visual_path = "res://art/weapons/zapper/zapper.png"
+effect_path = "res://art/weapons/zapper/arc_0.png"

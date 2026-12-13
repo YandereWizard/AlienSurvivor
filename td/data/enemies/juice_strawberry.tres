@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TdEnemyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_enemy_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"juice_strawberry"
+display_name = "Strawberry"
+max_hp = 7.0
+speed = 92.0
+core_damage = 1.0
+gold = 1
+xp = 1
+frames_folder = "res://art/characters/juice_bubble"
+frame_stem = "strawberry"
+frame_count = 1
+frame_fps = 6.0
+canvas = Vector2(128, 128)
+anchor = Vector2(64, 112)
+art_scale = 0.32
+child_count = 0

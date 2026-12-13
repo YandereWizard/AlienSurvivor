@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TdEnemyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_enemy_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"farmer"
+display_name = "Pitchfork Farmer"
+max_hp = 72.0
+speed = 78.0
+core_damage = 8.0
+gold = 5
+xp = 4
+frames_folder = "res://art/characters/farmer"
+frame_stem = "run"
+frame_count = 6
+frame_fps = 10.0
+canvas = Vector2(234, 316)
+anchor = Vector2(117, 273)
+art_scale = 0.32
+child_count = 0

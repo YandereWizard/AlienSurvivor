@@ -1,0 +1,278 @@
+class_name TdLobby
+extends Control
+## Host or join by IP. ENet today; TdNet.make_transport() is the Steam swap.
+
+var _status: Label
+var _address: LineEdit
+var _roster: Label
+var _count: Label
+var _start: Button
+var _host_btn: Button
+var _join_btn: Button
+var _hosting: bool = false
+var _shot_lobby: String = ""
+var _shot_t: float = 0.0
+var _shot_done: bool = false
+var _auto_start: bool = false
+var _solo: bool = false
+var _started: bool = false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	_build()
+	_parse_args()
+	if not multiplayer.peer_connected.is_connected(_on_peer):
+		multiplayer.peer_connected.connect(_on_peer)
+	if not multiplayer.peer_disconnected.is_connected(_on_peer):
+		multiplayer.peer_disconnected.connect(_on_peer)
+	if not multiplayer.connected_to_server.is_connected(_on_joined):
+		multiplayer.connected_to_server.connect(_on_joined)
+	if not multiplayer.connection_failed.is_connected(_on_failed):
+		multiplayer.connection_failed.connect(_on_failed)
+	if not multiplayer.server_disconnected.is_connected(_on_lost):
+		multiplayer.server_disconnected.connect(_on_lost)
+	AudioMgr.start_music(&"title")
+
+
+func _build() -> void:
+	var bg := ColorRect.new()
+	bg.color = Color("25354C")
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var stripe := ColorRect.new()
+	stripe.color = Color(0.318, 0.749, 0.706, 0.18)
+	stripe.position = Vector2(0, 250)
+	stripe.size = Vector2(1280, 220)
+	add_child(stripe)
+	if ResourceLoader.exists("res://art/characters/pebble9/portrait.png"):
+		var portrait := TextureRect.new()
+		portrait.texture = load("res://art/characters/pebble9/portrait.png")
+		portrait.position = Vector2(120, 180)
+		portrait.size = Vector2(280, 280)
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		add_child(portrait)
+	_add_label("PEBBLE-9", Vector2(140, 48), 700, 56, Color("F3C75E"))
+	_add_label("TOWER DEFENSE", Vector2(146, 112), 700, 34, Color("F4E8D1"))
+	_add_label("Co-op lobby  ·  2–4 players  ·  %s" % TdNet.make_transport().display_name(), Vector2(146, 156), 620, 28, Color("AFCEDB"))
+	var panel := Panel.new()
+	panel.position = Vector2(720, 150)
+	panel.size = Vector2(500, 500)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.12, 0.16, 0.22, 0.92)
+	style.border_color = Color("51BFB4")
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(12)
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 16
+	style.content_margin_bottom = 16
+	panel.add_theme_stylebox_override("panel", style)
+	add_child(panel)
+	_status = _add_label("Host a game, or join with an IP address.", Vector2(744, 170), 452, 20, Color("F4E8D1"), 68)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_address = LineEdit.new()
+	_address.text = "127.0.0.1"
+	_address.placeholder_text = "Host IP"
+	_address.position = Vector2(744, 246)
+	_address.size = Vector2(452, 40)
+	_address.add_theme_color_override("font_color", Color("F4E8D1"))
+	add_child(_address)
+	_host_btn = _button("HOST", Vector2(744, 304), _on_host)
+	_join_btn = _button("JOIN", Vector2(744, 360), _on_join)
+	_count = _add_label("0 / 4 players", Vector2(744, 416), 452, 22, Color("F3C75E"), 28)
+	_roster = _add_label("Everyone plays Pebble-9 for now.", Vector2(744, 448), 452, 18, Color("AFCEDB"), 80)
+	_roster.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_start = _button("START RUN", Vector2(744, 540), _on_start)
+	_start.disabled = true
+	var back := _button("BACK", Vector2(744, 596), _on_back)
+	back.modulate = Color(0.85, 0.9, 0.95)
+	_add_label("Start alone to walk the test map. Co-op needs 2–4.", Vector2(120, 668), 580, 20, Color("AFCEDB"), 36)
+
+
+func _add_label(text: String, pos: Vector2, width: float, font_size: int, color: Color, height: float = -1.0) -> Label:
+	var lab := Label.new()
+	lab.text = text
+	lab.position = pos
+	var box_h := height if height > 0.0 else float(font_size + 10)
+	lab.size = Vector2(width, box_h)
+	lab.add_theme_font_size_override("font_size", font_size)
+	lab.add_theme_color_override("font_color", color)
+	lab.add_theme_color_override("font_outline_color", Color("25354C"))
+	lab.add_theme_constant_override("outline_size", 4)
+	add_child(lab)
+	return lab
+
+
+func _button(text: String, pos: Vector2, cb: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.position = pos
+	button.custom_minimum_size = Vector2(452, 48)
+	button.size = Vector2(452, 48)
+	UiStyle.polish_button(button)
+	button.pressed.connect(cb)
+	add_child(button)
+	return button
+
+
+func _parse_args() -> void:
+	var args := OS.get_cmdline_user_args()
+	var address := "127.0.0.1"
+	var i := 0
+	while i < args.size():
+		var arg := String(args[i])
+		if arg == "--td-host":
+			_on_host()
+		elif arg == "--td-join":
+			_address.text = address
+			_on_join()
+		elif arg == "--td-address" and i + 1 < args.size():
+			i += 1
+			address = String(args[i])
+			_address.text = address
+		elif arg.begins_with("--td-address="):
+			address = arg.trim_prefix("--td-address=")
+			_address.text = address
+		elif arg == "--td-solo":
+			_solo = true
+		elif arg == "--td-autostart":
+			_auto_start = true
+		elif arg == "--td-scripted":
+			TdNet.scripted = true
+		elif arg == "--td-quit":
+			TdNet.quit_after_report = true
+		elif arg.begins_with("--td-shot="):
+			TdNet.shot_path = arg.trim_prefix("--td-shot=")
+		elif arg.begins_with("--td-shot-lobby="):
+			_shot_lobby = arg.trim_prefix("--td-shot-lobby=")
+		elif arg.begins_with("--td-report="):
+			TdNet.report_path = arg.trim_prefix("--td-report=")
+		i += 1
+
+
+func _process(delta: float) -> void:
+	if _shot_lobby != "" and not _shot_done:
+		_shot_t += delta
+		if _shot_t > 0.45:
+			_shot_done = true
+			_save_lobby()
+	if _hosting and TdSession.peer_connected(self) and multiplayer.is_server() and not _started and (_solo or _auto_start):
+		var peers := multiplayer.get_peers().size()
+		if _solo or peers >= 1:
+			_on_start()
+
+
+func _on_host() -> void:
+	AudioMgr.play_ui()
+	var err := TdNet.host()
+	if err != OK:
+		_status.text = "Could not host on port %d." % TdNet.port()
+		return
+	_hosting = true
+	_start.disabled = false
+	_host_btn.disabled = true
+	_join_btn.disabled = true
+	_address.text = _local_ip()
+	_address.editable = false
+	_status.text = "Hosting on port %d. Friends join the address above." % TdNet.port()
+	_publish_roster()
+
+
+func _on_join() -> void:
+	AudioMgr.play_ui()
+	var ip := _address.text.strip_edges()
+	if ip == "":
+		_status.text = "Enter the host IP address."
+		return
+	var err := TdNet.join(ip)
+	if err != OK:
+		_status.text = "Could not reach %s:%d." % [ip, TdNet.port()]
+		return
+	_status.text = "Connecting to %s:%d…" % [ip, TdNet.port()]
+	_host_btn.disabled = true
+	_join_btn.disabled = true
+
+
+func _on_start() -> void:
+	if _started or not multiplayer.is_server():
+		return
+	var count := multiplayer.get_peers().size() + 1
+	if count > TdNet.max_players():
+		_status.text = "This build holds %d players." % TdNet.max_players()
+		return
+	_started = true
+	AudioMgr.play_ui()
+	TdNet.travel_to_match.rpc()
+
+
+func _on_back() -> void:
+	AudioMgr.play_ui()
+	TdNet.leave_to_title()
+
+
+func _on_peer(_id: int) -> void:
+	if multiplayer.is_server():
+		var count := multiplayer.get_peers().size() + 1
+		if count > TdNet.max_players():
+			multiplayer.multiplayer_peer.disconnect_peer(_id)
+			return
+		_publish_roster()
+
+
+func _on_joined() -> void:
+	_status.text = "Connected. Waiting for the host to start."
+	_start.disabled = true
+
+
+func _on_failed() -> void:
+	_status.text = "Connection failed. Check the IP and that the host is up."
+	_host_btn.disabled = false
+	_join_btn.disabled = false
+
+
+func _on_lost() -> void:
+	_status.text = "The host closed the lobby."
+	TdNet.leave_to_title()
+
+
+func _publish_roster() -> void:
+	if not multiplayer.is_server():
+		return
+	var lines: PackedStringArray = ["Pebble-9   ·   host"]
+	var n := 2
+	for _peer in multiplayer.get_peers():
+		lines.append("Pebble-9   ·   player %d" % n)
+		n += 1
+	show_roster.rpc(lines)
+
+
+@rpc("authority", "call_local", "reliable")
+func show_roster(lines: PackedStringArray) -> void:
+	_roster.text = "\n".join(lines)
+	_count.text = "%d / %d players" % [lines.size(), TdNet.max_players()]
+
+
+func _local_ip() -> String:
+	var list := IP.get_local_addresses()
+	for ip in list:
+		if ip.contains(":") or ip.begins_with("127.") or ip.begins_with("169.254."):
+			continue
+		return ip
+	return "127.0.0.1"
+
+
+func _save_lobby() -> void:
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img == null:
+		return
+	DirAccess.make_dir_recursive_absolute(_shot_lobby.get_base_dir())
+	img.save_png(_shot_lobby)
+	print("TD_SHOT %s" % _shot_lobby)
+	get_tree().quit(0)

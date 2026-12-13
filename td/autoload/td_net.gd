@@ -1,0 +1,102 @@
+extends Node
+## Tower-defense session transport. Idle during the survivor game.
+## The peer lives here so lobby -> match scene changes keep the connection.
+
+const LOBBY_SCENE := "res://td/scenes/lobby.tscn"
+const MATCH_SCENE := "res://td/scenes/match.tscn"
+const TITLE_SCENE := "res://scenes/ui/title.tscn"
+
+var scripted: bool = false
+var shot_path: String = ""
+var report_path: String = ""
+var quit_after_report: bool = false
+## In-process tests set this so a disconnect does not change the scene.
+var suppress_scene_changes: bool = false
+
+var _transport: TdTransport
+var _leaving: bool = false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func make_transport() -> TdTransport:
+	# SteamMultiplayerPeer plugs in here once GodotSteam and an App ID exist.
+	return TdENetTransport.new()
+
+
+func port() -> int:
+	var data := TdCatalog.balance()
+	if data == null:
+		return 24590
+	return int(data.net_port)
+
+
+func max_players() -> int:
+	var data := TdCatalog.balance()
+	if data == null:
+		return 4
+	return int(data.max_players)
+
+
+func host(listen_port: int = -1) -> Error:
+	close()
+	var use_port := port() if listen_port < 0 else listen_port
+	_transport = make_transport()
+	var peer := _transport.host(use_port, maxi(max_players() - 1, 1))
+	if peer == null:
+		_transport = null
+		return ERR_CANT_CREATE
+	multiplayer.multiplayer_peer = peer
+	return OK
+
+
+func join(address: String, listen_port: int = -1) -> Error:
+	close()
+	var use_port := port() if listen_port < 0 else listen_port
+	_transport = make_transport()
+	var peer := _transport.join(address, use_port)
+	if peer == null:
+		_transport = null
+		return ERR_CANT_CREATE
+	multiplayer.multiplayer_peer = peer
+	return OK
+
+
+func close() -> void:
+	if _transport != null and multiplayer.multiplayer_peer != null:
+		_transport.close(multiplayer.multiplayer_peer)
+	multiplayer.multiplayer_peer = null
+	_transport = null
+
+
+func is_online() -> bool:
+	return multiplayer.multiplayer_peer != null
+
+
+@rpc("authority", "call_local", "reliable")
+func travel_to_match() -> void:
+	if suppress_scene_changes:
+		return
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	get_tree().change_scene_to_file(MATCH_SCENE)
+
+
+func leave_to_title() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	scripted = false
+	shot_path = ""
+	report_path = ""
+	quit_after_report = false
+	close()
+	if suppress_scene_changes:
+		_leaving = false
+		return
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	get_tree().change_scene_to_file(TITLE_SCENE)
+	_leaving = false

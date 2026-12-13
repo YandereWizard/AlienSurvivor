@@ -194,6 +194,21 @@ if ! grep -q "JUICE_BUBBLE PASS" "$JB_LOG"; then
   echo "JUICE_BUBBLE FAIL (missing PASS line)"
   exit 1
 fi
+echo "Tower defense sync (host + client in one process)..."
+TD_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/td_sync_test.tscn >"$TD_LOG" 2>&1
+TD_RC=$?
+set -e
+cat "$TD_LOG"
+if [[ $TD_RC -ne 0 ]] || grep -E "SCRIPT ERROR|freed object|Trying to cast" "$TD_LOG"; then
+  echo "TD_SYNC FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "TD_SYNC PASS" "$TD_LOG"; then
+  echo "TD_SYNC FAIL (missing PASS line)"
+  exit 1
+fi
 echo "Booting main scene for 90 frames..."
 "$GODOT" --headless --path "$ROOT" --quit-after 90
 echo "All smoke steps finished."
