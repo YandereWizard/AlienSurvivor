@@ -86,8 +86,7 @@ func _draw() -> void:
 	var max_hp := 1.0
 	if _session and _session.players.has(peer_id):
 		hp = float(_session.players[peer_id].get("hp", 1.0))
-		var who := TdCatalog.character(_session.players[peer_id]["char_id"])
-		max_hp = who.max_hp if who else 5.0
+		max_hp = TdRewards.player_max_hp(_session.players[peer_id])
 	var ratio := clampf(hp / maxf(max_hp, 0.1), 0.0, 1.0)
 	if hp > 0.0:
 		draw_rect(Rect2(Vector2(-18, -64), Vector2(36, 5)), Color(0.08, 0.1, 0.16, 0.85))

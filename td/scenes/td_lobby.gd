@@ -256,6 +256,12 @@ func _parse_args() -> void:
 			TdNet.upgrade_demo = true
 		elif arg == "--td-lane-demo":
 			TdNet.lane_demo = true
+		elif arg == "--td-reward-demo":
+			TdNet.reward_demo = true
+		elif arg.begins_with("--td-reward-dir="):
+			TdNet.reward_shot_dir = arg.trim_prefix("--td-reward-dir=")
+		elif arg.begins_with("--td-reward-seed="):
+			TdNet.reward_seed = int(arg.trim_prefix("--td-reward-seed="))
 		i += 1
 	_join_address = address
 	_refresh_map_ui()

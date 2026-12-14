@@ -21,7 +21,7 @@ static func tick(session: TdSession, delta: float) -> void:
 
 
 static func try_cast(session: TdSession, peer: int) -> bool:
-	if session.paused or session.defeated or not session.players.has(peer):
+	if session.paused or session.defeated or session.reward_open or not session.players.has(peer):
 		return false
 	var st: Dictionary = session.players[peer]
 	if float(st.get("hp", 1.0)) <= 0.0:
@@ -31,7 +31,7 @@ static func try_cast(session: TdSession, peer: int) -> bool:
 	var weapon := String(st.get("weapon", "zapper"))
 	var ab := TdProgress.ability(weapon)
 	var mods := _weapon_mods(st)
-	var cd := float(ab["cd"]) * float(mods.get("cd", 1.0))
+	var cd := float(ab["cd"]) * float(mods.get("cd", 1.0)) * session.run.self_mul(peer, &"ability_cd")
 	var dur := float(ab["dur"])
 	if weapon == "zapper":
 		dur += float(mods.get("surge", 0.0))
@@ -347,8 +347,7 @@ static func _heal_player(session: TdSession, peer: int, fraction: float) -> void
 	if not session.players.has(peer) or fraction <= 0.0:
 		return
 	var st: Dictionary = session.players[peer]
-	var who := TdCatalog.character(st.get("char_id", &"pebble"))
-	var cap := who.max_hp if who else 5.0
+	var cap := TdRewards.player_max_hp(st)
 	var hp := float(st.get("hp", 0.0))
 	if hp <= 0.0:
 		return
@@ -406,8 +405,7 @@ static func _stand(session: TdSession, peer: int) -> void:
 	if not session.players.has(peer):
 		return
 	var st: Dictionary = session.players[peer]
-	var who := TdCatalog.character(st.get("char_id", &"pebble"))
-	var cap := who.max_hp if who else 5.0
+	var cap := TdRewards.player_max_hp(st)
 	var frac := 0.4
 	if session.balance:
 		frac = session.balance.wipe_revive_hp_fraction
@@ -452,7 +450,7 @@ static func _towers(session: TdSession, delta: float) -> void:
 		tower["cd"] = float(tower.get("cd", 0.0)) - delta
 		if float(tower["cd"]) > 0.0:
 			continue
-		var reach := data.range_px * float(mods.get("range", 1.0))
+		var reach := data.range_px * float(mods.get("range", 1.0)) * session.run.team_mul(&"tower_range")
 		if evo == "skewer":
 			reach = maxf(reach, 720.0)
 		var prefer := TdProgress.flag(mods, "juice")
@@ -472,7 +470,7 @@ static func _towers(session: TdSession, delta: float) -> void:
 
 
 static func rate_mul(session: TdSession, tower: Dictionary) -> float:
-	var mul := 1.0
+	var mul := session.run.team_mul(&"attack_speed")
 	if float(tower.get("surge_until", 0.0)) > session.match_time:
 		mul *= 1.4
 	var origin: Vector2 = tower["pos"]

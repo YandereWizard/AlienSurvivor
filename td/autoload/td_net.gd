@@ -15,6 +15,9 @@ var gallery_dir: String = ""
 var showcase_dir: String = ""
 var upgrade_demo: bool = false
 var lane_demo: bool = false
+var reward_demo: bool = false
+var reward_shot_dir: String = ""
+var reward_seed: int = 0
 var weapon_picks: Dictionary = {}
 ## Host's map. Clients copy it from the lobby roster and from travel_to_match.
 var map_id: StringName = &"farm_test"
@@ -125,6 +128,9 @@ func leave_to_title() -> void:
 	showcase_dir = ""
 	upgrade_demo = false
 	lane_demo = false
+	reward_demo = false
+	reward_shot_dir = ""
+	reward_seed = 0
 	queue_host = false
 	queue_join = false
 	close()
