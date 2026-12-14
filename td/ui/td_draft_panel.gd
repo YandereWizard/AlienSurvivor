@@ -32,7 +32,7 @@ func setup(host: TdSession, tower_shop: TdShop) -> void:
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_panel.visible = false
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.14, 0.2, 0.96)
+	style.bg_color = Color(0.1, 0.14, 0.2, 1.0)
 	style.border_color = Color("F3C75E")
 	style.set_border_width_all(3)
 	style.set_corner_radius_all(12)
@@ -52,13 +52,12 @@ func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.x < 32.0:
 		view = Vector2(1280, 720)
-	# Open grass left of the shop. The left side is the barn and the first tower.
-	var right := view.x - TdShop.PANEL_W - 12.0
-	var width := minf(400.0, maxf(right - 560.0, 300.0))
-	var x := right - width
-	_chip.position = Vector2(x, 78)
-	_chip.size = Vector2(168, 36)
-	_panel.position = Vector2(x, 78)
+	# The open cards sit in the shop column. The lane stays in the playfield to the left.
+	var width := TdShop.PANEL_W
+	var x := view.x - width
+	_chip.position = Vector2(x + 8.0, view.y - TdWeaponBar.STRIP_H - 46.0)
+	_chip.size = Vector2(width - 16.0, 36)
+	_panel.position = Vector2(x, 0)
 	_panel.custom_minimum_size = Vector2(width, 0)
 	_panel.size.x = width
 
@@ -168,8 +167,8 @@ func _card(card: Dictionary, index: int) -> Button:
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	UiStyle.polish_button(button)
-	button.custom_minimum_size = Vector2(0, 72)
-	button.add_theme_font_size_override("font_size", 14)
+	button.custom_minimum_size = Vector2(0, 104)
+	button.add_theme_font_size_override("font_size", 13)
 	var kind := String(card.get("kind", ""))
 	var tint := Color("51BFB4")
 	if kind == TdDraft.UPGRADE:

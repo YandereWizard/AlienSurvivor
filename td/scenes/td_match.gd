@@ -939,9 +939,8 @@ func _ui_shot(delta: float) -> void:
 	if _ui_phase == 5:
 		if shop:
 			shop.selected = -1
-			shop.placing = &"machine_gun"
-			shop.freeze_preview = true
-			shop.preview = Vector2(1000, 190)
+			shop.placing = &""
+			shop.freeze_preview = false
 		if _ui_t >= 0.45:
 			_ui_busy = true
 			await _save_viewport(TdNet.ui_shot_dir.path_join("tower_cap.png"))

@@ -126,17 +126,21 @@ func _process(_delta: float) -> void:
 	var cap_msg := ""
 	if me > 0 and session.towers_owned(me) >= session.tower_cap(me):
 		cap_msg = "Tower cap reached (%d/%d)." % [session.towers_owned(me), session.tower_cap(me)]
+		placing = &""
+		freeze_preview = false
 	for id in _buttons.keys():
 		var data := TdCatalog.tower(id)
 		var button: Button = _buttons[id]
 		var known := me <= 0 or session.licensed(me, String(id))
 		var afford := data != null and known and session.gold >= data.cost and not broke and cap_msg == ""
-		button.disabled = (not afford and placing != id) or not known
+		button.disabled = cap_msg != "" or (not afford and placing != id) or not known
 		if not known:
 			button.text = "%s  Draft" % (data.display_name if data else id)
 		else:
 			button.text = "%s  %dg" % [data.display_name if data else id, data.cost if data else 0]
-		if placing == id:
+		if cap_msg != "":
+			button.modulate = Color(0.55, 0.58, 0.62)
+		elif placing == id:
 			button.modulate = Color("F3C75E")
 		elif afford:
 			button.modulate = Color.WHITE
@@ -146,7 +150,10 @@ func _process(_delta: float) -> void:
 	_rows.visible = not inspecting
 	if placing != &"" and not freeze_preview and battlefield:
 		preview = battlefield.get_global_mouse_position()
-	if placing != &"":
+	if cap_msg != "":
+		_hint.visible = true
+		_hint.text = cap_msg
+	elif placing != &"":
 		var data := TdCatalog.tower(placing)
 		var radius := data.footprint if data else 20.0
 		var legal := data != null and session.gold >= data.cost and not broke and TdRules.placement_error(session.layout, session.lane_curves(), session.towers, preview, radius) == ""
@@ -165,9 +172,7 @@ func _process(_delta: float) -> void:
 		_hint.visible = false
 	else:
 		_hint.visible = true
-		if cap_msg != "":
-			_hint.text = cap_msg
-		elif session.build_note != "" and session.build_note_peer == me:
+		if session.build_note != "" and session.build_note_peer == me:
 			_hint.text = session.build_note
 		else:
 			_hint.text = "Pick a tower, then click a teal pad."
@@ -289,6 +294,9 @@ func _on_row(id: StringName) -> void:
 	if session == null or session.defeated or session.reward_open:
 		return
 	var me := _local_peer()
+	if me > 0 and session.towers_owned(me) >= session.tower_cap(me):
+		AudioMgr.play_ui()
+		return
 	if me > 0 and not session.licensed(me, String(id)):
 		AudioMgr.play_ui()
 		return
