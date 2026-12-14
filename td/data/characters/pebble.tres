@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="TdCharacterDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_character_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pebble"
+display_name = "Pebble-9"
+blurb = "Glass-helmet alien. Zapper. The first co-op defender."
+playable = true
+max_hp = 5.0
+speed = 168.0
+weapon_id = &"zapper"
+ability_id = &""
+frames_folder = "res://art/characters/pebble9"
+body_idle_stem = "body_idle"
+body_idle_frames = 4
+body_walk_stem = "body_walk"
+body_walk_frames = 6
+face_texture = "res://art/characters/pebble9/face_cute.png"
+glass_texture = "res://art/characters/pebble9/helmet_glass.png"
+gun_texture = "res://art/weapons/zapper/zapper.png"
+gun_scale = 0.55
+canvas = Vector2(192, 192)
+anchor = Vector2(96, 190)
+art_scale = 0.5
+composite_head = true

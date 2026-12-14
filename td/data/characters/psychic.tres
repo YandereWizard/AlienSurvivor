@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TdCharacterDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_character_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"psychic"
+display_name = "Psychic"
+blurb = "Violet suit. Hand-to-forehead powers. Not playable until the active ability exists."
+playable = false
+max_hp = 5.0
+speed = 164.0
+weapon_id = &"telekinesis"
+ability_id = &""
+frames_folder = "res://art/characters/companion/psychic"
+body_idle_stem = "idle"
+body_idle_frames = 4
+body_walk_stem = "walk"
+body_walk_frames = 6
+canvas = Vector2(128, 160)
+anchor = Vector2(64, 152)
+art_scale = 0.85
+composite_head = false

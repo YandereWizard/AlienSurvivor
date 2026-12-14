@@ -3,14 +3,20 @@ extends Control
 
 @onready var settings: Control = $SettingsLayer/SettingsPanel
 @onready var portrait: TextureRect = $Portrait
-@onready var l1_btn: Button = $Menu/Level1
-@onready var l2_btn: Button = $Menu/Level2
-@onready var l3_btn: Button = $Menu/Level3
-@onready var test_farmers_btn: Button = $Menu/TestFarmers
-@onready var test_chickens_btn: Button = $Menu/TestChickens
-@onready var test_orbs_btn: Button = $Menu/TestOrbs
-@onready var upgrades_btn: Button = $Menu/Upgrades
-@onready var companions_btn: Button = $Menu/Companions
+@onready var front_menu: Control = $Menu
+@onready var legacy_menu: Control = $LegacyMenu
+@onready var front_pitch: Control = $FrontPitch
+@onready var td_btn: Button = $Menu/TowerDefense
+@onready var legacy_btn: Button = $Menu/Legacy
+@onready var back_btn: Button = $LegacyMenu/Back
+@onready var l1_btn: Button = $LegacyMenu/Level1
+@onready var l2_btn: Button = $LegacyMenu/Level2
+@onready var l3_btn: Button = $LegacyMenu/Level3
+@onready var test_farmers_btn: Button = $LegacyMenu/TestFarmers
+@onready var test_chickens_btn: Button = $LegacyMenu/TestChickens
+@onready var test_orbs_btn: Button = $LegacyMenu/TestOrbs
+@onready var upgrades_btn: Button = $LegacyMenu/Upgrades
+@onready var companions_btn: Button = $LegacyMenu/Companions
 @onready var settings_btn: Button = $Menu/Settings
 @onready var quit_btn: Button = $Menu/Quit
 @onready var meta_label: Label = $MetaLabel
@@ -23,6 +29,9 @@ func _ready() -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	settings.visible = false
+	td_btn.pressed.connect(_on_tower_defense)
+	legacy_btn.pressed.connect(open_legacy)
+	back_btn.pressed.connect(open_front)
 	l1_btn.pressed.connect(func() -> void: _start(&"level_1"))
 	l2_btn.pressed.connect(func() -> void: _start(&"level_2"))
 	l3_btn.pressed.connect(func() -> void: _start(&"level_3"))
@@ -33,7 +42,8 @@ func _ready() -> void:
 	companions_btn.pressed.connect(_on_companions)
 	settings_btn.pressed.connect(_on_settings)
 	quit_btn.pressed.connect(_on_quit)
-	l1_btn.grab_focus()
+	_style_primary(td_btn)
+	open_front()
 	debug_meta.get_node("Grant").pressed.connect(func() -> void:
 		AudioMgr.play_ui()
 		Meta.grant_xp(80.0)
@@ -48,6 +58,7 @@ func _ready() -> void:
 	if not Meta.changed.is_connected(_refresh_meta):
 		Meta.changed.connect(_refresh_meta)
 	_build_main_picker()
+	_apply_menu_visibility()
 	var tw := portrait.create_tween().set_loops()
 	tw.tween_property(portrait, "position:y", portrait.position.y - 8.0, 0.9).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(portrait, "position:y", portrait.position.y, 0.9).set_trans(Tween.TRANS_SINE)
@@ -95,6 +106,7 @@ func _build_main_picker() -> void:
 	lab.add_theme_constant_override("outline_size", 3)
 	lab.position = Vector2(0, 0)
 	box.add_child(lab)
+	box.visible = legacy_menu.visible
 	_refresh_main_picker()
 
 
@@ -208,6 +220,61 @@ func _short_name(id: StringName) -> String:
 			return String(id)
 
 
+func open_front() -> void:
+	legacy_menu.visible = false
+	front_menu.visible = true
+	front_pitch.visible = true
+	meta_label.visible = false
+	settings.visible = false
+	_apply_menu_visibility()
+	td_btn.grab_focus()
+
+
+func open_legacy() -> void:
+	AudioMgr.play_ui()
+	front_menu.visible = false
+	legacy_menu.visible = true
+	front_pitch.visible = false
+	meta_label.visible = true
+	settings.visible = false
+	_apply_menu_visibility()
+	l1_btn.grab_focus()
+
+
+func _apply_menu_visibility() -> void:
+	var picker := get_node_or_null("MainWeapon") as Control
+	if picker:
+		picker.visible = legacy_menu.visible
+
+
+func _on_tower_defense() -> void:
+	AudioMgr.play_ui()
+	get_tree().change_scene_to_file("res://td/scenes/lobby.tscn")
+
+
+func _style_primary(button: Button) -> void:
+	button.custom_minimum_size = Vector2(300, 72)
+	button.add_theme_font_size_override("font_size", 22)
+	button.add_theme_color_override("font_color", Color("25354C"))
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("F3C75E")
+	normal.border_color = Color("25354C")
+	normal.set_border_width_all(3)
+	normal.set_corner_radius_all(10)
+	normal.content_margin_left = 12
+	normal.content_margin_right = 12
+	normal.content_margin_top = 8
+	normal.content_margin_bottom = 8
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("FFE08A")
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color("EF765E")
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("focus", hover)
+
+
 func _start(id: StringName) -> void:
 	AudioMgr.play_ui()
 	Game.start_run(id)
@@ -239,9 +306,13 @@ func _on_quit() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") and settings.visible:
-		settings.visible = false
-		get_viewport().set_input_as_handled()
+	if event.is_action_pressed("pause"):
+		if settings.visible:
+			settings.visible = false
+			get_viewport().set_input_as_handled()
+		elif legacy_menu.visible:
+			open_front()
+			get_viewport().set_input_as_handled()
 	if event.is_action_pressed("debug_toggle"):
 		debug_meta.visible = not debug_meta.visible
 		get_viewport().set_input_as_handled()

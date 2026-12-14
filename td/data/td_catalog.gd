@@ -1,0 +1,176 @@
+class_name TdCatalog
+extends RefCounted
+## Loads every tower-defense definition. Gameplay reads this; it does not
+## invent stats.
+
+const BALANCE_PATH := "res://td/data/balance.tres"
+const MAP_PATH := "res://td/data/maps/farm_test.tres"
+const WAVE_PATH := "res://td/data/waves/farm_march.tres"
+const CHARACTER_PATHS: Array[String] = [
+	"res://td/data/characters/pebble.tres",
+	"res://td/data/characters/support.tres",
+	"res://td/data/characters/firepower.tres",
+	"res://td/data/characters/psychic.tres",
+]
+const ENEMY_PATHS: Array[String] = [
+	"res://td/data/enemies/farmer.tres",
+	"res://td/data/enemies/juice_grape.tres",
+	"res://td/data/enemies/juice_lemon.tres",
+	"res://td/data/enemies/juice_lime.tres",
+	"res://td/data/enemies/juice_blueberry.tres",
+	"res://td/data/enemies/juice_strawberry.tres",
+]
+const TOWER_PATHS: Array[String] = [
+	"res://td/data/towers/machine_gun.tres",
+	"res://td/data/towers/cannon.tres",
+	"res://td/data/towers/frost.tres",
+	"res://td/data/towers/tesla.tres",
+	"res://td/data/towers/flamethrower.tres",
+]
+
+static var _balance: TdBalance
+static var _map: TdMapDef
+static var _characters: Array[TdCharacterDef] = []
+static var _enemies: Array[TdEnemyDef] = []
+static var _towers: Array[TdTowerDef] = []
+static var _wave: TdWaveDef
+
+
+static func clear_cache() -> void:
+	_balance = null
+	_map = null
+	_characters = []
+	_enemies = []
+	_towers = []
+	_wave = null
+
+
+static func balance() -> TdBalance:
+	if _balance == null:
+		_balance = load(BALANCE_PATH) as TdBalance
+	return _balance
+
+
+static func map() -> TdMapDef:
+	if _map == null:
+		_map = load(MAP_PATH) as TdMapDef
+	return _map
+
+
+static func characters() -> Array[TdCharacterDef]:
+	if _characters.is_empty():
+		for path in CHARACTER_PATHS:
+			var data := load(path) as TdCharacterDef
+			if data:
+				_characters.append(data)
+	return _characters
+
+
+static func playable_characters() -> Array[TdCharacterDef]:
+	var out: Array[TdCharacterDef] = []
+	for data in characters():
+		if data.playable:
+			out.append(data)
+	return out
+
+
+static func character(id: StringName) -> TdCharacterDef:
+	for data in characters():
+		if data.id == id:
+			return data
+	return null
+
+
+static func enemies() -> Array[TdEnemyDef]:
+	if _enemies.is_empty():
+		for path in ENEMY_PATHS:
+			var data := load(path) as TdEnemyDef
+			if data:
+				_enemies.append(data)
+	return _enemies
+
+
+static func enemy(id: StringName) -> TdEnemyDef:
+	for data in enemies():
+		if data.id == id:
+			return data
+	return null
+
+
+static func enemy_index(id: StringName) -> int:
+	var all := enemies()
+	for i in all.size():
+		if all[i].id == id:
+			return i
+	return 0
+
+
+static func enemy_by_index(index: int) -> TdEnemyDef:
+	var all := enemies()
+	if all.is_empty():
+		return null
+	return all[clampi(index, 0, all.size() - 1)]
+
+
+static func towers() -> Array[TdTowerDef]:
+	if _towers.is_empty():
+		for path in TOWER_PATHS:
+			var data := load(path) as TdTowerDef
+			if data:
+				_towers.append(data)
+	return _towers
+
+
+static func tower(id: StringName) -> TdTowerDef:
+	for data in towers():
+		if data.id == id:
+			return data
+	return null
+
+
+static func wave() -> TdWaveDef:
+	if _wave == null:
+		_wave = load(WAVE_PATH) as TdWaveDef
+	return _wave
+
+
+static func validate() -> PackedStringArray:
+	var errors: PackedStringArray = []
+	var bal := balance()
+	if bal == null or bal.core_max_hp <= 0.0 or bal.max_players < 2:
+		errors.append("balance")
+	var layout := map()
+	if layout == null or layout.paths.size() < 2 or layout.build_areas.is_empty() or layout.props.is_empty():
+		errors.append("map")
+	elif layout.spawn_points.size() < layout.paths.size():
+		errors.append("spawns")
+	if playable_characters().size() != 1 or character(&"pebble") == null:
+		errors.append("characters")
+	if towers().size() != 5 or tower(&"machine_gun") == null or tower(&"flamethrower") == null:
+		errors.append("towers")
+	var grape := enemy(&"juice_grape")
+	if grape == null or grape.child_id != &"juice_lemon" or grape.child_count < 2:
+		errors.append("grape split")
+	var link := &"juice_grape"
+	var guard := 0
+	while String(link) != "" and guard < 8:
+		var data := enemy(link)
+		if data == null:
+			errors.append("missing %s" % String(link))
+			break
+		link = data.child_id
+		guard += 1
+	if guard < 5:
+		errors.append("juice chain")
+	var march := wave()
+	if march == null or march.entries.is_empty():
+		errors.append("wave")
+	else:
+		for entry in march.entries:
+			if entry == null or enemy(entry.enemy_id) == null:
+				errors.append("wave entry")
+				break
+			if layout and (entry.path_index < 0 or entry.path_index >= layout.paths.size()):
+				errors.append("wave path")
+				break
+	return errors

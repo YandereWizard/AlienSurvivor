@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TdTowerDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_tower_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"machine_gun"
+display_name = "Machine Gun"
+blurb = "Fast single-target bolts. Borrows the Zapper."
+cost = 100
+range_px = 190.0
+damage = 8.0
+fire_rate = 5.0
+role = &"single"
+visual_path = "res://art/weapons/zapper/zapper.png"
+effect_path = "res://art/weapons/zapper/bolt_0.png"
