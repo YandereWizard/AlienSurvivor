@@ -154,6 +154,7 @@ func _events() -> void:
 			TdAudio.play(&"upgrade", 0.04, -5.0)
 		if float(was["ability"]) <= 0.0 and ability > 0.0:
 			_play_ability(String(st.get("weapon", "zapper")), pos)
+	_hurt_sounds()
 	var claimed: Array[int] = []
 	for item in session.fx:
 		_read_fx(item, claimed)
@@ -169,6 +170,9 @@ func _read_fx(item: Dictionary, claimed: Array[int]) -> void:
 	var key := "%d:%d:%d" % [kind, int(round(dest.x / 8.0)), int(round(dest.y / 8.0))]
 	var limit := BIRTH_POP if kind == TdCombat.FX_POP else BIRTH_SHOT
 	var fresh := _fresh(key, age, limit)
+	if kind == TdCombat.FX_FLAME:
+		TdAudio.note_flame(at, scale >= 1.55 or _nearby_rich(at))
+		return
 	if kind == TdCombat.FX_POP:
 		if not fresh:
 			return
@@ -193,7 +197,11 @@ func _read_fx(item: Dictionary, claimed: Array[int]) -> void:
 			color = color_of(rec["def_id"])
 			tier = TdAudio.pop_tier(data)
 		_spawn_pop(at, color, tier, _burst_reach(data, tier))
-		TdAudio.play_pop(tier)
+		var split := speed >= 0.5 and speed < 30.0
+		if data != null:
+			TdAudio.play_bubble(data, at, split)
+		else:
+			TdAudio.play_pop(tier, at)
 		return
 	if not fresh:
 		return
@@ -211,31 +219,31 @@ func _read_fx(item: Dictionary, claimed: Array[int]) -> void:
 
 
 func _attack_sound(kind: int, origin: Vector2, scale: float) -> void:
+	var rich := scale >= 1.55 or _nearby_rich(origin)
+	var suffix := "_up" if rich else ""
 	match kind:
 		TdCombat.FX_ZAP:
-			TdAudio.play(_zap_id(origin), 0.06, -6.0)
+			TdAudio.play(StringName(str(_zap_id(origin)) + suffix), TdAudio.PITCH_JITTER, -6.0, 1.0, origin)
 		TdCombat.FX_BOLT:
-			TdAudio.play(&"gun", 0.07, -6.0)
+			TdAudio.play(StringName("gun" + suffix), TdAudio.PITCH_JITTER, -6.5, 1.0, origin)
 		TdCombat.FX_GOLD:
-			TdAudio.play(&"gun", 0.06, -6.0, 1.16)
+			TdAudio.play(StringName("gun" + suffix), TdAudio.PITCH_JITTER, -6.0, 1.14, origin)
 		TdCombat.FX_SHELL:
-			TdAudio.play(&"cannon", 0.04, -5.0)
+			TdAudio.play(StringName("cannon" + suffix), TdAudio.PITCH_JITTER, -5.0, 1.0, origin)
 		TdCombat.FX_LANCE:
-			TdAudio.play(&"lance", 0.05, -6.0)
+			TdAudio.play(StringName("lance" + suffix), TdAudio.PITCH_JITTER, -6.0, 1.0, origin)
 		TdCombat.FX_FROST:
-			TdAudio.play(&"frost", 0.04, -6.0)
+			TdAudio.play(StringName("frost" + suffix), TdAudio.PITCH_JITTER, -6.0, 1.0, origin)
 		TdCombat.FX_ARC:
-			TdAudio.play(&"tesla", 0.05, -6.0)
-		TdCombat.FX_FLAME:
-			TdAudio.play(&"flame", 0.04, -7.0)
+			TdAudio.play(StringName("tesla" + suffix), TdAudio.PITCH_JITTER, -6.0, 1.0, origin)
 		TdCombat.FX_NOVA:
-			TdAudio.play(&"nova", 0.03, -5.0)
+			TdAudio.play(StringName("nova" + suffix), TdAudio.PITCH_JITTER, -5.0, 1.0, origin)
 		TdCombat.FX_BEAM:
-			TdAudio.play(&"beam", 0.03, -7.0)
+			TdAudio.play(StringName("beam" + suffix), TdAudio.PITCH_JITTER, -7.0, 1.0, origin)
 		TdCombat.FX_HEAL:
-			TdAudio.play(&"heal", 0.04, -12.0)
+			TdAudio.play(&"heal", 0.04, -12.0, 1.0, origin)
 		TdCombat.FX_BLAST:
-			TdAudio.play(&"boom", 0.05, -6.0, 0.9 + clampf(scale, 0.6, 1.8) * 0.08)
+			TdAudio.play(&"boom", 0.05, -6.0, 0.9 + clampf(scale, 0.6, 1.8) * 0.08, origin)
 		TdCombat.FX_HIT_ZAP, TdCombat.FX_HIT_BOLT, TdCombat.FX_HIT_LANCE, TdCombat.FX_HIT_GOLD:
 			var pitch := 1.0
 			if kind == TdCombat.FX_HIT_ZAP:
@@ -244,9 +252,49 @@ func _attack_sound(kind: int, origin: Vector2, scale: float) -> void:
 				pitch = 1.22
 			elif kind == TdCombat.FX_HIT_GOLD:
 				pitch = 1.18
-			TdAudio.play(&"impact", 0.08, -9.0, pitch)
+			TdAudio.play(&"impact", TdAudio.PITCH_JITTER, -9.0, pitch, origin)
 		_:
 			pass
+
+
+func _nearby_rich(origin: Vector2) -> bool:
+	if session == null:
+		return false
+	var best := 200.0
+	var found := false
+	var rich := false
+	for id in session.towers.keys():
+		var st: Dictionary = session.towers[id]
+		var pos: Vector2 = st.get("pos", Vector2.ZERO)
+		var dist := minf(origin.distance_to(pos), origin.distance_to(pos + Vector2(0.0, -110.0)))
+		if dist >= best:
+			continue
+		best = dist
+		found = true
+		rich = int(st.get("rank", 0)) >= 2 or int(st.get("evo", -1)) >= 0
+	if found:
+		return rich
+	for id in session.players.keys():
+		var st: Dictionary = session.players[id]
+		var pos: Vector2 = st.get("pos", Vector2.ZERO)
+		if origin.distance_to(pos) > 220.0:
+			continue
+		var paths: Array = st.get("wpath", [0, 0, 0])
+		if paths.size() >= 3 and int(paths[0]) + int(paths[1]) + int(paths[2]) >= 2:
+			return true
+	return false
+
+
+func _hurt_sounds() -> void:
+	if session == null:
+		return
+	for rec in _prev_enemies:
+		var id := int(rec.get("id", -1))
+		if id < 0 or not session.enemies.has(id):
+			continue
+		var hp := float(session.enemies[id].get("hp", 0.0))
+		if hp < float(rec.get("hp", hp)) - 0.35:
+			TdAudio.play_hurt(TdCatalog.enemy(rec["def_id"]), rec["pos"])
 
 
 func _play_ability(weapon: String, at: Vector2) -> void:
@@ -479,6 +527,7 @@ func _capture() -> void:
 	for id in session.enemies.keys():
 		var st: Dictionary = session.enemies[id]
 		_prev_enemies.append({
+			"id": int(id),
 			"pos": session.enemy_world_pos(int(id)),
 			"def_id": st.get("def_id", &"farmer"),
 			"hp": float(st.get("hp", 0.0)),

@@ -10,6 +10,9 @@ func _go() -> void:
 	var errors: PackedStringArray = []
 	_files(errors)
 	_voices(errors)
+	_burst(errors)
+	_banks(errors)
+	await _mix(errors)
 	await _replicated_pop(errors)
 	await _motion(errors)
 	await _flash_and_core(errors)
@@ -37,6 +40,8 @@ func _files(errors: PackedStringArray) -> void:
 		for variant in 4:
 			var path := "res://audio/td/pop_%s_%d.wav" % [tier, variant]
 			_ok(errors, ResourceLoader.exists(path), path)
+	for path in ["res://audio/td/pop_strawberry_0.wav", "res://audio/td/pop_grape_split_0.wav", "res://audio/td/pop_boss_0.wav", "res://audio/td/pop_boss_hit_0.wav", "res://audio/td/pop_elite_0.wav", "res://audio/td/tower_gun_1.wav", "res://audio/td/tower_gun_up.wav", "res://audio/td/tower_flame_loop.wav", "res://audio/td/tower_flame_stop.wav", "res://audio/td/tower_cannon_up.wav", "res://audio/td/weapon_zap_up.wav"]:
+		_ok(errors, ResourceLoader.exists(path), path)
 	for id in ["tower_gun", "tower_cannon", "tower_frost", "tower_tesla", "tower_flame", "weapon_zap", "weapon_beam", "weapon_probe", "ability_surge", "ability_beam", "ability_lifeline", "place", "upgrade", "sell", "wave", "gold", "scrap", "core", "down", "revive"]:
 		_ok(errors, ResourceLoader.exists("res://audio/td/%s.wav" % id), id)
 	_ok(errors, TdAudio.pop_tier(TdCatalog.enemy(&"juice_strawberry")) == 0, "strawberry is a small pop")
@@ -60,6 +65,93 @@ func _voices(errors: PackedStringArray) -> void:
 		if TdAudio.play_pop(3):
 			big += 1
 	_ok(errors, big <= 6 and big > played, "tank pops get a slightly higher cap (%d)" % big)
+
+
+func _burst(errors: PackedStringArray) -> void:
+	TdAudio.reset_limits()
+	var started := Time.get_ticks_usec()
+	var played := 0
+	for _i in 55:
+		if TdAudio.play_pop(0):
+			played += 1
+	var elapsed := Time.get_ticks_usec() - started
+	_ok(errors, played <= TdAudio.POP_CAP_SMALL and played >= 1, "55-pop burst stays inside the voice cap (played %d)" % played)
+	_ok(errors, TdAudio.pops_dropped >= 55 - TdAudio.POP_CAP_SMALL, "burst drops the rest (%d)" % TdAudio.pops_dropped)
+	_ok(errors, TdAudio.active_pop_voices() <= TdAudio.POP_CAP_SMALL, "live pop voices %d" % TdAudio.active_pop_voices())
+	_ok(errors, elapsed < 25000, "55-pop burst took %d us" % elapsed)
+	TdAudio.reset_limits()
+	var guns := 0
+	for _i in 24:
+		if TdAudio.play(&"gun", TdAudio.PITCH_JITTER, -6.0):
+			guns += 1
+	_ok(errors, guns >= 1 and guns <= TdAudio.GUN_BURST, "machine gun rate limit holds (%d)" % guns)
+	_ok(errors, TdAudio.shots_dropped >= 24 - TdAudio.GUN_BURST, "fast gun shots are dropped")
+	TdAudio.reset_limits()
+	TdAudio.note_flame(Vector2(40, 80), false)
+	TdAudio.note_flame(Vector2(40, 80), false)
+	_ok(errors, TdAudio.flame_loops() == 1, "one flamethrower keeps a single loop")
+	TdAudio.note_flame(Vector2(280, 80), true)
+	_ok(errors, TdAudio.flame_loops() == 2, "a second flamethrower gets its own loop")
+
+
+func _banks(errors: PackedStringArray) -> void:
+	TdAudio.reset_limits()
+	var berry := TdCatalog.enemy(&"juice_strawberry")
+	var grape := TdCatalog.enemy(&"juice_grape")
+	var boss := TdCatalog.enemy(&"king_cluster")
+	var elite := TdCatalog.enemy(&"elite_shield")
+	_ok(errors, TdAudio.play_bubble(berry, Vector2(12, 40), false), "strawberry pop plays")
+	_ok(errors, TdAudio.last_bank == "strawberry", "strawberry bank")
+	_ok(errors, absf(TdAudio.last_pitch - 1.0) <= TdAudio.PITCH_JITTER + 0.001, "pop pitch jitter ±6%% (%.3f)" % TdAudio.last_pitch)
+	_ok(errors, TdAudio.play_bubble(grape, Vector2(80, 40), true), "grape split plays")
+	_ok(errors, TdAudio.last_bank == "grape_split", "grape split bank")
+	_ok(errors, TdAudio.play_bubble(grape, Vector2(90, 40), false), "grape final plays")
+	_ok(errors, TdAudio.last_bank == "grape", "grape final bank")
+	_ok(errors, TdAudio.play_bubble(boss, Vector2(140, 40), false), "boss death plays")
+	_ok(errors, TdAudio.last_bank == "boss", "boss death bank")
+	var bank := TdAudio.last_bank
+	_ok(errors, not TdAudio.play_hurt(berry, Vector2(12, 40)), "fruit hits stay quiet")
+	_ok(errors, TdAudio.last_bank == bank, "a quiet fruit hit does not steal the bank")
+	_ok(errors, TdAudio.play_hurt(elite, Vector2(200, 40)), "elite hit plays")
+	_ok(errors, TdAudio.last_bank == "elite_hit", "elite hit bank")
+	_ok(errors, TdAudio.play_hurt(boss, Vector2(220, 40)), "boss hit plays")
+	_ok(errors, TdAudio.last_bank == "boss_hit", "boss hit bank")
+
+
+func _mix(errors: PackedStringArray) -> void:
+	var pops := AudioServer.get_bus_index("Pops")
+	var turrets := AudioServer.get_bus_index("Turrets")
+	var sfx := AudioServer.get_bus_index("SFX")
+	_ok(errors, pops >= 0 and turrets >= 0, "Pops and Turrets buses exist")
+	_ok(errors, AudioServer.get_bus_send(pops) == "SFX" and AudioServer.get_bus_send(turrets) == "SFX", "Pops and Turrets send to SFX")
+	_ok(errors, AudioServer.get_bus_send(sfx) == "Master", "SFX still sends to Master")
+	var master := AudioServer.get_bus_index("Master")
+	var have_comp := false
+	var have_lim := false
+	for i in AudioServer.get_bus_effect_count(master):
+		var fx := AudioServer.get_bus_effect(master, i)
+		if fx is AudioEffectCompressor:
+			have_comp = true
+		elif fx is AudioEffectLimiter:
+			have_lim = true
+	_ok(errors, have_comp and have_lim, "Master has a compressor and a limiter")
+	var prev := Game.sfx_volume
+	Game.sfx_volume = 0.5
+	Game.apply_volumes()
+	_ok(errors, is_equal_approx(AudioServer.get_bus_volume_db(sfx), linear_to_db(0.5)), "SFX slider still drives the SFX bus")
+	Game.sfx_volume = prev
+	Game.apply_volumes()
+	var cam := Camera2D.new()
+	add_child(cam)
+	cam.global_position = Vector2.ZERO
+	cam.make_current()
+	await get_tree().process_frame
+	TdAudio.reset_limits()
+	TdAudio.play_pop(0, Vector2.ZERO)
+	var center := TdAudio.last_spatial_db
+	TdAudio.play_pop(0, Vector2(720, 0))
+	_ok(errors, TdAudio.last_at.distance_to(Vector2(720, 0)) < 1.0, "pop voice is placed at the bubble")
+	_ok(errors, TdAudio.last_spatial_db < center - 2.0, "far pops get quieter (%.1f dB)" % TdAudio.last_spatial_db)
 
 
 func _replicated_pop(errors: PackedStringArray) -> int:
@@ -102,6 +194,9 @@ func _replicated_pop(errors: PackedStringArray) -> int:
 	await get_tree().process_frame
 	_ok(errors, juice.drop_count() >= 8, "client spawns a pop burst (%d)" % juice.drop_count())
 	_ok(errors, TdAudio.pops_played > before, "client plays the pop")
+	var once := TdAudio.pops_played
+	await get_tree().process_frame
+	_ok(errors, TdAudio.pops_played == once, "the same snapshot pop is not played twice")
 	_ok(errors, juice.min_gravity() >= 500.0, "pop droplets have gravity")
 	_ok(errors, juice.z_index >= 8, "juice draws above the field")
 	return 0
