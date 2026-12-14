@@ -6,9 +6,9 @@
 script = ExtResource("1")
 id = &"runner"
 display_name = "Lane Runner"
-max_hp = 28.0
-speed = 148.0
-core_damage = 4.0
+max_hp = 30.0
+speed = 108.0
+core_damage = 3.0
 gold = 4
 xp = 3
 frames_folder = "res://art/characters/td_runner"

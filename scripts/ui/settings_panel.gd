@@ -22,11 +22,14 @@ func _ready() -> void:
 	master_s.value_changed.connect(_on_master)
 	music_s.value_changed.connect(_on_music)
 	sfx_s.value_changed.connect(_on_sfx)
-	sfx_s.drag_ended.connect(_on_sfx_released)
 	ui_s.value_changed.connect(_on_ui)
-	ui_s.drag_ended.connect(_on_ui_released)
+	for slider in [master_s, music_s, sfx_s, ui_s]:
+		slider.drag_ended.connect(_on_slider_released)
+		slider.mouse_entered.connect(func() -> void: AudioMgr.play_ui_hover())
 	numbers.toggled.connect(_on_numbers)
 	shake.toggled.connect(_on_shake)
+	numbers.mouse_entered.connect(func() -> void: AudioMgr.play_ui_hover())
+	shake.mouse_entered.connect(func() -> void: AudioMgr.play_ui_hover())
 	_wire_focus()
 
 
@@ -68,8 +71,8 @@ func _on_sfx(v: float) -> void:
 	_pct(sfx_v, v)
 
 
-func _on_sfx_released(_changed: bool) -> void:
-	AudioMgr.play(&"ui_click", 0.02, -2.0)
+func _on_slider_released(_changed: bool) -> void:
+	AudioMgr.play_ui()
 
 
 func _on_ui(v: float) -> void:
@@ -79,14 +82,11 @@ func _on_ui(v: float) -> void:
 	_pct(ui_v, v)
 
 
-func _on_ui_released(_changed: bool) -> void:
-	AudioMgr.play_ui()
-
-
 func _on_numbers(on: bool) -> void:
 	Game.damage_numbers = on
 	Tuning.data.damage_numbers = on
 	Game.save_settings()
+	AudioMgr.play_ui()
 
 
 func _on_shake(on: bool) -> void:
@@ -115,6 +115,11 @@ func _wire_focus() -> void:
 	numbers.focus_neighbor_top = ui_s.get_path()
 	numbers.focus_neighbor_bottom = shake.get_path()
 	shake.focus_neighbor_top = numbers.get_path()
+	shake.focus_neighbor_bottom = shake.get_path()
+	master_s.focus_neighbor_top = master_s.get_path()
+	for s in [master_s, music_s, sfx_s, ui_s]:
+		s.focus_neighbor_left = s.get_path()
+		s.focus_neighbor_right = s.get_path()
 
 
 func _style() -> void:
@@ -138,25 +143,49 @@ func _style() -> void:
 	var nsb := StyleBoxFlat.new()
 	nsb.bg_color = Color(0, 0, 0, 0)
 	nsb.set_content_margin_all(4)
+	var focus_box := nsb.duplicate() as StyleBoxFlat
+	focus_box.border_color = Color("F3C75E")
+	focus_box.set_border_width_all(2)
+	focus_box.set_corner_radius_all(6)
+	var hover_box := nsb.duplicate() as StyleBoxFlat
+	hover_box.border_color = Color("AFCEDB")
+	hover_box.set_border_width_all(2)
+	hover_box.set_corner_radius_all(6)
 	for toggle in [numbers, shake]:
 		toggle.add_theme_stylebox_override("normal", nsb)
 		toggle.add_theme_stylebox_override("pressed", nsb)
-		toggle.add_theme_stylebox_override("hover", nsb)
-		toggle.add_theme_stylebox_override("focus", nsb)
+		toggle.add_theme_stylebox_override("hover", hover_box)
+		toggle.add_theme_stylebox_override("focus", focus_box)
 		toggle.add_theme_color_override("font_color", Color("AFCEDB"))
 		toggle.add_theme_color_override("font_pressed_color", Color("F4E8D1"))
 		toggle.add_theme_color_override("font_hover_color", Color("8CE8FF"))
 		toggle.custom_minimum_size = Vector2(0, 28)
 	for s in [master_s, music_s, sfx_s, ui_s]:
-		s.custom_minimum_size = Vector2(220, 18)
+		s.custom_minimum_size = Vector2(160, 18)
 		var grab := StyleBoxFlat.new()
 		grab.bg_color = Color("51BFB4")
 		grab.border_color = Color("8CE8FF")
 		grab.set_border_width_all(1)
 		grab.set_corner_radius_all(6)
 		grab.set_content_margin_all(4)
+		var hi := grab.duplicate() as StyleBoxFlat
+		hi.bg_color = Color("F3C75E")
 		s.add_theme_stylebox_override("grabber_area", grab)
+		s.add_theme_stylebox_override("grabber_area_highlight", hi)
 		s.add_theme_stylebox_override("slider", _track())
+		s.focus_entered.connect(_focus_slider.bind(s))
+		s.focus_exited.connect(_blur_slider.bind(s))
+
+
+func _focus_slider(slider: HSlider) -> void:
+	var track := _track()
+	track.border_color = Color("F3C75E")
+	track.set_border_width_all(2)
+	slider.add_theme_stylebox_override("slider", track)
+
+
+func _blur_slider(slider: HSlider) -> void:
+	slider.add_theme_stylebox_override("slider", _track())
 
 
 func _track() -> StyleBoxFlat:

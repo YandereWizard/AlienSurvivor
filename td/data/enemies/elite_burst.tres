@@ -6,10 +6,10 @@
 script = ExtResource("1")
 id = &"elite_burst"
 display_name = "Burst Crown"
-max_hp = 150.0
-speed = 92.0
+max_hp = 200.0
+speed = 86.0
 core_damage = 10.0
-gold = 22
+gold = 24
 xp = 12
 touch_dps = 10.0
 elite = true

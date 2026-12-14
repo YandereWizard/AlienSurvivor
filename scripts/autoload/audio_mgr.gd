@@ -20,6 +20,7 @@ const SFX := {
 	&"pitchfork_jab": "res://audio/sfx/pitchfork_jab.wav",
 	&"player_hurt": "res://audio/sfx/player_hurt.wav",
 	&"ui_click": "res://audio/sfx/ui_click.wav",
+	&"ui_hover": "res://audio/sfx/ui_hover.wav",
 	&"menu_open": "res://audio/sfx/menu_open.wav",
 	&"kill_pop": "res://audio/sfx/kill_pop.wav",
 	&"bubble_pop": "res://audio/sfx/juice_pop.wav",
@@ -118,6 +119,7 @@ var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _music: AudioStreamPlayer
 var _duck_left: float = 0.0
+var _hover_ms: int = 0
 var _duck_to: float = 1.0
 var _music_id: StringName = &""
 var _xfade: Tween
@@ -241,6 +243,15 @@ func _play(id: StringName, pitch_var: float, volume_db: float, pitch_mul: float,
 func play_ui() -> void:
 	_ensure_buses()
 	_play(&"ui_click", 0.02, -4.0, 1.0, "UI")
+
+
+func play_ui_hover() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _hover_ms < 90:
+		return
+	_hover_ms = now
+	_ensure_buses()
+	_play(&"ui_hover", 0.04, -10.0, 1.0, "UI")
 
 
 func start_music(kind: StringName = &"") -> void:

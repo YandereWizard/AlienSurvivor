@@ -27,3 +27,30 @@ extends Resource
 @export var tower_xp_level_step: int = 30
 @export var evo_level: int = 8
 @export var evo_gold: int = 3000
+## Each player after the first. 0 leaves a solo match on the raw stats.
+## HP and speed hit enemies as they spawn. Gold hits the bounty. Core HP
+## scales the shared base, then team rewards multiply that.
+@export var hp_per_extra_player: float = 0.0
+@export var speed_per_extra_player: float = 0.0
+@export var gold_per_extra_player: float = 0.0
+@export var core_per_extra_player: float = 0.0
+
+
+func hp_mul(player_count: int) -> float:
+	return _squad(hp_per_extra_player, player_count)
+
+
+func speed_mul(player_count: int) -> float:
+	return _squad(speed_per_extra_player, player_count)
+
+
+func gold_mul(player_count: int) -> float:
+	return _squad(gold_per_extra_player, player_count)
+
+
+func core_mul(player_count: int) -> float:
+	return _squad(core_per_extra_player, player_count)
+
+
+func _squad(per_extra: float, player_count: int) -> float:
+	return 1.0 + per_extra * float(maxi(player_count, 1) - 1)

@@ -84,6 +84,8 @@ var _reward_hold: bool = false
 var _wave_spawned: int = 0
 var _wave_released: bool = false
 var _victory_done: bool = false
+## Damage actually dealt, keyed by tower id or "players". The balance harness reads this.
+var damage_by: Dictionary = {}
 
 
 func _ready() -> void:
@@ -431,13 +433,26 @@ func spawn_enemy(def_id: StringName, path_index: int, progress: float, speed_ove
 	var id := _next_enemy
 	_next_enemy += 1
 	var speed := data.speed if speed_override < 0.0 else speed_override
+	var squad_hp := 1.0
+	var squad_spd := 1.0
+	if balance:
+		var heads := maxi(players.size(), 1)
+		squad_hp = balance.hp_mul(heads)
+		squad_spd = balance.speed_mul(heads)
+	speed *= squad_spd
+	var hp := data.max_hp * squad_hp
+	if data.ability == &"boss" and layout and layout.boss_hp_mul > 0.0:
+		hp *= layout.boss_hp_mul
 	var shield := data.ability_a if data.ability == &"shield" else 0.0
+	shield *= squad_hp
 	enemies[id] = {
 		"path": path_index,
 		"progress": clampf(progress, 0.0, 0.98),
 		"def_id": def_id,
 		"speed": speed,
-		"hp": data.max_hp,
+		"hp": hp,
+		"hp_max": hp,
+		"shield_max": shield,
 		"spread": spread,
 		"slow_mul": 1.0,
 		"slow_until": 0.0,
@@ -455,6 +470,23 @@ func spawn_enemy(def_id: StringName, path_index: int, progress: float, speed_ove
 	}
 	# The entrance banner waits until the crown is under the HUD. See TdElites.
 	return id
+
+
+func note_damage(bucket: String, amount: float) -> void:
+	if amount <= 0.0 or bucket == "":
+		return
+	damage_by[bucket] = float(damage_by.get(bucket, 0.0)) + amount
+
+
+func enemy_hp_cap(st: Dictionary) -> float:
+	if st.has("hp_max"):
+		return maxf(float(st["hp_max"]), 1.0)
+	var data := TdCatalog.enemy(st.get("def_id", &""))
+	var base := data.max_hp if data else 1.0
+	var squad := 1.0
+	if balance:
+		squad = balance.hp_mul(maxi(players.size(), 1))
+	return maxf(base * squad, 1.0)
 
 
 func lane_curves() -> Array[Curve2D]:
@@ -515,7 +547,10 @@ func kill_enemy(id: int, killer: int = 0) -> void:
 	if data and data.ability == &"boss":
 		TdElites.on_boss_down(self)
 	if data:
-		gold += int(data.gold)
+		var bounty := float(data.gold)
+		if balance:
+			bounty *= balance.gold_mul(maxi(players.size(), 1))
+		gold += int(round(bounty))
 		if killer > 0 and players.has(killer):
 			var gain := balance.scrap_per_kill if balance else 2
 			var scrap_mul := float(st.get("scrap_mul", 1.0))
@@ -980,6 +1015,7 @@ func spawn_players(ids: Array) -> void:
 			"skin": String(TdNet.skin_for(id)),
 		}
 	spawned = true
+	apply_run_stats(true)
 
 
 @rpc("any_peer", "unreliable")
@@ -1431,6 +1467,8 @@ func debug_resolve_reward() -> void:
 
 func apply_run_stats(adjust_hp: bool) -> void:
 	var base := balance.core_max_hp if balance else 100.0
+	if balance:
+		base *= balance.core_mul(maxi(players.size(), 1))
 	var new_max := base * run.team_mul(&"core_hp")
 	if adjust_hp:
 		var gained := new_max - core_max_hp

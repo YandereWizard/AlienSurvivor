@@ -64,7 +64,8 @@ client = load("/tmp/td_client.txt")
 errs = []
 if host["core"] != client["core"]:
     errs.append(f"core {host['core']} vs {client['core']}")
-if float(host["core"]) >= 100.0:
+core_max = float(host.get("core_max", host["core"]))
+if float(host["core"]) >= core_max:
     errs.append("core was not damaged")
 if host["paused"] != "1" or client["paused"] != "1":
     errs.append(f"pause host={host['paused']} client={client['paused']}")

@@ -34,6 +34,13 @@ var _boss_name: Label
 var _boss_track: ColorRect
 var _boss_fill: ColorRect
 var _boss_note: Label
+var _pause_resume: Button
+var _pause_settings_btn: Button
+var _pause_leave: Button
+var _pause_settings: Control
+var _defeat_leave: Button
+var _pause_was: bool = false
+var _defeat_was: bool = false
 
 
 func _ready() -> void:
@@ -188,22 +195,36 @@ func _build_hud() -> void:
 	dim.color = Color(0.08, 0.12, 0.18, 0.55)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_pause_layer.add_child(dim)
-	_pause_label = _label(_pause_layer, Vector2(340, 280), 600, "PAUSED")
+	var card := Panel.new()
+	card.position = Vector2(430, 150)
+	card.size = Vector2(420, 420)
+	var card_style := StyleBoxFlat.new()
+	card_style.bg_color = Color(0.12, 0.16, 0.22, 0.96)
+	card_style.border_color = Color("51BFB4")
+	card_style.set_border_width_all(3)
+	card_style.set_corner_radius_all(14)
+	card.name = "PauseCard"
+	card.add_theme_stylebox_override("panel", card_style)
+	_pause_layer.add_child(card)
+	_pause_label = _label(_pause_layer, Vector2(430, 168), 420, "PAUSED")
 	_pause_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_pause_label.add_theme_font_size_override("font_size", 48)
+	_pause_label.add_theme_font_size_override("font_size", 36)
 	_pause_label.add_theme_color_override("font_color", Color("F3C75E"))
-	var sub := _label(_pause_layer, Vector2(340, 350), 600, "Any player can resume with Esc")
+	var sub := _label(_pause_layer, Vector2(430, 220), 420, "Esc or B resumes")
+	sub.name = "PauseHint"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var leave := Button.new()
-	leave.text = "LEAVE MATCH"
-	leave.position = Vector2(490, 410)
-	leave.custom_minimum_size = Vector2(300, 48)
-	UiStyle.polish_button(leave)
-	leave.pressed.connect(func() -> void:
-		AudioMgr.play_ui()
+	_pause_resume = _menu_button(_pause_layer, "RESUME", Vector2(490, 270), func() -> void:
+		session.local_set_pause(false)
+	)
+	_pause_settings_btn = _menu_button(_pause_layer, "SETTINGS", Vector2(490, 330), _toggle_match_settings)
+	_pause_leave = _menu_button(_pause_layer, "LEAVE MATCH", Vector2(490, 390), func() -> void:
 		TdNet.leave_to_title()
 	)
-	_pause_layer.add_child(leave)
+	UiStyle.wire_vertical([_pause_resume, _pause_settings_btn, _pause_leave])
+	_pause_settings = load("res://scenes/ui/settings_panel.tscn").instantiate()
+	_pause_settings.position = Vector2(420, 150)
+	_pause_settings.visible = false
+	_pause_layer.add_child(_pause_settings)
 	_defeat_layer = CanvasLayer.new()
 	_defeat_layer.name = "DefeatLayer"
 	_defeat_layer.layer = 30
@@ -213,22 +234,20 @@ func _build_hud() -> void:
 	defeat_dim.color = Color(0.1, 0.06, 0.08, 0.72)
 	defeat_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_defeat_layer.add_child(defeat_dim)
-	var defeat_title := _label(_defeat_layer, Vector2(240, 250), 800, "CORE DESTROYED")
+	var defeat_card := Panel.new()
+	defeat_card.position = Vector2(390, 200)
+	defeat_card.size = Vector2(500, 280)
+	defeat_card.add_theme_stylebox_override("panel", card_style)
+	_defeat_layer.add_child(defeat_card)
+	var defeat_title := _label(_defeat_layer, Vector2(390, 220), 500, "CORE DESTROYED")
 	defeat_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	defeat_title.add_theme_font_size_override("font_size", 48)
+	defeat_title.add_theme_font_size_override("font_size", 36)
 	defeat_title.add_theme_color_override("font_color", Color("EF765E"))
-	var defeat_sub := _label(_defeat_layer, Vector2(240, 320), 800, "The core is gone. This run is over.")
+	var defeat_sub := _label(_defeat_layer, Vector2(390, 280), 500, "The core is gone. Esc or B leaves.")
 	defeat_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var defeat_leave := Button.new()
-	defeat_leave.text = "LEAVE MATCH"
-	defeat_leave.position = Vector2(490, 390)
-	defeat_leave.custom_minimum_size = Vector2(300, 48)
-	UiStyle.polish_button(defeat_leave)
-	defeat_leave.pressed.connect(func() -> void:
-		AudioMgr.play_ui()
+	_defeat_leave = _menu_button(_defeat_layer, "LEAVE MATCH", Vector2(490, 360), func() -> void:
 		TdNet.leave_to_title()
 	)
-	_defeat_layer.add_child(defeat_leave)
 
 
 ## The camera letterboxes the map. These panels are that same navy, kept
@@ -255,6 +274,48 @@ func _hud_bar(hud: Node, y: float, height: float, width: float) -> void:
 	bar.size = Vector2(width, height)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(bar)
+
+
+func _menu_button(parent: Node, text: String, pos: Vector2, cb: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.position = pos
+	button.custom_minimum_size = Vector2(300, 48)
+	button.size = Vector2(300, 48)
+	UiStyle.polish_button(button)
+	button.custom_minimum_size = Vector2(300, 48)
+	button.pressed.connect(func() -> void:
+		AudioMgr.play_ui()
+		cb.call()
+	)
+	parent.add_child(button)
+	return button
+
+
+func _toggle_match_settings() -> void:
+	_set_match_settings(not _pause_settings.visible)
+
+
+func _set_match_settings(open: bool) -> void:
+	if _pause_settings == null:
+		return
+	_pause_settings.visible = open
+	for button in [_pause_resume, _pause_settings_btn, _pause_leave]:
+		if button:
+			button.visible = not open
+	var hint := _pause_layer.get_node_or_null("PauseHint") as CanvasItem
+	if hint:
+		hint.visible = not open
+	var card := _pause_layer.get_node_or_null("PauseCard") as CanvasItem
+	if card:
+		card.visible = not open
+	if open and _pause_settings.has_method("refresh"):
+		_pause_settings.refresh()
+		var slider := _pause_settings.find_child("Slider", true, false) as Control
+		if slider:
+			slider.grab_focus()
+	elif _pause_resume:
+		_pause_resume.grab_focus()
 
 
 func _label(parent: Node, pos: Vector2, width: float, text: String) -> Label:
@@ -337,8 +398,17 @@ func _refresh_hud() -> void:
 	if banner == "" and not session.reward_open:
 		banner = _run_text()
 	_banner_label.text = banner
-	_pause_layer.visible = session.paused and not session.defeated and not session.reward_open and not TdNet.lane_demo
+	var show_pause := session.paused and not session.defeated and not session.reward_open and not TdNet.lane_demo
+	if show_pause and not _pause_was and _pause_resume:
+		_pause_resume.grab_focus()
+	if not show_pause and _pause_was:
+		_set_match_settings(false)
+	_pause_was = show_pause
+	_pause_layer.visible = show_pause
 	$HUD.visible = not session.reward_open
+	if session.defeated and not _defeat_was and _defeat_leave:
+		_defeat_leave.grab_focus()
+	_defeat_was = session.defeated
 	_defeat_layer.visible = session.defeated
 	if session.paused:
 		var who := "P%d" % _slot_of(session.paused_by)
@@ -363,7 +433,7 @@ func _refresh_boss() -> void:
 			continue
 		found = true
 		var hp := float(session.enemies[id].get("hp", data.max_hp))
-		ratio = clampf(hp / maxf(data.max_hp, 1.0), 0.0, 1.0)
+		ratio = clampf(hp / session.enemy_hp_cap(session.enemies[id]), 0.0, 1.0)
 		phase = int(session.enemies[id].get("phase", 0)) + 1
 		title = "%s   ·   PHASE %d" % [data.display_name.to_upper(), phase]
 		break
@@ -376,17 +446,25 @@ func _refresh_boss() -> void:
 	_banner_label.position.y = 654.0 if found else 40.0
 	_hint_label.position.y = 690.0 if found else 680.0
 	_core_label.size.x = 270.0 if found else 420.0
-	_boss_name.position = Vector2(340, 0)
-	_boss_name.size.x = 400.0
-	_boss_note.position = Vector2(390, 44)
-	_boss_note.size.x = 500.0
-	_role_label.position = Vector2(760, 2) if found else Vector2(420, 12)
-	_role_label.size.x = 240.0 if found else 560.0
+	_boss_name.position = Vector2(400, 2)
+	_boss_name.size = Vector2(280, 28)
+	_boss_name.clip_text = true
+	# The ability ring is drawn at x=348. Keep the bar and the shell line clear of it.
+	_boss_track.position = Vector2(410, 32)
+	_boss_track.size = Vector2(260, 14)
+	_boss_fill.position = Vector2(412, 34)
+	_boss_fill.size.y = 10
+	_boss_note.position = Vector2(400, 50)
+	_boss_note.size = Vector2(280, 22)
+	_boss_note.clip_text = true
+	_role_label.position = Vector2(700, 4) if found else Vector2(420, 12)
+	_role_label.size = Vector2(310, 28) if found else Vector2(560, 28)
+	_role_label.clip_text = true
 	_role_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if not found:
 		return
 	_boss_name.text = title
-	_boss_fill.size.x = 496.0 * ratio
+	_boss_fill.size.x = 256.0 * ratio
 	_boss_fill.color = Color("EF765E") if ratio < 0.35 else Color("8879C4")
 	if session.telegraph_left > 0.05:
 		_boss_note.text = "PULSE  ·  TOWERS LOCK IN %.1f" % session.telegraph_left
@@ -501,12 +579,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			session.ask_ability()
 		get_viewport().set_input_as_handled()
 		return
-	if not event.is_action_pressed("pause"):
+	var backing := event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")
+	if _pause_settings and _pause_settings.visible and backing:
+		_set_match_settings(false)
+		get_viewport().set_input_as_handled()
 		return
-	if session.defeated:
+	if session.defeated and backing:
+		TdNet.leave_to_title()
+		get_viewport().set_input_as_handled()
 		return
-	session.local_set_pause(not session.paused)
-	get_viewport().set_input_as_handled()
+	if session.paused and backing:
+		session.local_set_pause(false)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("pause"):
+		session.local_set_pause(true)
+		get_viewport().set_input_as_handled()
 
 
 func _on_peer_left(_id: int) -> void:
@@ -794,6 +882,7 @@ func _write_report() -> void:
 		return
 	var lines: PackedStringArray = []
 	lines.append("core=%.2f" % session.core_hp)
+	lines.append("core_max=%.2f" % session.core_max_hp)
 	lines.append("paused=%d" % (1 if session.paused else 0))
 	lines.append("paused_by=%d" % session.paused_by)
 	lines.append("defeated=%d" % (1 if session.defeated else 0))
