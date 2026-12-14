@@ -88,7 +88,9 @@ func _lift_props() -> void:
 	# Props share the actor list so a player in front of a barn or tower
 	# draws over it, and a player behind draws under it.
 	var actors := $World/Actors as Node2D
-	actors.y_sort_enabled = true
+	# Engine y-sort uses the node origin. Props stay centered on their
+	# authored point, so the order is applied by hand from sort_feet.
+	actors.y_sort_enabled = false
 	var props: Array[Node] = []
 	for child in battlefield.get_children():
 		if bool(child.get_meta("ysort_prop", false)):
@@ -239,12 +241,36 @@ func _process(delta: float) -> void:
 	if _wipe_left > 0.0:
 		_wipe_left = maxf(_wipe_left - delta, 0.0)
 	_sync_actors()
+	_sort_actors.call_deferred()
 	_refresh_hud()
 	_scripted(delta)
 	_build_demo(delta)
 	_upgrade_demo(delta)
 	_lane_demo(delta)
 	_map_shot(delta)
+
+
+func _sort_actors() -> void:
+	var actors := $World/Actors as Node2D
+	if actors == null:
+		return
+	var kids: Array[Node] = []
+	for child in actors.get_children():
+		kids.append(child)
+	kids.sort_custom(func(a: Node, b: Node) -> bool:
+		return _feet_y(a) < _feet_y(b)
+	)
+	for i in kids.size():
+		if actors.get_child(i) != kids[i]:
+			actors.move_child(kids[i], i)
+
+
+func _feet_y(node: Node) -> float:
+	if node.has_meta("sort_feet"):
+		return float(node.get_meta("sort_feet"))
+	if node is Node2D:
+		return (node as Node2D).position.y
+	return 0.0
 
 
 func _refresh_hud() -> void:

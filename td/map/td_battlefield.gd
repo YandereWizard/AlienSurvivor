@@ -257,15 +257,14 @@ func _paint_props(layout: TdMapDef) -> void:
 			continue
 		var spr := Sprite2D.new()
 		spr.texture = load(prop.texture_path) as Texture2D
+		spr.position = prop.position
 		spr.scale = Vector2(prop.sprite_scale, prop.sprite_scale)
-		# Sort by the ground line, not the middle of the art. The picture stays put.
-		var half_h := spr.texture.get_height() * spr.scale.y * 0.5
-		spr.centered = true
-		spr.offset = Vector2(0.0, -half_h)
-		spr.position = prop.position + Vector2(0.0, half_h)
 		spr.z_index = 0
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		spr.set_meta("ysort_prop", true)
+		# Drawn on the authored point. Sort uses the ground line instead.
+		var half := spr.texture.get_height() * spr.scale.y * 0.5
+		spr.set_meta("sort_feet", prop.position.y + half)
 		add_child(spr)
 
 
