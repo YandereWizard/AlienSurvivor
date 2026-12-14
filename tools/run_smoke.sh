@@ -209,6 +209,21 @@ if ! grep -q "TD_SYNC PASS" "$TD_LOG"; then
   echo "TD_SYNC FAIL (missing PASS line)"
   exit 1
 fi
+echo "Tower defense map selection (one lane, host and client)..."
+MAP_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/td_map_test.tscn >"$MAP_LOG" 2>&1
+MAP_RC=$?
+set -e
+cat "$MAP_LOG"
+if [[ $MAP_RC -ne 0 ]] || grep -E "SCRIPT ERROR|freed object|Trying to cast" "$MAP_LOG"; then
+  echo "TD_MAP FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "TD_MAP PASS" "$MAP_LOG"; then
+  echo "TD_MAP FAIL (missing PASS line)"
+  exit 1
+fi
 echo "Booting main scene for 90 frames..."
 "$GODOT" --headless --path "$ROOT" --quit-after 90
 echo "All smoke steps finished."

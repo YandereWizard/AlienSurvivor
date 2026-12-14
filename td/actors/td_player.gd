@@ -25,7 +25,7 @@ func setup(id: int, player_slot: int, session: TdSession) -> void:
 	peer_id = id
 	slot = player_slot
 	_session = session
-	z_index = 2
+	z_index = 0
 	_build_visual()
 	_last_pos = session.player_pos(peer_id)
 

@@ -5,6 +5,11 @@ extends RefCounted
 
 const BALANCE_PATH := "res://td/data/balance.tres"
 const MAP_PATH := "res://td/data/maps/farm_test.tres"
+## Add a map by dropping a TdMapDef in this list. Order is the menu order.
+const MAP_PATHS: Array[String] = [
+	"res://td/data/maps/farm_test.tres",
+	"res://td/data/maps/one_lane.tres",
+]
 const WAVE_PATH := "res://td/data/waves/farm_march.tres"
 const CHARACTER_PATHS: Array[String] = [
 	"res://td/data/characters/pebble.tres",
@@ -29,7 +34,7 @@ const TOWER_PATHS: Array[String] = [
 ]
 
 static var _balance: TdBalance
-static var _map: TdMapDef
+static var _maps: Dictionary = {}
 static var _characters: Array[TdCharacterDef] = []
 static var _enemies: Array[TdEnemyDef] = []
 static var _towers: Array[TdTowerDef] = []
@@ -38,7 +43,7 @@ static var _wave: TdWaveDef
 
 static func clear_cache() -> void:
 	_balance = null
-	_map = null
+	_maps = {}
 	_characters = []
 	_enemies = []
 	_towers = []
@@ -51,10 +56,49 @@ static func balance() -> TdBalance:
 	return _balance
 
 
+static func maps() -> Array[TdMapDef]:
+	var out: Array[TdMapDef] = []
+	for path in MAP_PATHS:
+		var data := _load_map(path)
+		if data:
+			out.append(data)
+	return out
+
+
+static func map_by_id(id: StringName) -> TdMapDef:
+	for data in maps():
+		if data.id == id:
+			return data
+	return null
+
+
 static func map() -> TdMapDef:
-	if _map == null:
-		_map = load(MAP_PATH) as TdMapDef
-	return _map
+	var id := &"farm_test"
+	if TdNet != null and TdNet.map_id != &"":
+		id = TdNet.map_id
+	var data := map_by_id(id)
+	if data == null:
+		data = map_by_id(&"farm_test")
+	if data == null:
+		data = _load_map(MAP_PATH)
+	return data
+
+
+static func blurb_for(layout: TdMapDef) -> String:
+	if layout == null:
+		return ""
+	if layout.blurb != "":
+		return layout.blurb
+	return "Three dirt lanes meet at the core."
+
+
+static func _load_map(path: String) -> TdMapDef:
+	if _maps.has(path):
+		return _maps[path] as TdMapDef
+	var data := load(path) as TdMapDef
+	if data:
+		_maps[path] = data
+	return data
 
 
 static func characters() -> Array[TdCharacterDef]:
@@ -149,16 +193,53 @@ static func wave() -> TdWaveDef:
 	return _wave
 
 
+static func wave_for(layout: TdMapDef) -> TdWaveDef:
+	if layout and layout.wave_path != "" and ResourceLoader.exists(layout.wave_path):
+		return load(layout.wave_path) as TdWaveDef
+	return wave()
+
+
 static func validate() -> PackedStringArray:
 	var errors: PackedStringArray = []
 	var bal := balance()
 	if bal == null or bal.core_max_hp <= 0.0 or bal.max_players < 2:
 		errors.append("balance")
-	var layout := map()
+	var layout := map_by_id(&"farm_test")
 	if layout == null or layout.paths.size() < 2 or layout.build_areas.is_empty() or layout.props.is_empty():
 		errors.append("map")
 	elif layout.spawn_points.size() < layout.paths.size():
 		errors.append("spawns")
+	if maps().size() < 2:
+		errors.append("map list")
+	for candidate in maps():
+		if candidate == null or candidate.paths.is_empty() or candidate.build_areas.is_empty():
+			errors.append("map shape")
+			continue
+		if candidate.spawn_points.size() < 4:
+			errors.append("map %s spawns" % String(candidate.id))
+		for path in candidate.paths:
+			if path == null or path.points.size() < 2:
+				errors.append("map %s path" % String(candidate.id))
+				continue
+			var end: Vector2 = path.points[path.points.size() - 1]
+			if end.distance_to(candidate.core_position) > 2.0:
+				errors.append("map %s path end" % String(candidate.id))
+		var book := wave_for(candidate)
+		if book == null or book.entries.is_empty():
+			errors.append("map %s wave" % String(candidate.id))
+		else:
+			for entry in book.entries:
+				if entry == null or enemy(entry.enemy_id) == null:
+					errors.append("map %s wave entry" % String(candidate.id))
+					break
+				if entry.path_index < 0 or entry.path_index >= candidate.paths.size():
+					errors.append("map %s wave path" % String(candidate.id))
+					break
+		if candidate.pads_must_reach:
+			for problem in TdRules.pad_range_errors(candidate):
+				errors.append("%s %s" % [String(candidate.id), problem])
+		if candidate.wave_skip and (candidate.start_gold < 2000 or candidate.start_scrap < 200):
+			errors.append("map %s purse" % String(candidate.id))
 	if playable_characters().size() != 1 or character(&"pebble") == null:
 		errors.append("characters")
 	for problem in TdProgress.validate():

@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="TdWaveDef" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_wave_def.gd" id="1_wave"]
+[ext_resource type="Script" path="res://td/data/td_spawn_entry.gd" id="2_spawn"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("2_spawn")
+enemy_id = &"juice_grape"
+path_index = 0
+delay = 0.35
+count = 5
+spacing = 0.8
+wave = 0
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("2_spawn")
+enemy_id = &"juice_grape"
+path_index = 0
+delay = 0.25
+count = 7
+spacing = 0.45
+wave = 1
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("2_spawn")
+enemy_id = &"juice_grape"
+path_index = 0
+delay = 0.4
+count = 4
+spacing = 0.9
+wave = 2
+
+[resource]
+script = ExtResource("1_wave")
+id = &"one_lane_march"
+display_name = "One-Lane March"
+entries = Array[TdSpawnEntry]([SubResource("e0"), SubResource("e1"), SubResource("e2")])

@@ -17,6 +17,8 @@ const LANE_TINTS: Array[Color] = [
 
 var _paths: Array[Path2D] = []
 var _layout: TdMapDef
+## Menu backdrops hide the teal pads and the BUILD tags.
+var show_pads: bool = true
 
 
 func _ready() -> void:
@@ -24,6 +26,7 @@ func _ready() -> void:
 
 
 func build(layout: TdMapDef) -> void:
+	_clear()
 	_layout = layout
 	if layout == null:
 		return
@@ -38,11 +41,19 @@ func build(layout: TdMapDef) -> void:
 		add_child(path)
 		_paths.append(path)
 		_paint_lane(path.curve, i)
-	for area in layout.build_areas:
-		_paint_build(area.points)
+	if show_pads:
+		for area in layout.build_areas:
+			_paint_build(area.points)
 	_paint_props(layout)
-	_paint_decor()
+	_paint_decor(layout)
 	queue_redraw()
+
+
+func _clear() -> void:
+	for child in get_children():
+		child.free()
+	_paths.clear()
+	_layout = null
 
 
 func curves() -> Array[Curve2D]:
@@ -154,16 +165,21 @@ func _paint_props(layout: TdMapDef) -> void:
 		spr.texture = load(prop.texture_path) as Texture2D
 		spr.position = prop.position
 		spr.scale = Vector2(prop.sprite_scale, prop.sprite_scale)
-		spr.z_index = -8
+		spr.z_index = 0
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.set_meta("ysort_prop", true)
 		add_child(spr)
 
 
-func _paint_decor() -> void:
-	var spots := [
+func _paint_decor(layout: TdMapDef) -> void:
+	var spots: Array[Vector2] = [
 		Vector2(120, 560), Vector2(240, 600), Vector2(500, 620),
 		Vector2(700, 600), Vector2(1100, 140), Vector2(160, 500),
 	]
+	if layout and not layout.decor.is_empty():
+		spots.clear()
+		for point in layout.decor:
+			spots.append(point)
 	var flower := load(FLOWER) as Texture2D
 	var tuft := load(TUFT) as Texture2D
 	for i in spots.size():
@@ -180,7 +196,7 @@ func _paint_decor() -> void:
 
 
 func _draw() -> void:
-	if _layout == null:
+	if _layout == null or not show_pads:
 		return
 	var font := ThemeDB.fallback_font
 	for area in _layout.build_areas:

@@ -14,7 +14,13 @@ var build_demo: bool = false
 var gallery_dir: String = ""
 var showcase_dir: String = ""
 var upgrade_demo: bool = false
+var lane_demo: bool = false
 var weapon_picks: Dictionary = {}
+## Host's map. Clients copy it from the lobby roster and from travel_to_match.
+var map_id: StringName = &"farm_test"
+var queue_host: bool = false
+var queue_join: bool = false
+var join_address: String = "127.0.0.1"
 ## In-process tests set this so a disconnect does not change the scene.
 var suppress_scene_changes: bool = false
 
@@ -36,6 +42,13 @@ func port() -> int:
 	if data == null:
 		return 24590
 	return int(data.net_port)
+
+
+func apply_map(id: String) -> void:
+	var key := StringName(id.strip_edges())
+	if key == &"" or TdCatalog.map_by_id(key) == null:
+		key = &"farm_test"
+	map_id = key
 
 
 func weapon_for(peer: int) -> StringName:
@@ -89,7 +102,9 @@ func is_online() -> bool:
 
 
 @rpc("authority", "call_local", "reliable")
-func travel_to_match() -> void:
+func travel_to_match(chosen_map: String = "") -> void:
+	if chosen_map != "":
+		apply_map(chosen_map)
 	if suppress_scene_changes:
 		return
 	get_tree().paused = false
@@ -109,6 +124,9 @@ func leave_to_title() -> void:
 	gallery_dir = ""
 	showcase_dir = ""
 	upgrade_demo = false
+	lane_demo = false
+	queue_host = false
+	queue_join = false
 	close()
 	if suppress_scene_changes:
 		_leaving = false

@@ -51,7 +51,7 @@ const _CANVAS := {
 func setup(id: int, session: TdSession) -> void:
 	tower_id = id
 	_session = session
-	z_index = 3
+	z_index = 0
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var st: Dictionary = session.towers[id]
 	var data := TdCatalog.tower(st["def_id"])

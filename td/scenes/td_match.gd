@@ -28,12 +28,15 @@ var _map_shot_t: float = 0.0
 var _defeat_layer: CanvasLayer
 var _built_demo: bool = false
 var _build_shot_t: float = 0.0
+var _lane_arranged: bool = false
+var _lane_hold: float = 0.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	session = $Session as TdSession
 	battlefield = $World/Battlefield as TdBattlefield
+	_lift_props()
 	_build_hud()
 	var layout := TdCatalog.map()
 	var cam := $World/Camera as Camera2D
@@ -65,6 +68,23 @@ func _ready() -> void:
 		showcase.start(self)
 	if not multiplayer.peer_disconnected.is_connected(_on_peer_left):
 		multiplayer.peer_disconnected.connect(_on_peer_left)
+
+
+func _lift_props() -> void:
+	# Props share the actor list so a player in front of a barn or tower
+	# draws over it, and a player behind draws under it.
+	var actors := $World/Actors as Node2D
+	var props: Array[Node] = []
+	for child in battlefield.get_children():
+		if bool(child.get_meta("ysort_prop", false)):
+			props.append(child)
+	for child in props:
+		var sprite := child as Node2D
+		var at := sprite.position
+		battlefield.remove_child(sprite)
+		actors.add_child(sprite)
+		sprite.position = at
+		sprite.z_index = 0
 
 
 func _fit_camera(cam: Camera2D, layout: TdMapDef) -> void:
@@ -99,7 +119,7 @@ func _build_hud() -> void:
 	_banner_label.add_theme_color_override("font_color", Color("F3C75E"))
 	_role_label = _label(hud, Vector2(420, 12), 560, "")
 	_role_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hint_label = _label(hud, Vector2(16, 680), 780, "WASD / stick  ·  F or RB ability  ·  Esc pauses everyone")
+	_hint_label = _label(hud, Vector2(16, 680), 1000, "WASD / stick  ·  F or RB ability  ·  Esc pauses everyone")
 	_hint_label.add_theme_color_override("font_color", Color("AFCEDB"))
 	_defeat_label = _label(hud, Vector2(360, 80), 560, "")
 	_defeat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -181,6 +201,7 @@ func _process(delta: float) -> void:
 	_scripted(delta)
 	_build_demo(delta)
 	_upgrade_demo(delta)
+	_lane_demo(delta)
 	_map_shot(delta)
 
 
@@ -198,14 +219,26 @@ func _refresh_hud() -> void:
 		role = "HOST" if multiplayer.is_server() else "CLIENT"
 		if session.phase == TdSession.PHASE_PREP and not session.defeated:
 			phase_name = "   ·   PREP"
-	_role_label.text = "%s   ·   %d players%s" % [role, session.players.size(), phase_name]
+	var wave_name := ""
+	if session.layout and session.layout.wave_skip:
+		wave_name = "   ·   WAVE %d" % (session.wave_index + 1)
+	_role_label.text = "%s   ·   %d players%s%s" % [role, session.players.size(), wave_name, phase_name]
+	_hint_label.text = _hint_text()
+	if session.layout and session.layout.wave_skip:
+		_hint_label.add_theme_font_size_override("font_size", 15)
 	_banner_label.text = _banner_text()
-	_pause_layer.visible = session.paused and not session.defeated
+	_pause_layer.visible = session.paused and not session.defeated and not TdNet.lane_demo
 	_defeat_layer.visible = session.defeated
 	if session.paused:
 		var who := "P%d" % _slot_of(session.paused_by)
 		_pause_label.text = "PAUSED  ·  %s" % who
 	_defeat_label.text = ""
+
+
+func _hint_text() -> String:
+	if session.layout and session.layout.wave_skip:
+		return "TEST MAP  ·  N next wave  ·  gold & scrap topped up  ·  WASD / stick  ·  F ability  ·  Esc pauses"
+	return "WASD / stick  ·  F or RB ability  ·  Esc pauses everyone"
 
 
 func _banner_text() -> String:
@@ -267,6 +300,11 @@ func _sync_actors() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("td_next_wave"):
+		if not session.defeated:
+			session.ask_next_wave()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("td_ability"):
 		if not session.defeated and not session.paused:
 			session.ask_ability()
@@ -383,8 +421,49 @@ func _upgrade_demo(delta: float) -> void:
 	_maybe_quit()
 
 
+func _lane_demo(delta: float) -> void:
+	if not TdNet.lane_demo or not session.spawned or _shot_saved:
+		return
+	var host := TdSession.peer_connected(self) and multiplayer.is_server()
+	if host and not _lane_arranged and session.enemies.size() >= 4:
+		_lane_arranged = true
+		var ids: Array = session.enemies.keys()
+		ids.sort()
+		# Sit the bubbles on the lane, a short walk ahead of the towers, so the guns have a target.
+		var marks: Array[float] = [0.22, 0.44, 0.66, 0.88]
+		for i in mini(4, ids.size()):
+			session.enemies[ids[i]]["progress"] = marks[i]
+		var kinds: Array[StringName] = [&"machine_gun", &"cannon", &"frost", &"tesla", &"flamethrower"]
+		var pad_order: Array[int] = [0, 2, 4, 5, 7]
+		var areas := session.layout.build_areas if session.layout else []
+		for i in kinds.size():
+			var pad := pad_order[i]
+			if pad >= areas.size():
+				continue
+			var points: PackedVector2Array = areas[pad].points
+			if points.is_empty():
+				continue
+			var center := Vector2.ZERO
+			for point in points:
+				center += point
+			center /= float(points.size())
+			session.ask_build(kinds[i], center)
+	if not _lane_arranged:
+		return
+	_lane_hold += delta
+	var firing := session.fx.size() >= 2 and session.towers.size() >= 5
+	if _lane_hold < 0.35 or (not firing and _lane_hold < 2.4):
+		return
+	_shot_saved = true
+	if TdNet.shot_path != "":
+		_save_viewport(TdNet.shot_path)
+	_reported = true
+	_write_report()
+	_maybe_quit()
+
+
 func _map_shot(delta: float) -> void:
-	if TdNet.gallery_dir != "" or TdNet.showcase_dir != "" or TdNet.build_demo or TdNet.upgrade_demo:
+	if TdNet.gallery_dir != "" or TdNet.showcase_dir != "" or TdNet.build_demo or TdNet.upgrade_demo or TdNet.lane_demo:
 		return
 	if TdNet.scripted or TdNet.shot_path == "" or _shot_saved:
 		return
@@ -418,6 +497,8 @@ func _write_report() -> void:
 		var pos: Vector2 = session.players[id]["pos"]
 		lines.append("id=%d x=%.2f y=%.2f" % [int(id), pos.x, pos.y])
 	lines.append("gold=%d" % session.gold)
+	lines.append("map=%s" % String(session.layout.id if session.layout else ""))
+	lines.append("wave=%d" % session.wave_index)
 	lines.append("towers=%d" % session.towers.size())
 	var tower_ids: Array = session.towers.keys()
 	tower_ids.sort()
