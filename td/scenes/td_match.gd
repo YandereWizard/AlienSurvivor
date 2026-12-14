@@ -70,6 +70,11 @@ func _ready() -> void:
 		showcase.name = "Showcase"
 		add_child(showcase)
 		showcase.start(self)
+	if TdNet.juice_capture != "":
+		var script: GDScript = load("res://tools/td_juice_capture.gd") as GDScript
+		var cap: Node = script.new() as Node
+		cap.name = "JuiceCapture"
+		add_child(cap)
 	if not multiplayer.peer_disconnected.is_connected(_on_peer_left):
 		multiplayer.peer_disconnected.connect(_on_peer_left)
 
@@ -494,7 +499,7 @@ func _lane_demo(delta: float) -> void:
 
 
 func _map_shot(delta: float) -> void:
-	if TdNet.gallery_dir != "" or TdNet.showcase_dir != "" or TdNet.build_demo or TdNet.upgrade_demo or TdNet.lane_demo:
+	if TdNet.gallery_dir != "" or TdNet.showcase_dir != "" or TdNet.build_demo or TdNet.upgrade_demo or TdNet.lane_demo or TdNet.juice_capture != "":
 		return
 	if TdNet.scripted or TdNet.shot_path == "" or _shot_saved:
 		return

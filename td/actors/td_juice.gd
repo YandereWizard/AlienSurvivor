@@ -65,7 +65,8 @@ func min_gravity() -> float:
 
 
 func debug_spawn_pop(at: Vector2, color: Color, tier: int) -> void:
-	_spawn_pop(at, color, clampi(tier, 0, 3))
+	var rank := clampi(tier, 0, 3)
+	_spawn_pop(at, color, rank, 32.0 + float(rank) * 14.0)
 
 
 func debug_spawn_impact(at: Vector2, kind: int) -> void:
@@ -170,6 +171,7 @@ func _read_fx(item: Dictionary, claimed: Array[int]) -> void:
 			return
 		var tier := TdAudio.tier_from_scale(scale)
 		var color: Color = color_of(&"farmer")
+		var data: TdEnemyDef = null
 		var best := 72.0
 		var pick := -1
 		for i in _prev_enemies.size():
@@ -184,10 +186,10 @@ func _read_fx(item: Dictionary, claimed: Array[int]) -> void:
 		if pick >= 0:
 			claimed.append(pick)
 			var rec: Dictionary = _prev_enemies[pick]
-			var data := TdCatalog.enemy(rec["def_id"])
+			data = TdCatalog.enemy(rec["def_id"])
 			color = color_of(rec["def_id"])
 			tier = TdAudio.pop_tier(data)
-		_spawn_pop(at, color, tier)
+		_spawn_pop(at, color, tier, _burst_reach(data, tier))
 		TdAudio.play_pop(tier)
 		return
 	if not fresh:
@@ -291,36 +293,44 @@ func _prune_held() -> void:
 		_held.erase(key)
 
 
-func _spawn_pop(at: Vector2, color: Color, tier: int) -> void:
+## Ring radius is about 0.75–1.0 of the sprite height, so the ring's
+## diameter lands at 1.5× the enemy on a small pop and just under 2× on a tank.
+func _burst_reach(data: TdEnemyDef, tier: int) -> float:
+	var height := 44.0
+	if data != null:
+		height = maxf(data.canvas.y * data.art_scale, 28.0)
+	return height * (0.75 + float(clampi(tier, 0, 3)) * 0.08)
+
+
+func _spawn_pop(at: Vector2, color: Color, tier: int, reach: float) -> void:
 	var rank := clampi(tier, 0, 3)
-	var droplets := 7 + rank * 3
-	var bits := 5 + rank * 2
-	var sparks := 3 + rank
-	var speed := 120.0 + float(rank) * 36.0
+	var span := maxf(reach, 24.0)
+	var droplets := 12 + rank * 3
+	var bits := 6 + rank * 2
+	var speed := span * 5.4
+	var life_lo := 0.28
+	var life_hi := minf(0.34 + float(rank) * 0.02, 0.4)
 	for i in droplets:
-		var ang := TAU * float(i) / float(droplets) + randf_range(-0.18, 0.18)
-		var vel := Vector2.from_angle(ang) * randf_range(speed * 0.55, speed)
-		vel.y -= randf_range(20.0, 70.0)
-		_add_drop(at, vel, color, randf_range(4.6, 6.8 + float(rank)), 0, 1400.0, randf_range(0.26, 0.38))
-	var light := color.lightened(0.22)
+		var ang := TAU * float(i) / float(droplets) + randf_range(-0.12, 0.12)
+		var vel := Vector2.from_angle(ang) * randf_range(speed * 0.72, speed)
+		vel.y -= randf_range(0.0, span * 0.35)
+		_add_drop(at, vel, color, randf_range(span * 0.2, span * 0.32), 0, 720.0, randf_range(life_lo, life_hi))
+	var light := color.lightened(0.18)
 	for i in bits:
 		var ang := randf() * TAU
-		var vel := Vector2.from_angle(ang) * randf_range(speed * 0.4, speed * 0.95)
-		vel.y -= randf_range(10.0, 50.0)
+		var vel := Vector2.from_angle(ang) * randf_range(speed * 0.55, speed * 0.9)
+		vel.y -= randf_range(0.0, span * 0.2)
 		var tint := color if i % 2 == 0 else light
-		_add_drop(at, vel, tint, randf_range(3.2, 4.6), 1, 1500.0, randf_range(0.24, 0.36))
-	for _i in sparks:
-		var vel := Vector2.from_angle(randf() * TAU) * randf_range(40.0, 110.0)
-		vel.y -= randf_range(10.0, 40.0)
-		_add_drop(at, vel, color.lerp(Color.WHITE, 0.72), randf_range(1.6, 2.4), 2, 1200.0, randf_range(0.08, 0.14))
+		_add_drop(at, vel, tint, randf_range(span * 0.12, span * 0.2), 1, 720.0, randf_range(life_lo, life_hi))
 	_flashes.append({
 		"at": at,
 		"age": 0.0,
-		"life": 0.07 + float(rank) * 0.01,
+		"life": 0.11,
 		"color": Color.WHITE,
-		"r0": 8.0 + float(rank) * 2.0,
-		"r1": 2.0,
-		"core": true,
+		"r0": span * 0.42,
+		"r1": span,
+		"core": false,
+		"thick": maxf(span * 0.16, 4.0),
 	})
 
 
@@ -520,7 +530,9 @@ func _draw() -> void:
 		var u := clampf(age / life, 0.0, 1.0)
 		var radius := lerpf(float(ring["r0"]), float(ring["r1"]), u)
 		var color: Color = ring["color"]
-		if bool(ring.get("core", false)):
+		if float(ring.get("thick", 0.0)) > 0.0:
+			_ring(ring["at"], radius, float(ring["thick"]), color)
+		elif bool(ring.get("core", false)):
 			_oct(ring["at"], maxf(radius * (1.0 - u), 1.0), color)
 		else:
 			_ticks(ring["at"], radius, maxf(2.2 * (1.0 - u), 1.0), color)
@@ -561,6 +573,26 @@ func _confetti(at: Vector2, radius: float, ang: float, color: Color) -> void:
 		center + long + wide,
 		center - long + wide,
 	]), color)
+
+
+func _ring(at: Vector2, radius: float, thick: float, color: Color) -> void:
+	var center := at.round()
+	var rad := maxf(radius, thick + 2.0)
+	var half := maxf(thick * 0.5, 2.0)
+	var steps := 10
+	for i in steps:
+		var ang := float(i) * TAU / float(steps)
+		var dir := Vector2(cos(ang), sin(ang))
+		var side := Vector2(-dir.y, dir.x)
+		var span := rad * sin(PI / float(steps)) + 1.5
+		var inner := dir * (rad - half)
+		var outer := dir * (rad + half)
+		draw_colored_polygon(PackedVector2Array([
+			(center + inner - side * span).round(),
+			(center + inner + side * span).round(),
+			(center + outer + side * span).round(),
+			(center + outer - side * span).round(),
+		]), color)
 
 
 func _ticks(at: Vector2, radius: float, thick: float, color: Color) -> void:
