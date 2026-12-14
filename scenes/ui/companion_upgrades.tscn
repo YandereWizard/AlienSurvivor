@@ -18,77 +18,89 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 color = Color(0.145098, 0.207843, 0.298039, 1)
 
-[node name="Stripe" type="ColorRect" parent="."]
+[node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.317647, 0.74902, 0.705882, 0.08)
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 12
 
-[node name="Panel" type="Panel" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 24.0
-offset_top = 16.0
-offset_right = -24.0
-offset_bottom = -16.0
+[node name="Panel" type="PanelContainer" parent="Margin"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
 
-[node name="Title" type="Label" parent="Panel"]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_top = 8.0
-offset_bottom = 44.0
+[node name="Inner" type="MarginContainer" parent="Margin/Panel"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="Margin/Panel/Inner"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Margin/Panel/Inner/VBox"]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.952941, 0.780392, 0.368627, 1)
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 26
 text = "COMPANION UPGRADES"
 horizontal_alignment = 1
 
-[node name="Status" type="Label" parent="Panel"]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_top = 44.0
-offset_bottom = 72.0
+[node name="Status" type="Label" parent="Margin/Panel/Inner/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
 theme_override_colors/font_color = Color(0.686275, 0.807843, 0.858824, 1)
 theme_override_font_sizes/font_size = 16
 text = "CLASS POINTS 0"
 horizontal_alignment = 1
+autowrap_mode = 3
 
-[node name="Columns" type="HBoxContainer" parent="Panel"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 16.0
-offset_top = 76.0
-offset_right = -16.0
-offset_bottom = -64.0
+[node name="Scroll" type="ScrollContainer" parent="Margin/Panel/Inner/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.0
+clip_contents = true
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="Columns" type="HBoxContainer" parent="Margin/Panel/Inner/VBox/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 12
 
-[node name="Buttons" type="HBoxContainer" parent="Panel"]
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 16.0
-offset_top = -56.0
-offset_right = -16.0
-offset_bottom = -8.0
+[node name="Footer" type="PanelContainer" parent="Margin/Panel/Inner/VBox"]
+unique_name_in_owner = true
+z_index = 8
+layout_mode = 2
+size_flags_vertical = 0
+
+[node name="Buttons" type="HBoxContainer" parent="Margin/Panel/Inner/VBox/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
 theme_override_constants/separation = 16
 alignment = 1
 
-[node name="Respec" type="Button" parent="Panel/Buttons"]
+[node name="Respec" type="Button" parent="Margin/Panel/Inner/VBox/Footer/Buttons"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(180, 40)
 layout_mode = 2
 text = "RESPEC"
 
-[node name="Back" type="Button" parent="Panel/Buttons"]
+[node name="Back" type="Button" parent="Margin/Panel/Inner/VBox/Footer/Buttons"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(180, 40)
 layout_mode = 2
 text = "BACK"
