@@ -456,8 +456,8 @@ func _build_skin_picker() -> void:
 		old.queue_free()
 	var root := Control.new()
 	root.name = "SkinPicker"
-	root.position = Vector2(28, 392)
-	root.size = Vector2(340, 310)
+	root.position = Vector2(28, 364)
+	root.size = Vector2(340, 308)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	var panel := Panel.new()
