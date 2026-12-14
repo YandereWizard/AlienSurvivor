@@ -17,6 +17,8 @@ extends Resource
 @export var start_scrap: int = -1
 ## N skips to the next wave. Off on the farm map.
 @export var wave_skip: bool = false
+## One lane lets every tower shoot the king, so that map gives him more health.
+@export var boss_hp_mul: float = 1.0
 ## When set, every build-pad corner must sit inside the shortest tower range.
 @export var pads_must_reach: bool = false
 ## Empty keeps the original farm flower scatter.

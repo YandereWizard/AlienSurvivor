@@ -107,6 +107,7 @@ func _build_chrome() -> void:
 	UiStyle.polish_button(_continue)
 	_continue.custom_minimum_size = Vector2(340, 52)
 	_continue.pressed.connect(_on_continue)
+	UiStyle.arm_hover(_continue)
 	add_child(_continue)
 
 
@@ -175,6 +176,7 @@ func _make_card(id: String, index: int) -> Button:
 	button.set_meta("accent", accent)
 	button.set_meta("index", index)
 	button.set_meta("reward_id", id)
+	button.mouse_entered.connect(func() -> void: AudioMgr.play_ui_hover())
 
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -524,6 +526,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible or session == null or not session.reward_open or event.is_echo():
 		return
 	if session.reward_step == TdSession.REWARD_DONE:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
+			_on_continue()
+			get_viewport().set_input_as_handled()
 		return
 	var index := -1
 	if event is InputEventKey and event.pressed:

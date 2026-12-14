@@ -84,6 +84,8 @@ var _reward_hold: bool = false
 var _wave_spawned: int = 0
 var _wave_released: bool = false
 var _victory_done: bool = false
+## Damage actually dealt, keyed by tower id or "players". The balance harness reads this.
+var damage_by: Dictionary = {}
 
 
 func _ready() -> void:
@@ -223,12 +225,10 @@ func _arm_wave() -> void:
 	_wave_released = false
 	if wave_index <= 0 or _spawn_queue.is_empty():
 		return
+	# The corner already reads "WAVE n/total". A second "WAVE n" toast is the same fact.
 	if _march.boss_wave >= 0 and wave_index == _march.boss_wave:
 		announce_kind = 8
 		announce_left = 2.4
-	else:
-		announce_kind = 7
-		announce_left = 1.6
 
 
 func wave_count() -> int:
@@ -431,13 +431,26 @@ func spawn_enemy(def_id: StringName, path_index: int, progress: float, speed_ove
 	var id := _next_enemy
 	_next_enemy += 1
 	var speed := data.speed if speed_override < 0.0 else speed_override
+	var squad_hp := 1.0
+	var squad_spd := 1.0
+	if balance:
+		var heads := maxi(players.size(), 1)
+		squad_hp = balance.hp_mul(heads)
+		squad_spd = balance.speed_mul(heads)
+	speed *= squad_spd
+	var hp := data.max_hp * squad_hp
+	if data.ability == &"boss" and layout and layout.boss_hp_mul > 0.0:
+		hp *= layout.boss_hp_mul
 	var shield := data.ability_a if data.ability == &"shield" else 0.0
+	shield *= squad_hp
 	enemies[id] = {
 		"path": path_index,
 		"progress": clampf(progress, 0.0, 0.98),
 		"def_id": def_id,
 		"speed": speed,
-		"hp": data.max_hp,
+		"hp": hp,
+		"hp_max": hp,
+		"shield_max": shield,
 		"spread": spread,
 		"slow_mul": 1.0,
 		"slow_until": 0.0,
@@ -455,6 +468,23 @@ func spawn_enemy(def_id: StringName, path_index: int, progress: float, speed_ove
 	}
 	# The entrance banner waits until the crown is under the HUD. See TdElites.
 	return id
+
+
+func note_damage(bucket: String, amount: float) -> void:
+	if amount <= 0.0 or bucket == "":
+		return
+	damage_by[bucket] = float(damage_by.get(bucket, 0.0)) + amount
+
+
+func enemy_hp_cap(st: Dictionary) -> float:
+	if st.has("hp_max"):
+		return maxf(float(st["hp_max"]), 1.0)
+	var data := TdCatalog.enemy(st.get("def_id", &""))
+	var base := data.max_hp if data else 1.0
+	var squad := 1.0
+	if balance:
+		squad = balance.hp_mul(maxi(players.size(), 1))
+	return maxf(base * squad, 1.0)
 
 
 func lane_curves() -> Array[Curve2D]:
@@ -515,7 +545,10 @@ func kill_enemy(id: int, killer: int = 0) -> void:
 	if data and data.ability == &"boss":
 		TdElites.on_boss_down(self)
 	if data:
-		gold += int(data.gold)
+		var bounty := float(data.gold)
+		if balance:
+			bounty *= balance.gold_mul(maxi(players.size(), 1))
+		gold += int(round(bounty))
 		if killer > 0 and players.has(killer):
 			var gain := balance.scrap_per_kill if balance else 2
 			var scrap_mul := float(st.get("scrap_mul", 1.0))
@@ -980,6 +1013,7 @@ func spawn_players(ids: Array) -> void:
 			"skin": String(TdNet.skin_for(id)),
 		}
 	spawned = true
+	apply_run_stats(true)
 
 
 @rpc("any_peer", "unreliable")
@@ -1083,7 +1117,60 @@ func _spawn_debug_boss() -> void:
 	clear_field()
 	if _march.boss_wave >= 0:
 		wave_index = _march.boss_wave
-	spawn_enemy(boss_id, 0, 0.16, -1.0)
+	# Same lane the real boss wave uses. Progress is the spot on that lane
+	# where his crown clears the top bar and his body is not standing on a prop.
+	var lane := mini(1, maxi(_curves.size() - 1, 0))
+	spawn_enemy(boss_id, lane, _boss_walk_progress(boss_id, lane), -1.0)
+
+
+func _boss_walk_progress(boss_id: StringName, lane: int) -> float:
+	var data := TdCatalog.enemy(boss_id)
+	var best := 0.55
+	var best_score := 100000.0
+	var progress := 0.30
+	while progress <= 0.78:
+		var at := sample(lane, progress)
+		var score := absf(progress - 0.55) * 30.0
+		var top := at.y - 200.0
+		if data:
+			top = TdEnemyView.crown_world_y(data, at.y)
+		if top < hud_floor_y() + 28.0:
+			score += 900.0
+		if _boss_covers_prop(data, at):
+			score += 700.0
+		var core_d := at.distance_to(layout.core_position) if layout else 200.0
+		if core_d < 110.0:
+			score += 500.0
+		score += absf(core_d - 180.0) * 0.35
+		if score < best_score:
+			best_score = score
+			best = progress
+		progress += 0.04
+	return best
+
+
+func _boss_covers_prop(data: TdEnemyDef, feet: Vector2) -> bool:
+	if layout == null:
+		return false
+	var rise := 200.0
+	var half_w := 90.0
+	if data:
+		rise = TdEnemyView.sprite_rise(data)
+		half_w = data.canvas.x * data.art_scale * 0.42
+	var body := Rect2(feet.x - half_w, feet.y - rise, half_w * 2.0, rise * 0.92)
+	for prop in layout.props:
+		if prop == null or prop.texture_path == "":
+			continue
+		if not ResourceLoader.exists(prop.texture_path):
+			continue
+		var tex := load(prop.texture_path) as Texture2D
+		if tex == null:
+			continue
+		var size := Vector2(tex.get_width(), tex.get_height()) * prop.sprite_scale
+		var rect := Rect2(prop.position - size * 0.5, size)
+		if body.intersects(rect, true):
+			return true
+	return false
 
 
 func ask_next_wave() -> void:
@@ -1431,6 +1518,8 @@ func debug_resolve_reward() -> void:
 
 func apply_run_stats(adjust_hp: bool) -> void:
 	var base := balance.core_max_hp if balance else 100.0
+	if balance:
+		base *= balance.core_mul(maxi(players.size(), 1))
 	var new_max := base * run.team_mul(&"core_hp")
 	if adjust_hp:
 		var gained := new_max - core_max_hp

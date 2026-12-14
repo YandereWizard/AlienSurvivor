@@ -6,12 +6,12 @@
 script = ExtResource("1")
 id = &"bruiser"
 display_name = "Melon Bruiser"
-max_hp = 360.0
-speed = 44.0
-core_damage = 16.0
-gold = 16
+max_hp = 400.0
+speed = 40.0
+core_damage = 12.0
+gold = 18
 xp = 10
-armor = 0.42
+armor = 0.28
 frames_folder = "res://art/characters/td_bruiser"
 frame_stem = "run"
 frame_count = 6

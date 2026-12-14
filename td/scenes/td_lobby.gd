@@ -114,6 +114,7 @@ func _build() -> void:
 	_back = _button("BACK", Vector2(684, 490), _on_back)
 	_layout_columns()
 	_refresh_map_ui()
+	_back.grab_focus()
 
 
 func _make_panel(pos: Vector2, size: Vector2) -> Panel:
@@ -209,6 +210,7 @@ func _layout_columns() -> void:
 	y += 48.0
 	if _right_panel:
 		_right_panel.size.y = y + PAD - RIGHT.y
+	_wire_focus()
 
 
 func _parse_args() -> void:
@@ -510,21 +512,49 @@ func _on_map(id: String) -> void:
 
 
 func _paint_choice(button: Button, selected: bool) -> void:
-	button.modulate = Color.WHITE
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color("F3C75E") if selected else Color("51BFB4")
-	box.border_color = Color("25354C")
-	box.set_border_width_all(3)
-	box.set_corner_radius_all(8)
-	box.content_margin_left = 8
-	box.content_margin_right = 8
-	button.add_theme_stylebox_override("normal", box)
-	button.add_theme_stylebox_override("hover", box)
-	button.add_theme_stylebox_override("pressed", box)
-	button.add_theme_stylebox_override("disabled", box)
-	button.add_theme_stylebox_override("focus", box)
-	button.add_theme_color_override("font_color", Color("25354C"))
-	button.add_theme_color_override("font_disabled_color", Color("25354C"))
+	UiStyle.paint_choice(button, selected)
+
+
+func _wire_focus() -> void:
+	if _back == null:
+		return
+	var maps: Array[Button] = []
+	for button in _map_buttons:
+		if button.visible:
+			maps.append(button)
+	for i in maps.size():
+		if i > 0:
+			maps[i].focus_neighbor_left = maps[i - 1].get_path()
+		if i + 1 < maps.size():
+			maps[i].focus_neighbor_right = maps[i + 1].get_path()
+	for i in _weapon_buttons.size():
+		if i > 0:
+			_weapon_buttons[i].focus_neighbor_left = _weapon_buttons[i - 1].get_path()
+		if i + 1 < _weapon_buttons.size():
+			_weapon_buttons[i].focus_neighbor_right = _weapon_buttons[i + 1].get_path()
+	var below: Control = _start if _start != null and _start.visible else _back
+	if not maps.is_empty():
+		for button in maps:
+			button.focus_neighbor_bottom = _weapon_buttons[0].get_path() if not _weapon_buttons.is_empty() else below.get_path()
+	if not _weapon_buttons.is_empty():
+		var above: Control = maps[0] if not maps.is_empty() else below
+		_weapon_buttons[0].focus_neighbor_top = above.get_path()
+		for button in _weapon_buttons:
+			button.focus_neighbor_bottom = below.get_path()
+		below.focus_neighbor_top = _weapon_buttons[0].get_path()
+	elif not maps.is_empty():
+		below.focus_neighbor_top = maps[0].get_path()
+	if _start != null and _start.visible:
+		_start.focus_neighbor_bottom = _back.get_path()
+		_back.focus_neighbor_top = _start.get_path()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_echo():
+		return
+	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
+		_on_back()
+		get_viewport().set_input_as_handled()
 
 
 func _client_locked() -> bool:

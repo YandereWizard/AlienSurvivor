@@ -6,10 +6,10 @@
 script = ExtResource("1")
 id = &"elite_split"
 display_name = "Split Crown"
-max_hp = 190.0
-speed = 56.0
+max_hp = 250.0
+speed = 54.0
 core_damage = 12.0
-gold = 26
+gold = 28
 xp = 14
 touch_dps = 10.0
 elite = true

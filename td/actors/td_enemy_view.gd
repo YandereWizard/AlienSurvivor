@@ -158,7 +158,7 @@ func _paint_bars(layer: Node2D) -> void:
 	if data == null or not data.elite:
 		return
 	var ability := data.ability
-	var max_hp := data.max_hp
+	var max_hp := _session.enemy_hp_cap(st) if _session else data.max_hp
 	var ratio := clampf(float(st.get("hp", max_hp)) / maxf(max_hp, 1.0), 0.0, 1.0)
 	var w := 44.0
 	var bar_h := 5.0
@@ -167,7 +167,8 @@ func _paint_bars(layer: Node2D) -> void:
 	layer.draw_rect(Rect2(origin, Vector2(w, bar_h)), Color(0.08, 0.1, 0.16, 0.9))
 	layer.draw_rect(Rect2(origin, Vector2(w * ratio, bar_h)), Color("EF765E") if ratio < 0.35 else Color("51BFB4"))
 	if ability == &"shield" and data.ability_a > 0.0:
-		var sratio := clampf(float(st.get("shield", 0.0)) / data.ability_a, 0.0, 1.0)
+		var scap := float(st.get("shield_max", data.ability_a))
+		var sratio := clampf(float(st.get("shield", 0.0)) / maxf(scap, 1.0), 0.0, 1.0)
 		var so := origin + Vector2(0, -8)
 		layer.draw_rect(Rect2(so, Vector2(w, 4)), Color(0.08, 0.1, 0.16, 0.9))
 		layer.draw_rect(Rect2(so, Vector2(w * sratio, 4)), Color("F3C75E"))

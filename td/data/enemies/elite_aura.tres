@@ -6,10 +6,10 @@
 script = ExtResource("1")
 id = &"elite_aura"
 display_name = "Aura Crown"
-max_hp = 210.0
-speed = 52.0
+max_hp = 270.0
+speed = 50.0
 core_damage = 12.0
-gold = 24
+gold = 26
 xp = 14
 touch_dps = 10.0
 elite = true

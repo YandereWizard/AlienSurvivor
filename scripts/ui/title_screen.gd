@@ -46,7 +46,10 @@ func _ready() -> void:
 	map_farm_btn.pressed.connect(func() -> void: _select_map(&"farm_test"))
 	map_lane_btn.pressed.connect(func() -> void: _select_map(&"one_lane"))
 	legacy_btn.pressed.connect(open_legacy)
-	back_btn.pressed.connect(open_front)
+	back_btn.pressed.connect(func() -> void:
+		AudioMgr.play_ui()
+		open_front()
+	)
 	l1_btn.pressed.connect(func() -> void: _start(&"level_1"))
 	l2_btn.pressed.connect(func() -> void: _start(&"level_2"))
 	l3_btn.pressed.connect(func() -> void: _start(&"level_3"))
@@ -58,6 +61,7 @@ func _ready() -> void:
 	settings_btn.pressed.connect(_on_settings)
 	quit_btn.pressed.connect(_on_quit)
 	_style_primary(host_btn)
+	_build_legacy_back()
 	_build_backdrop()
 	_select_map(TdNet.map_id if TdNet.map_id != &"" else &"farm_test", false)
 	open_front()
@@ -205,11 +209,13 @@ func _refresh_main_picker() -> void:
 			AudioMgr.play_ui()
 			Meta.set_main_weapon(pick)
 		)
+		UiStyle.arm_hover(b)
 		box.add_child(b)
 		x += 76.0
 		if x > 680.0:
 			x = 0.0
 			y += 84.0
+	_wire_weapon_row(box)
 
 
 func _short_name(id: StringName) -> String:
@@ -247,7 +253,9 @@ func open_front() -> void:
 	portrait.visible = false
 	meta_label.visible = false
 	settings.visible = false
+	_legacy_back_visible(false)
 	_apply_menu_visibility()
+	_wire_front_focus()
 	host_btn.grab_focus()
 
 
@@ -261,7 +269,9 @@ func open_legacy() -> void:
 	portrait.visible = false
 	meta_label.visible = true
 	settings.visible = false
+	_legacy_back_visible(true)
 	_apply_menu_visibility()
+	_wire_legacy_focus()
 	l1_btn.grab_focus()
 
 
@@ -312,21 +322,7 @@ func _select_map(id: StringName, play_sound: bool = true) -> void:
 func _paint_map_button(button: Button, selected: bool) -> void:
 	if button == null:
 		return
-	button.modulate = Color.WHITE
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color("F3C75E") if selected else Color("51BFB4")
-	box.border_color = Color("25354C")
-	box.set_border_width_all(3)
-	box.set_corner_radius_all(8)
-	box.content_margin_left = 12
-	box.content_margin_right = 12
-	box.content_margin_top = 6
-	box.content_margin_bottom = 6
-	button.add_theme_stylebox_override("normal", box)
-	button.add_theme_stylebox_override("hover", box)
-	button.add_theme_stylebox_override("pressed", box)
-	button.add_theme_stylebox_override("focus", box)
-	button.add_theme_color_override("font_color", Color("25354C"))
+	UiStyle.paint_choice(button, selected)
 
 
 func _style_panel() -> void:
@@ -358,8 +354,11 @@ func _style_address() -> void:
 	box.set_corner_radius_all(8)
 	box.content_margin_left = 10
 	box.content_margin_right = 10
+	var focus := box.duplicate() as StyleBoxFlat
+	focus.border_color = Color("F3C75E")
+	focus.set_border_width_all(3)
 	address.add_theme_stylebox_override("normal", box)
-	address.add_theme_stylebox_override("focus", box)
+	address.add_theme_stylebox_override("focus", focus)
 
 
 func _build_backdrop() -> void:
@@ -398,7 +397,7 @@ func _refresh_backdrop() -> void:
 
 
 func _style_primary(button: Button) -> void:
-	button.custom_minimum_size = Vector2(300, 52)
+	button.custom_minimum_size = Vector2(maxf(button.custom_minimum_size.x, 300.0), 52)
 	button.add_theme_font_size_override("font_size", 22)
 	button.add_theme_color_override("font_color", Color("25354C"))
 	var normal := StyleBoxFlat.new()
@@ -414,10 +413,16 @@ func _style_primary(button: Button) -> void:
 	hover.bg_color = Color("FFE08A")
 	var pressed := normal.duplicate() as StyleBoxFlat
 	pressed.bg_color = Color("EF765E")
+	var focus := normal.duplicate() as StyleBoxFlat
+	focus.border_color = Color("F4E8D1")
+	focus.set_border_width_all(4)
+	focus.shadow_color = Color(0.953, 0.780, 0.369, 0.9)
+	focus.shadow_size = 10
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", pressed)
-	button.add_theme_stylebox_override("focus", hover)
+	button.add_theme_stylebox_override("focus", focus)
+	UiStyle.arm_hover(button)
 
 
 func _start(id: StringName) -> void:
@@ -654,13 +659,78 @@ func _paint_skin_cards() -> void:
 		card.add_theme_color_override("font_hover_color", Color("25354C"))
 
 
+func _build_legacy_back() -> void:
+	var back := Panel.new()
+	back.name = "LegacyBack"
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.position = Vector2(756, 140)
+	back.size = Vector2(400, 548)
+	back.visible = false
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.1, 0.14, 0.2, 0.94)
+	style.border_color = Color("51BFB4")
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(14)
+	back.add_theme_stylebox_override("panel", style)
+	add_child(back)
+	move_child(back, legacy_menu.get_index())
+
+
+func _legacy_back_visible(show: bool) -> void:
+	var back := get_node_or_null("LegacyBack") as CanvasItem
+	if back:
+		back.visible = show
+
+
+func _wire_front_focus() -> void:
+	UiStyle.wire_vertical([
+		map_farm_btn, map_lane_btn, host_btn, join_btn, address, settings_btn, quit_btn, legacy_btn,
+	])
+	var skins := get_node_or_null("SkinPicker") as Control
+	if skins:
+		_wire_skin_focus(skins)
+
+
+func _wire_legacy_focus() -> void:
+	UiStyle.wire_vertical([
+		back_btn, l1_btn, l2_btn, l3_btn, test_farmers_btn, test_chickens_btn, test_orbs_btn, upgrades_btn, companions_btn,
+	])
+	_wire_weapon_row(get_node_or_null("MainWeapon"))
+
+
+func _wire_weapon_row(box: Node) -> void:
+	if box == null:
+		return
+	var row: Array[Button] = []
+	for child in box.get_children():
+		if child is Button and not child.is_queued_for_deletion():
+			row.append(child)
+	if row.is_empty():
+		return
+	for i in row.size():
+		row[i].focus_mode = Control.FOCUS_ALL if legacy_menu.visible else Control.FOCUS_NONE
+		if i > 0:
+			row[i].focus_neighbor_left = row[i - 1].get_path()
+		if i + 1 < row.size():
+			row[i].focus_neighbor_right = row[i + 1].get_path()
+		row[i].focus_neighbor_top = companions_btn.get_path()
+	if legacy_menu.visible:
+		companions_btn.focus_neighbor_bottom = row[0].get_path()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause"):
+	if event.is_echo():
+		return
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		if settings.visible:
 			settings.visible = false
+			settings_btn.grab_focus()
 			get_viewport().set_input_as_handled()
 		elif legacy_menu.visible:
 			open_front()
+			get_viewport().set_input_as_handled()
+		elif address.has_focus():
+			join_btn.grab_focus()
 			get_viewport().set_input_as_handled()
 	if event.is_action_pressed("debug_toggle"):
 		debug_meta.visible = not debug_meta.visible

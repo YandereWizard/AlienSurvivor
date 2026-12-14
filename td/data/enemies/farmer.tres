@@ -6,12 +6,12 @@
 script = ExtResource("1")
 id = &"farmer"
 display_name = "Pitchfork Farmer"
-max_hp = 72.0
-speed = 78.0
-core_damage = 8.0
-gold = 5
+max_hp = 68.0
+speed = 64.0
+core_damage = 5.0
+gold = 6
 xp = 4
-armor = 0.2
+armor = 0.16
 frames_folder = "res://art/characters/farmer"
 frame_stem = "run"
 frame_count = 6

@@ -90,7 +90,8 @@ func _run() -> void:
 		_finish()
 		return
 	_expect(_host_session.gold == _host_session.layout.start_gold + gold_bonus, "next map gold includes the supply bonus (%d)" % _host_session.gold)
-	_expect(is_equal_approx(_host_session.core_max_hp, TdCatalog.balance().core_max_hp * core_mul), "core max follows the team reward")
+	var squad := TdCatalog.balance().core_mul(maxi(_host_session.players.size(), 1))
+	_expect(is_equal_approx(_host_session.core_max_hp, TdCatalog.balance().core_max_hp * squad * core_mul), "core max follows the team reward")
 	_expect(_host_session.wave_index == 0 and _host_session.towers.is_empty(), "the map restarts from wave 1 with towers packed")
 	await _check_timeout(host_id, client_id)
 	await _check_effects(host_id)

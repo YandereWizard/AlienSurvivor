@@ -803,7 +803,7 @@ func _run() -> void:
 	var title_tscn := FileAccess.get_file_as_string("res://scenes/ui/title.tscn")
 	_check(errors, set_tscn.find("Master") >= 0 and set_tscn.find("Music") >= 0 and set_tscn.find("Sfx") >= 0, "shared panel has Master + Music + SFX")
 	_check(errors, set_tscn.find("Master") < set_tscn.find("Music") and set_tscn.find("Music") < set_tscn.find("Sfx"), "Master slider sits above Music and SFX")
-	_check(errors, set_src.find("drag_ended") >= 0 and set_src.find("_on_sfx_released") >= 0, "SFX blip on slider release")
+	_check(errors, set_src.find("drag_ended") >= 0 and set_src.find("play_ui()") >= 0, "UI click on slider release")
 	_check(errors, pause_tscn.find("SettingsPanel") >= 0 and title_tscn.find("SettingsPanel") >= 0, "pause + title share SettingsPanel")
 	_check(errors, pause_src.find("PROCESS_MODE_ALWAYS") >= 0, "pause menu runs while tree paused")
 	var prev_m := Game.master_volume

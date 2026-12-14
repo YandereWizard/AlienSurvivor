@@ -667,10 +667,12 @@ static func _chain(session: TdSession, tid: int, tower: Dictionary, data: TdTowe
 	var guard := cap + 2
 	while current >= 0 and hit.size() < cap and guard > 0:
 		guard -= 1
+		if not session.enemies.has(current):
+			break
 		var at := session.enemy_world_pos(current)
 		TdCombat._arc(session, from, at)
 		TdCombat.hurt(session, current, dmg, 0, tid, {"from_tower": true, "crack": TdProgress.flag(mods, "crack")})
-		if float(mods.get("stun", 0.0)) > 0.0 and randf() < float(mods["stun"]):
+		if session.enemies.has(current) and float(mods.get("stun", 0.0)) > 0.0 and randf() < float(mods["stun"]):
 			session.enemies[current]["stun_until"] = session.match_time + 1.0
 		hit.append(current)
 		if TdProgress.flag(mods, "fork"):
@@ -977,6 +979,8 @@ static func _burns(session: TdSession, delta: float) -> void:
 				role = String(tower_data.role)
 		var dealt := TdElites.mitigate(session, int(id), tick_dmg, {"role": role}, tid)
 		st["hp"] = float(st["hp"]) - dealt
+		if dealt > 0.0 and tid > 0 and session.towers.has(tid):
+			session.note_damage(String(session.towers[tid]["def_id"]), dealt)
 		TdElites.note(session, int(id))
 		if tid > 0 and dealt > 0.0:
 			var per := 1.0

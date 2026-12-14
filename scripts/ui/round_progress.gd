@@ -54,8 +54,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	offset_top = 58.0
-	offset_bottom = -150.0
+	offset_top = 118.0
+	offset_bottom = -200.0
 	_build()
 	gui_input.connect(_on_gui)
 

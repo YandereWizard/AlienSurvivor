@@ -62,7 +62,7 @@ static func note(session: TdSession, id: int) -> void:
 	var data := TdCatalog.enemy(st["def_id"])
 	if data == null or data.ability != &"boss" or data.phase_at.is_empty():
 		return
-	var ratio := float(st["hp"]) / maxf(data.max_hp, 1.0)
+	var ratio := float(st["hp"]) / session.enemy_hp_cap(st)
 	var phase := 0
 	for threshold in data.phase_at:
 		if ratio <= float(threshold):
@@ -128,7 +128,7 @@ static func _shield(session: TdSession, st: Dictionary, data: TdEnemyDef, delta:
 	if delay > 0.0:
 		st["shield_delay"] = maxf(delay - delta, 0.0)
 		return
-	var cap := data.ability_a
+	var cap := float(st.get("shield_max", data.ability_a))
 	var pool := float(st.get("shield", 0.0))
 	if pool < cap:
 		st["shield"] = minf(pool + data.ability_b * delta, cap)
@@ -160,7 +160,7 @@ static func _aura(session: TdSession, id: int, st: Dictionary, data: TdEnemyDef,
 		var kind := TdCatalog.enemy(foe["def_id"])
 		if kind == null or kind.ability == &"boss":
 			continue
-		foe["hp"] = minf(float(foe["hp"]) + heal, kind.max_hp)
+		foe["hp"] = minf(float(foe["hp"]) + heal, session.enemy_hp_cap(foe))
 		foe["boost_until"] = session.match_time + 0.35
 		foe["boost_mul"] = mul
 
