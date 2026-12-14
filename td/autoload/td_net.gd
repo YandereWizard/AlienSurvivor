@@ -15,6 +15,9 @@ var gallery_dir: String = ""
 var showcase_dir: String = ""
 var upgrade_demo: bool = false
 var lane_demo: bool = false
+var reward_demo: bool = false
+var reward_shot_dir: String = ""
+var reward_seed: int = 0
 ## Directory for a real-match pop capture. Empty during normal play.
 var juice_capture: String = ""
 ## Directory for the feet-sort check. Empty during normal play.
@@ -129,6 +132,9 @@ func leave_to_title() -> void:
 	showcase_dir = ""
 	upgrade_demo = false
 	lane_demo = false
+	reward_demo = false
+	reward_shot_dir = ""
+	reward_seed = 0
 	juice_capture = ""
 	sort_probe = ""
 	queue_host = false

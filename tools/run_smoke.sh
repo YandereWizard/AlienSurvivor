@@ -224,6 +224,21 @@ if ! grep -q "TD_MAP PASS" "$MAP_LOG"; then
   echo "TD_MAP FAIL (missing PASS line)"
   exit 1
 fi
+echo "Tower defense map rewards (vote, pick, effects)..."
+RW_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/td_reward_test.tscn >"$RW_LOG" 2>&1
+RW_RC=$?
+set -e
+cat "$RW_LOG"
+if [[ $RW_RC -ne 0 ]] || grep -E "SCRIPT ERROR|freed object|Trying to cast" "$RW_LOG"; then
+  echo "TD_REWARD FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "TD_REWARD PASS" "$RW_LOG"; then
+  echo "TD_REWARD FAIL (missing PASS line)"
+  exit 1
+fi
 echo "Tower defense pop SFX + juice..."
 python3 "$ROOT/tools/check_td_sfx.py"
 JUICE_LOG="$(mktemp)"

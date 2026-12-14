@@ -60,6 +60,10 @@ func _ready() -> void:
 	weapons.name = "Weapons"
 	$HUD.add_child(weapons)
 	weapons.setup(session)
+	var rewards := TdRewardScreen.new()
+	rewards.name = "Rewards"
+	add_child(rewards)
+	rewards.setup(session)
 	if TdNet.gallery_dir != "":
 		var gallery := TdGallery.new()
 		gallery.name = "Gallery"
@@ -247,6 +251,7 @@ func _process(delta: float) -> void:
 	_build_demo(delta)
 	_upgrade_demo(delta)
 	_lane_demo(delta)
+	_reward_demo(delta)
 	_map_shot(delta)
 
 
@@ -294,8 +299,12 @@ func _refresh_hud() -> void:
 	_hint_label.text = _hint_text()
 	if session.layout and session.layout.wave_skip:
 		_hint_label.add_theme_font_size_override("font_size", 15)
-	_banner_label.text = _banner_text()
-	_pause_layer.visible = session.paused and not session.defeated and not TdNet.lane_demo
+	var banner := _banner_text()
+	if banner == "" and not session.reward_open:
+		banner = _run_text()
+	_banner_label.text = banner
+	_pause_layer.visible = session.paused and not session.defeated and not session.reward_open and not TdNet.lane_demo
+	$HUD.visible = not session.reward_open
 	_defeat_layer.visible = session.defeated
 	if session.paused:
 		var who := "P%d" % _slot_of(session.paused_by)
@@ -305,7 +314,7 @@ func _refresh_hud() -> void:
 
 func _hint_text() -> String:
 	if session.layout and session.layout.wave_skip:
-		return "TEST MAP  ·  N next wave  ·  gold & scrap topped up  ·  WASD / stick  ·  F ability  ·  Esc pauses"
+		return "TEST MAP  ·  N next wave  ·  R rewards  ·  gold and scrap topped up  ·  WASD / stick  ·  F ability  ·  Esc pauses"
 	return "WASD / stick  ·  F or RB ability  ·  Esc pauses everyone"
 
 
@@ -368,6 +377,12 @@ func _sync_actors() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if session.reward_open:
+		return
+	if event.is_action_pressed("td_reward"):
+		session.ask_debug_reward()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("td_next_wave"):
 		if not session.defeated:
 			session.ask_next_wave()
@@ -528,6 +543,122 @@ func _lane_demo(delta: float) -> void:
 	_reported = true
 	_write_report()
 	_maybe_quit()
+
+
+func _run_text() -> String:
+	var parts: PackedStringArray = []
+	for id in session.run.team_ids:
+		var data := TdCatalog.reward(StringName(id))
+		if data:
+			parts.append(data.display_name)
+	if TdSession.peer_connected(self):
+		var me := multiplayer.get_unique_id()
+		if session.run.self_ids.has(me):
+			var row: Variant = session.run.self_ids[me]
+			if row is PackedStringArray:
+				for id in row:
+					var data := TdCatalog.reward(StringName(id))
+					if data:
+						parts.append(data.display_name)
+	if parts.is_empty():
+		return ""
+	return "RUN   " + "   ·   ".join(parts)
+
+
+var _reward_t: float = 0.0
+var _reward_stage: int = 0
+var _reward_team_shot: bool = false
+var _reward_self_shot: bool = false
+
+
+func _reward_demo(delta: float) -> void:
+	if not TdNet.reward_demo or not session.spawned or not TdSession.peer_connected(self):
+		return
+	_reward_t += delta
+	var host := multiplayer.is_server()
+	if _reward_stage == 0 and _reward_t >= 0.45 and (host or session.reward_open):
+		if host:
+			session.open_rewards()
+		if session.reward_open:
+			_reward_stage = 1
+	if session.reward_open and session.reward_step == TdSession.REWARD_TEAM and _reward_stage == 1 and _reward_t >= 0.85:
+		session.ask_reward_choice(0 if host else 1)
+		_reward_stage = 2
+	if session.reward_step == TdSession.REWARD_TEAM and session.reward_votes.size() >= 2 and not _reward_team_shot and _reward_t >= 1.3:
+		_reward_team_shot = true
+		_save_reward_png("team")
+	if host and _reward_stage == 2 and _reward_t >= 2.6:
+		if session.reward_step == TdSession.REWARD_TEAM:
+			session.debug_resolve_reward()
+		_reward_stage = 3
+	if session.reward_step == TdSession.REWARD_SELF and not _reward_self_shot and _reward_t >= 3.1:
+		_reward_self_shot = true
+		_save_reward_png("self")
+	if session.reward_step == TdSession.REWARD_SELF and _reward_stage < 4 and _reward_t >= 3.8:
+		session.ask_reward_choice(0 if host else min(2, _self_offer_size() - 1))
+		_reward_stage = 4
+	if host and session.reward_step == TdSession.REWARD_DONE and _reward_stage == 4 and _reward_t >= 4.6:
+		session.ask_reward_continue()
+		_reward_stage = 5
+	if not session.reward_open and _reward_team_shot and _reward_self_shot and _reward_t >= 5.3 and not _reported:
+		_reported = true
+		_write_reward_report()
+		if TdNet.quit_after_report:
+			get_tree().quit(0)
+	if _reward_t > 12.0 and not _reported:
+		print("TD_REWARD_DEMO TIMEOUT step=%d open=%s votes=%d" % [session.reward_step, session.reward_open, session.reward_votes.size()])
+		get_tree().quit(1)
+
+
+func _self_offer_size() -> int:
+	var me := multiplayer.get_unique_id()
+	if session.self_offer.has(me):
+		return session.self_offer[me].size()
+	return 1
+
+
+func _save_reward_png(which: String) -> void:
+	if TdNet.reward_shot_dir == "":
+		return
+	var path := "%s/%s.png" % [TdNet.reward_shot_dir, which]
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var tex := get_viewport().get_texture()
+	if tex == null:
+		return
+	var img := tex.get_image()
+	if img == null:
+		return
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	img.save_png(path)
+	print("TD_REWARD_SHOT %s" % path)
+
+
+func _write_reward_report() -> void:
+	if TdNet.report_path == "":
+		return
+	var lines: PackedStringArray = []
+	lines.append("team=%s" % ",".join(session.run.team_ids))
+	lines.append("winner=%s" % session.reward_winner)
+	lines.append("core_max=%.2f" % session.core_max_hp)
+	lines.append("gold=%d" % session.gold)
+	lines.append("seed=%d" % session.run.seed)
+	lines.append("offer_n=%d" % session.run.offer_n)
+	var ids: Array = session.players.keys()
+	ids.sort()
+	for id in ids:
+		var row := ""
+		if session.run.self_ids.has(id):
+			row = ",".join(session.run.self_ids[id])
+		lines.append("self=%d %s" % [int(id), row])
+		lines.append("speed=%.3f" % session.run.self_mul(int(id), &"move_speed"))
+	var file := FileAccess.open(TdNet.report_path, FileAccess.WRITE)
+	if file:
+		file.store_string("\n".join(lines) + "\n")
+		file.close()
+	print("TD_REWARD_REPORT %s" % TdNet.report_path)
+	for line in lines:
+		print(line)
 
 
 func _map_shot(delta: float) -> void:

@@ -11,6 +11,11 @@ static func peer_connected(node: Node) -> bool:
 
 const PHASE_COMBAT := 0
 const PHASE_PREP := 1
+const PHASE_REWARD := 2
+const REWARD_TEAM := 0
+const REWARD_SELF := 1
+const REWARD_DONE := 2
+const REWARD_REVEAL := 1.4
 
 const SLOT_COLORS: Array[Color] = [
 	Color("51BFB4"),
@@ -42,6 +47,15 @@ var zones: Array[Dictionary] = []
 var team_xp: int = 0
 var spawned: bool = false
 var match_time: float = 0.0
+var run := TdRun.new()
+var reward_open: bool = false
+var reward_step: int = REWARD_TEAM
+var reward_left: float = 0.0
+var team_offer: PackedStringArray = PackedStringArray()
+var self_offer: Dictionary = {}
+var reward_votes: Dictionary = {}
+var reward_picks: Dictionary = {}
+var reward_winner: String = ""
 
 var _curves: Array[Curve2D] = []
 var _ready_peers: Dictionary = {}
@@ -52,6 +66,14 @@ var _spawn_queue: Array[Dictionary] = []
 var _snap_acc: float = 0.0
 var _announced: bool = false
 var _march: TdWaveDef
+var _reward_seq: int = 0
+var _reward_applied: int = -1
+var _team_resolved: bool = false
+var _self_resolved: bool = false
+var _reward_hold: bool = false
+var _wave_spawned: int = 0
+var _wave_released: bool = false
+var _victory_done: bool = false
 
 
 func _ready() -> void:
@@ -104,7 +126,9 @@ func _physics_process(delta: float) -> void:
 	if not spawned:
 		_consider_spawn(delta)
 		return
-	if not paused and not defeated:
+	if reward_open:
+		_tick_reward(delta)
+	elif not paused and not defeated:
 		match_time += delta
 		_sim_players(delta)
 		_drain_spawns()
@@ -167,13 +191,20 @@ func _arm_wave() -> void:
 	_spawn_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["t"]) < float(b["t"])
 	)
+	_wave_spawned = 0
+	_wave_released = false
 
 
 func _update_phase() -> void:
+	if reward_open:
+		phase = PHASE_REWARD
+		return
 	var fighting := not _spawn_queue.is_empty() or not enemies.is_empty()
 	phase = PHASE_COMBAT if fighting else PHASE_PREP
 	if phase == PHASE_PREP:
 		_maybe_wipe()
+		if not defeated:
+			_maybe_victory()
 
 
 func _all_downed() -> bool:
@@ -198,8 +229,7 @@ func _maybe_wipe() -> void:
 	var points := layout.spawn_points if layout else PackedVector2Array()
 	for id in players.keys():
 		var st: Dictionary = players[id]
-		var who := TdCatalog.character(st["char_id"])
-		var max_hp := who.max_hp if who else 5.0
+		var max_hp := TdRewards.player_max_hp(st)
 		st["hp"] = max_hp * revive_frac
 		st["input"] = Vector2.ZERO
 		var slot := int(st.get("slot", 0))
@@ -212,19 +242,23 @@ func _drain_spawns() -> void:
 	while not _spawn_queue.is_empty() and float(_spawn_queue[0]["t"]) <= match_time:
 		var job: Dictionary = _spawn_queue.pop_front()
 		spawn_enemy(job["enemy_id"], int(job["path"]), 0.0, -1.0)
+		_wave_spawned += 1
+	if _spawn_queue.is_empty() and _wave_spawned > 0 and wave_index >= _wave_total(_march) - 1:
+		_wave_released = true
 
 
 func _sim_players(delta: float) -> void:
-	var speed := 168.0
+	var base_speed := 168.0
 	var pebble := TdCatalog.character(&"pebble")
 	if pebble:
-		speed = pebble.speed
+		base_speed = pebble.speed
 	var radius := balance.player_radius if balance else 14.0
 	for id in players.keys():
 		var st: Dictionary = players[id]
 		if float(st.get("hp", 1.0)) <= 0.0:
 			st["input"] = Vector2.ZERO
 			continue
+		var speed := base_speed * run.self_mul(int(id), &"move_speed")
 		if float(st.get("ability_t", 0.0)) > 0.0 and String(st.get("weapon", "")) == "disintegrator":
 			st["input"] = Vector2.ZERO
 		var inp := st["input"] as Vector2
@@ -368,6 +402,8 @@ func clear_field() -> void:
 	impacts.clear()
 	fx.clear()
 	zones.clear()
+	_wave_spawned = 0
+	_wave_released = false
 
 
 func kill_enemy(id: int, killer: int = 0) -> void:
@@ -442,6 +478,8 @@ func set_input(peer_id: int, dir: Vector2) -> void:
 
 
 func local_set_pause(want: bool) -> void:
+	if reward_open:
+		return
 	if not multiplayer.has_multiplayer_peer():
 		return
 	if multiplayer.is_server():
@@ -579,6 +617,9 @@ func _pack_snapshot() -> PackedByteArray:
 		buf.put_float(maxf(float(zone.get("until", 0.0)) - match_time, 0.0))
 	buf.put_u16(mini(team_xp, 65535))
 	buf.put_u8(mini(wave_index, 255))
+	var blob := var_to_bytes(_reward_packet())
+	buf.put_u32(blob.size())
+	buf.put_data(blob)
 	return buf.data_array
 
 
@@ -724,6 +765,14 @@ func _unpack_snapshot(blob: PackedByteArray) -> void:
 		team_xp = int(buf.get_u16())
 	if buf.get_available_bytes() >= 1:
 		wave_index = int(buf.get_u8())
+	if buf.get_available_bytes() >= 4:
+		var blob_n := int(buf.get_u32())
+		if blob_n > 0 and buf.get_available_bytes() >= blob_n:
+			var got: Array = buf.get_data(blob_n)
+			if int(got[0]) == OK:
+				var pkt: Variant = bytes_to_var(got[1])
+				if pkt is Dictionary:
+					_apply_reward_packet(pkt)
 
 
 @rpc("any_peer", "reliable")
@@ -743,6 +792,7 @@ func spawn_players(ids: Array) -> void:
 		var id := int(ids[i])
 		var pos := _keep_on_screen(points[i % maxi(points.size(), 1)] if points.size() else Vector2(200, 200))
 		var max_hp: float = pebble.max_hp if pebble else 5.0
+		max_hp += run.self_add(id, &"max_hp")
 		var scrap: int = int(balance.starting_scrap) if balance else 0
 		if layout and layout.start_scrap >= 0:
 			scrap = layout.start_scrap
@@ -754,6 +804,7 @@ func spawn_players(ids: Array) -> void:
 			"slot": i,
 			"shot_cd": 0.2,
 			"hp": max_hp,
+			"hp_bonus": run.self_add(id, &"max_hp"),
 			"scrap": scrap,
 			"weapon": weapon,
 			"wpath": [0, 0, 0],
@@ -778,7 +829,7 @@ func submit_input(x: float, y: float) -> void:
 
 @rpc("any_peer", "reliable")
 func request_pause(want: bool) -> void:
-	if not multiplayer.is_server():
+	if not multiplayer.is_server() or reward_open:
 		return
 	_apply_pause(want, multiplayer.get_remote_sender_id())
 
@@ -849,6 +900,8 @@ func ask_ability() -> void:
 
 
 func ask_next_wave() -> void:
+	if reward_open:
+		return
 	if layout == null or not layout.wave_skip:
 		return
 	if not peer_connected(self):
@@ -860,6 +913,8 @@ func ask_next_wave() -> void:
 
 
 func _advance_wave() -> void:
+	if reward_open:
+		return
 	if _march == null:
 		_march = TdCatalog.wave_for(layout)
 	var count := _wave_total(_march)
@@ -890,7 +945,7 @@ func ask_priority(tower_id: int, priority: int) -> void:
 
 
 func _accept_build(def_index: int, at: Vector2) -> void:
-	if paused or defeated:
+	if paused or defeated or reward_open:
 		return
 	var data := TdCatalog.tower_by_index(def_index)
 	if data == null or gold < data.cost:
@@ -920,7 +975,7 @@ func _accept_build(def_index: int, at: Vector2) -> void:
 
 
 func _accept_sell(tower_id: int) -> void:
-	if paused or defeated or not towers.has(tower_id):
+	if paused or defeated or reward_open or not towers.has(tower_id):
 		return
 	var sold: Dictionary = towers[tower_id]
 	gold += TdRules.sell_refund(int(sold["invested"]))
@@ -930,7 +985,7 @@ func _accept_sell(tower_id: int) -> void:
 
 
 func _accept_upgrade(tower_id: int, path_index: int = 0) -> void:
-	if paused or defeated or not towers.has(tower_id):
+	if paused or defeated or reward_open or not towers.has(tower_id):
 		return
 	var tower: Dictionary = towers[tower_id]
 	var data := TdCatalog.tower(tower["def_id"])
@@ -1008,7 +1063,7 @@ func request_ability() -> void:
 
 
 func _accept_evolve(tower_id: int, which: int) -> void:
-	if paused or defeated or not towers.has(tower_id):
+	if paused or defeated or reward_open or not towers.has(tower_id):
 		return
 	var tower: Dictionary = towers[tower_id]
 	if int(tower.get("evo", -1)) >= 0:
@@ -1032,7 +1087,7 @@ func _accept_evolve(tower_id: int, which: int) -> void:
 
 
 func _accept_weapon(peer: int, path_index: int) -> void:
-	if paused or defeated or not players.has(peer):
+	if paused or defeated or reward_open or not players.has(peer):
 		return
 	var st: Dictionary = players[peer]
 	if float(st.get("hp", 1.0)) <= 0.0:
@@ -1052,6 +1107,7 @@ func _accept_weapon(peer: int, path_index: int) -> void:
 func grant_tower_xp(tower_id: int, amount: float) -> void:
 	if amount <= 0.0 or not towers.has(tower_id):
 		return
+	amount *= run.team_mul(&"tower_xp")
 	var tower: Dictionary = towers[tower_id]
 	tower["xp"] = float(tower.get("xp", 0.0)) + amount
 	tower["xp_earned"] = float(tower.get("xp_earned", 0.0)) + amount
@@ -1099,3 +1155,419 @@ func net_snapshot(data: PackedByteArray) -> void:
 	if multiplayer.is_server() or not spawned:
 		return
 	_unpack_snapshot(data)
+
+
+func _process(delta: float) -> void:
+	# The host counts the reward clock in _tick_reward. Clients ease the
+	# same number down between snapshots.
+	if reward_open and peer_connected(self) and not multiplayer.is_server():
+		reward_left = maxf(reward_left - delta, 0.0)
+
+
+func open_rewards() -> void:
+	if not multiplayer.is_server() or reward_open or defeated or not spawned:
+		return
+	var book := TdCatalog.rewards()
+	if book == null or players.is_empty():
+		return
+	if run.seed == 0:
+		run.seed = TdNet.reward_seed if TdNet.reward_seed > 0 else (randi() % 2000000000) + 1
+	run.offer_n += 1
+	var rolled := TdRewards.roll(book, run.seed, run.offer_n, players.keys())
+	team_offer = rolled.team
+	self_offer = rolled.personal
+	reward_votes = {}
+	reward_picks = {}
+	reward_winner = ""
+	reward_step = REWARD_TEAM
+	reward_left = book.vote_seconds
+	reward_open = true
+	phase = PHASE_REWARD
+	_team_resolved = false
+	_self_resolved = false
+	_reward_hold = false
+	if paused:
+		_apply_pause(false, 0)
+	_bump_reward()
+
+
+func ask_debug_reward() -> void:
+	if layout == null or layout.id != &"one_lane" or defeated or reward_open:
+		return
+	if not peer_connected(self):
+		return
+	if multiplayer.is_server():
+		open_rewards()
+	else:
+		request_debug_reward.rpc_id(1)
+
+
+func ask_reward_choice(index: int) -> void:
+	if not reward_open or not peer_connected(self):
+		return
+	if multiplayer.is_server():
+		_accept_reward_choice(multiplayer.get_unique_id(), index)
+	else:
+		request_reward_choice.rpc_id(1, index)
+
+
+func ask_reward_continue() -> void:
+	if not reward_open or reward_step != REWARD_DONE or not peer_connected(self):
+		return
+	if multiplayer.is_server():
+		_continue_map()
+	else:
+		request_reward_continue.rpc_id(1)
+
+
+func debug_resolve_reward() -> void:
+	if not multiplayer.is_server() or not reward_open:
+		return
+	if reward_step == REWARD_TEAM:
+		_resolve_team()
+	elif reward_step == REWARD_SELF:
+		_resolve_self()
+	else:
+		_continue_map()
+
+
+func apply_run_stats(adjust_hp: bool) -> void:
+	var base := balance.core_max_hp if balance else 100.0
+	var new_max := base * run.team_mul(&"core_hp")
+	if adjust_hp:
+		var gained := new_max - core_max_hp
+		if gained > 0.01:
+			core_hp = minf(core_hp + gained, new_max)
+	core_max_hp = new_max
+	for id in players.keys():
+		var st: Dictionary = players[id]
+		var bonus := run.self_add(int(id), &"max_hp")
+		var prev := float(st.get("hp_bonus", 0.0))
+		st["hp_bonus"] = bonus
+		if adjust_hp and bonus > prev + 0.01:
+			st["hp"] = minf(float(st.get("hp", 0.0)) + (bonus - prev), TdRewards.player_max_hp(st))
+
+
+func _maybe_victory() -> void:
+	if _victory_done or reward_open or defeated or not spawned or not _wave_released:
+		return
+	if _reward_blocked() or _all_downed():
+		return
+	_victory_done = true
+	open_rewards()
+
+
+func _reward_blocked() -> bool:
+	if TdNet.suppress_scene_changes or TdNet.scripted or TdNet.reward_demo:
+		return true
+	if TdNet.build_demo or TdNet.upgrade_demo or TdNet.lane_demo:
+		return true
+	return TdNet.gallery_dir != "" or TdNet.showcase_dir != ""
+
+
+func _tick_reward(delta: float) -> void:
+	reward_left = maxf(reward_left - delta, 0.0)
+	if reward_left > 0.0:
+		return
+	_reward_hold = false
+	if reward_step == REWARD_TEAM:
+		_resolve_team()
+	elif reward_step == REWARD_SELF:
+		_resolve_self()
+	else:
+		_continue_map()
+
+
+func _accept_reward_choice(peer: int, index: int) -> void:
+	if not reward_open or _reward_hold or not players.has(peer):
+		return
+	if reward_step == REWARD_TEAM:
+		if index < 0 or index >= team_offer.size():
+			return
+		reward_votes[peer] = index
+		if _all_answered(reward_votes):
+			_begin_reward_hold()
+		else:
+			_bump_reward()
+	elif reward_step == REWARD_SELF:
+		var offer: PackedStringArray = self_offer.get(peer, PackedStringArray())
+		if index < 0 or index >= offer.size():
+			return
+		reward_picks[peer] = index
+		if _all_answered(reward_picks):
+			_begin_reward_hold()
+		else:
+			_bump_reward()
+
+
+func _all_answered(answers: Dictionary) -> bool:
+	if players.is_empty():
+		return false
+	for id in players.keys():
+		if not answers.has(id):
+			return false
+	return true
+
+
+func _begin_reward_hold() -> void:
+	_reward_hold = true
+	reward_left = REWARD_REVEAL
+	_bump_reward()
+
+
+func _resolve_team() -> void:
+	if _team_resolved or team_offer.is_empty():
+		return
+	_reward_hold = false
+	_team_resolved = true
+	var pick := TdRewards.tally(reward_votes, team_offer.size(), multiplayer.get_unique_id())
+	reward_winner = String(team_offer[pick])
+	reward_step = REWARD_SELF
+	var book := TdCatalog.rewards()
+	reward_left = book.pick_seconds if book else 20.0
+	_bump_reward()
+
+
+func _resolve_self() -> void:
+	if _self_resolved:
+		return
+	_reward_hold = false
+	_self_resolved = true
+	for id in players.keys():
+		var offer: PackedStringArray = self_offer.get(id, PackedStringArray())
+		if offer.is_empty():
+			continue
+		var pick := clampi(int(reward_picks.get(id, 0)), 0, offer.size() - 1)
+		reward_picks[id] = pick
+	reward_step = REWARD_DONE
+	var book := TdCatalog.rewards()
+	reward_left = book.summary_seconds if book else 12.0
+	_bump_reward()
+
+
+func _continue_map() -> void:
+	if not reward_open:
+		return
+	_restart_map()
+	_bump_reward()
+
+
+func _restart_map() -> void:
+	reward_open = false
+	reward_step = REWARD_TEAM
+	reward_winner = ""
+	reward_votes = {}
+	reward_picks = {}
+	team_offer = PackedStringArray()
+	self_offer = {}
+	_team_resolved = false
+	_self_resolved = false
+	_reward_hold = false
+	_victory_done = false
+	paused = false
+	paused_by = 0
+	defeated = false
+	phase = PHASE_COMBAT
+	clear_field()
+	towers.clear()
+	apply_run_stats(false)
+	core_hp = core_max_hp
+	var base_gold := int(balance.starting_gold) if balance else 450
+	if layout and layout.start_gold >= 0:
+		base_gold = layout.start_gold
+	gold = base_gold + int(round(run.team_add(&"next_gold")))
+	var scrap := int(balance.starting_scrap) if balance else 0
+	if layout and layout.start_scrap >= 0:
+		scrap = layout.start_scrap
+	var points := layout.spawn_points if layout else PackedVector2Array()
+	for id in players.keys():
+		var st: Dictionary = players[id]
+		var slot := int(st.get("slot", 0))
+		if points.size() > 0:
+			st["pos"] = _keep_on_screen(points[slot % points.size()])
+		st["input"] = Vector2.ZERO
+		st["hp_bonus"] = run.self_add(int(id), &"max_hp")
+		st["hp"] = TdRewards.player_max_hp(st)
+		st["scrap"] = scrap
+		st["ability_cd"] = 0.0
+		st["ability_t"] = 0.0
+		st["shot_cd"] = 0.2
+	wave_index = 0
+	match_time = 0.0
+	_arm_wave()
+
+
+func _bump_reward() -> void:
+	_reward_seq += 1
+	sync_reward.rpc(_reward_packet())
+
+
+func _reward_packet() -> Dictionary:
+	return {
+		"seq": _reward_seq,
+		"open": reward_open,
+		"step": reward_step,
+		"left": reward_left,
+		"seed": run.seed,
+		"offer_n": run.offer_n,
+		"team": _string_list(team_offer),
+		"votes": _int_dict(reward_votes),
+		"offers": _row_dict(self_offer),
+		"picks": _int_dict(reward_picks),
+		"winner": reward_winner,
+		"got_team": _string_list(_granted_team()),
+		"got_self": _row_dict(_granted_self()),
+	}
+
+
+func _granted_team() -> PackedStringArray:
+	var ids := run.team_ids.duplicate()
+	if _team_resolved and reward_winner != "" and not ids.has(reward_winner):
+		ids.append(reward_winner)
+	return ids
+
+
+func _granted_self() -> Dictionary:
+	var out := {}
+	for key in run.self_ids.keys():
+		out[int(key)] = _as_packed(run.self_ids[key])
+	if not _self_resolved:
+		return out
+	for id in players.keys():
+		var offer: PackedStringArray = self_offer.get(id, PackedStringArray())
+		if offer.is_empty():
+			continue
+		var pick := clampi(int(reward_picks.get(id, 0)), 0, offer.size() - 1)
+		var row: PackedStringArray = out.get(id, PackedStringArray())
+		var chosen := String(offer[pick])
+		if not row.has(chosen):
+			row = row.duplicate()
+			row.append(chosen)
+		out[id] = row
+	return out
+
+
+func _apply_reward_packet(pkt: Dictionary) -> void:
+	var seq := int(pkt.get("seq", 0))
+	if seq < _reward_applied:
+		return
+	if seq == _reward_applied:
+		reward_left = float(pkt.get("left", reward_left))
+		return
+	_reward_applied = seq
+	reward_left = float(pkt.get("left", 0.0))
+	reward_open = bool(pkt.get("open", false))
+	reward_step = int(pkt.get("step", REWARD_TEAM))
+	reward_winner = String(pkt.get("winner", ""))
+	run.seed = int(pkt.get("seed", run.seed))
+	run.offer_n = int(pkt.get("offer_n", run.offer_n))
+	team_offer = _as_packed(pkt.get("team", []))
+	self_offer = _parse_rows(pkt.get("offers", {}))
+	reward_votes = _parse_ints(pkt.get("votes", {}))
+	reward_picks = _parse_ints(pkt.get("picks", {}))
+	var next_team := _as_packed(pkt.get("got_team", []))
+	var next_self := _parse_rows(pkt.get("got_self", {}))
+	var changed := not _same_packed(run.team_ids, next_team) or not _same_rows(run.self_ids, next_self)
+	run.team_ids = next_team
+	run.self_ids = next_self
+	apply_run_stats(changed and multiplayer.is_server())
+	if reward_open:
+		phase = PHASE_REWARD
+	elif phase == PHASE_REWARD:
+		phase = PHASE_COMBAT
+
+
+func _string_list(ids: PackedStringArray) -> Array:
+	var out: Array = []
+	for id in ids:
+		out.append(String(id))
+	return out
+
+
+func _int_dict(src: Dictionary) -> Dictionary:
+	var out := {}
+	for key in src.keys():
+		out[str(int(key))] = int(src[key])
+	return out
+
+
+func _row_dict(src: Dictionary) -> Dictionary:
+	var out := {}
+	for key in src.keys():
+		out[str(int(key))] = _string_list(_as_packed(src[key]))
+	return out
+
+
+func _as_packed(raw: Variant) -> PackedStringArray:
+	if raw is PackedStringArray:
+		return (raw as PackedStringArray).duplicate()
+	var out := PackedStringArray()
+	if raw is Array:
+		for item in raw:
+			out.append(String(item))
+	return out
+
+
+func _parse_ints(raw: Variant) -> Dictionary:
+	var out := {}
+	if raw is Dictionary:
+		for key in raw.keys():
+			out[int(key)] = int(raw[key])
+	return out
+
+
+func _parse_rows(raw: Variant) -> Dictionary:
+	var out := {}
+	if raw is Dictionary:
+		for key in raw.keys():
+			out[int(key)] = _as_packed(raw[key])
+	return out
+
+
+func _same_packed(a: PackedStringArray, b: PackedStringArray) -> bool:
+	if a.size() != b.size():
+		return false
+	for i in a.size():
+		if String(a[i]) != String(b[i]):
+			return false
+	return true
+
+
+func _same_rows(a: Dictionary, b: Dictionary) -> bool:
+	if a.size() != b.size():
+		return false
+	for key in a.keys():
+		if not b.has(key):
+			return false
+		if not _same_packed(_as_packed(a[key]), _as_packed(b[key])):
+			return false
+	return true
+
+
+@rpc("any_peer", "reliable")
+func request_debug_reward() -> void:
+	if not multiplayer.is_server():
+		return
+	if layout == null or layout.id != &"one_lane":
+		return
+	open_rewards()
+
+
+@rpc("any_peer", "reliable")
+func request_reward_choice(index: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_accept_reward_choice(multiplayer.get_remote_sender_id(), index)
+
+
+@rpc("any_peer", "reliable")
+func request_reward_continue() -> void:
+	if not multiplayer.is_server():
+		return
+	if reward_open and reward_step == REWARD_DONE:
+		_continue_map()
+
+
+@rpc("authority", "call_local", "reliable")
+func sync_reward(pkt: Dictionary) -> void:
+	_apply_reward_packet(pkt)
