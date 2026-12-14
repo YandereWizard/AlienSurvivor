@@ -113,6 +113,7 @@ func setup(field: Node2D) -> void:
 		run_seed = randi() % 1000000000
 		if run_seed == 0:
 			run_seed = 1
+		TdNet.skin_picks[multiplayer.get_unique_id()] = String(TdNet.local_skin())
 		_ready_peers[multiplayer.get_unique_id()] = true
 		_arm_wave()
 	else:
@@ -130,6 +131,7 @@ func _announce_ready() -> void:
 	if _announced or multiplayer.is_server():
 		return
 	_announced = true
+	submit_skin.rpc_id(1, String(TdNet.local_skin()))
 	announce_ready.rpc_id(1)
 
 
@@ -594,6 +596,13 @@ func local_set_pause(want: bool) -> void:
 		request_pause.rpc_id(1, want)
 
 
+func _refresh_skins() -> void:
+	if not multiplayer.is_server():
+		return
+	for id in players.keys():
+		players[id]["skin"] = String(TdNet.skin_for(int(id)))
+
+
 func sample(path_index: int, progress: float) -> Vector2:
 	if path_index < 0 or path_index >= _curves.size():
 		return layout.core_position if layout else Vector2.ZERO
@@ -622,6 +631,7 @@ func _send_snapshot() -> void:
 
 
 func _pack_snapshot() -> PackedByteArray:
+	_refresh_skins()
 	var buf := StreamPeerBuffer.new()
 	buf.big_endian = true
 	buf.put_float(core_hp)
@@ -650,6 +660,7 @@ func _pack_snapshot() -> PackedByteArray:
 		buf.put_float(aim.x)
 		buf.put_float(aim.y)
 		buf.put_u8(mini(int(players[id].get("shield", 0)), 1))
+		buf.put_u8(SkinCatalog.index_of(StringName(String(players[id].get("skin", "pebble")))))
 	buf.put_u16(enemies.size())
 	var eids: Array = enemies.keys()
 	eids.sort()
@@ -768,6 +779,11 @@ func _unpack_snapshot(blob: PackedByteArray) -> void:
 		var ability_t := buf.get_float()
 		var aim := Vector2(buf.get_float(), buf.get_float())
 		var shield := int(buf.get_u8())
+		var skin_i := int(buf.get_u8())
+		var skin_name := "pebble"
+		var skin_data := SkinCatalog.by_index(skin_i)
+		if skin_data:
+			skin_name = String(skin_data.id)
 		if players.has(id):
 			players[id]["pos"] = pos
 			players[id]["hp"] = php
@@ -779,6 +795,7 @@ func _unpack_snapshot(blob: PackedByteArray) -> void:
 			players[id]["ability_t"] = ability_t
 			players[id]["aim"] = aim
 			players[id]["shield"] = shield
+			players[id]["skin"] = skin_name
 	var ecount := buf.get_u16()
 	var next: Dictionary = {}
 	for _i in ecount:
@@ -913,6 +930,13 @@ func _unpack_snapshot(blob: PackedByteArray) -> void:
 
 
 @rpc("any_peer", "reliable")
+func submit_skin(id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	TdNet.note_skin(multiplayer.get_remote_sender_id(), id)
+
+
+@rpc("any_peer", "reliable")
 func announce_ready() -> void:
 	if not multiplayer.is_server():
 		return
@@ -953,6 +977,7 @@ func spawn_players(ids: Array) -> void:
 			"shots": 0,
 			"shield": 0,
 			"shield_cd": 0.0,
+			"skin": String(TdNet.skin_for(id)),
 		}
 	spawned = true
 

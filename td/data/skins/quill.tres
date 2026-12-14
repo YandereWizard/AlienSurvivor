@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="AlienSkin" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/alien_skin.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"quill"
+display_name = "Quill"
+blurb = "Amber pilot. Swept fins and slit eyes."
+frames_folder = "res://art/characters/quill"
+portrait = "res://art/characters/quill/portrait.png"
+face_cute = "res://art/characters/quill/face_cute.png"
+face_mischief = "res://art/characters/quill/face_mischief.png"
+face_smug = "res://art/characters/quill/face_smug.png"
+face_evil = "res://art/characters/quill/face_evil.png"
+glass_texture = "res://art/characters/quill/helmet_glass.png"
+aura_texture = "res://art/characters/quill/aura.png"
+body_idle_stem = "body_idle"
+body_idle_frames = 4
+body_walk_stem = "body_walk"
+body_walk_frames = 6
+canvas = Vector2(192, 192)
+anchor = Vector2(96, 190)
+art_scale = 0.5
+accent = Color(0.976471, 0.811765, 0.219608, 1)

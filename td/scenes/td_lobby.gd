@@ -230,6 +230,10 @@ func _parse_args() -> void:
 			address = arg.trim_prefix("--td-address=")
 		elif arg.begins_with("--td-map="):
 			TdNet.apply_map(arg.trim_prefix("--td-map="))
+		elif arg.begins_with("--td-skin="):
+			TdNet.skin_override = arg.trim_prefix("--td-skin=")
+		elif arg.begins_with("--td-skin-show="):
+			TdNet.skin_show = arg.trim_prefix("--td-skin-show=")
 		elif arg == "--td-solo":
 			_solo = true
 		elif arg == "--td-autostart":
@@ -316,6 +320,7 @@ func _on_host() -> void:
 		_layout_columns()
 		return
 	TdNet.weapon_picks[multiplayer.get_unique_id()] = _chosen_weapon()
+	TdNet.skin_picks[multiplayer.get_unique_id()] = _chosen_skin()
 	_hosting = true
 	_start.visible = true
 	_start.disabled = false
@@ -385,6 +390,7 @@ func _on_joined() -> void:
 	_address_label.visible = false
 	_layout_columns()
 	pick_weapon.rpc_id(1, _chosen_weapon())
+	submit_skin.rpc_id(1, _chosen_skin())
 
 
 func _on_failed() -> void:
@@ -401,9 +407,9 @@ func _publish_roster() -> void:
 	if not multiplayer.is_server():
 		return
 	var lines: PackedStringArray = []
-	lines.append("Pebble-9   ·   %s   ·   host" % _weapon_label(TdNet.weapon_for(multiplayer.get_unique_id())))
+	lines.append("%s   ·   %s   ·   host" % [_skin_label(TdNet.skin_for(multiplayer.get_unique_id())), _weapon_label(TdNet.weapon_for(multiplayer.get_unique_id()))])
 	for peer in multiplayer.get_peers():
-		lines.append("Pebble-9   ·   %s" % _weapon_label(TdNet.weapon_for(int(peer))))
+		lines.append("%s   ·   %s" % [_skin_label(TdNet.skin_for(int(peer))), _weapon_label(TdNet.weapon_for(int(peer)))])
 	show_roster.rpc(lines, String(TdNet.map_id))
 
 
@@ -443,6 +449,15 @@ func _chosen_weapon() -> String:
 	return _weapon if _weapon != "" else "zapper"
 
 
+func _chosen_skin() -> String:
+	return String(TdNet.local_skin())
+
+
+func _skin_label(id: StringName) -> String:
+	var data := SkinCatalog.get_skin(id)
+	return data.display_name if data else "Pebble-9"
+
+
 func _weapon_label(id: StringName) -> String:
 	match String(id):
 		"disintegrator":
@@ -456,6 +471,13 @@ func _weapon_label(id: StringName) -> String:
 func _tint_weapons() -> void:
 	for button in _weapon_buttons:
 		_paint_choice(button, String(button.get_meta("weapon_id", "")) == _weapon)
+
+
+@rpc("any_peer", "reliable")
+func submit_skin(id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	TdNet.note_skin(multiplayer.get_remote_sender_id(), id)
 
 
 @rpc("any_peer", "reliable")

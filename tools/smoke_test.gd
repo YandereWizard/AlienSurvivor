@@ -820,6 +820,12 @@ func _run() -> void:
 	Game.sfx_volume = 0.9
 	Game.music_volume = 0.45
 	Game.save_settings()
+	var prev_skin := Game.skin_id
+	Game.set_skin(&"quill")
+	Game.skin_id = &"pebble"
+	Game.load_settings()
+	_check(errors, String(Game.skin_id) == "quill", "skin persists in settings.cfg")
+	Game.set_skin(prev_skin)
 	Game.apply_volumes()
 	var mi := AudioServer.get_bus_index("Master")
 	var si := AudioServer.get_bus_index("SFX")

@@ -3,13 +3,6 @@ extends CharacterBody2D
 
 signal died
 
-const FRAMES_DIR := "res://art/characters/pebble9"
-const FACE := {
-	&"cute": "res://art/characters/pebble9/face_cute.png",
-	&"mischief": "res://art/characters/pebble9/face_mischief.png",
-	&"smug": "res://art/characters/pebble9/face_smug.png",
-	&"evil": "res://art/characters/pebble9/face_evil.png",
-}
 const CANVAS := Vector2(192, 192)
 const ANCHOR := Vector2(96, 190)
 const ART_SCALE := 0.5
@@ -54,6 +47,7 @@ var _step_frame: int = -1
 var _gait: float = 0.0
 var _lean: float = 0.0
 var gun_arm: Node2D
+var _skin: AlienSkin
 
 
 func _ready() -> void:
@@ -65,9 +59,15 @@ func _ready() -> void:
 	collision_mask = 4
 	visual.scale = Vector2(ART_SCALE, ART_SCALE)
 	visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	body.sprite_frames = FrameSheets.from_folder(FRAMES_DIR, {
-		"idle": [4, 6.0, "body_idle"],
-		"walk": [6, 14.0, "body_walk"],
+	_skin = SkinCatalog.selected()
+	var folder := _skin.frames_folder if _skin else "res://art/characters/pebble9"
+	var idle_n := _skin.body_idle_frames if _skin else 4
+	var walk_n := _skin.body_walk_frames if _skin else 6
+	var idle_stem := _skin.body_idle_stem if _skin else "body_idle"
+	var walk_stem := _skin.body_walk_stem if _skin else "body_walk"
+	body.sprite_frames = FrameSheets.from_folder(folder, {
+		"idle": [idle_n, 6.0, idle_stem],
+		"walk": [walk_n, 14.0, walk_stem],
 	})
 	FrameSheets.with_inbetweens(body.sprite_frames, &"walk")
 	body.play("idle")
@@ -78,9 +78,13 @@ func _ready() -> void:
 	FrameSheets.apply_feet(face, CANVAS, ANCHOR)
 	FrameSheets.apply_feet(helmet_glass, CANVAS, ANCHOR)
 	FrameSheets.apply_feet(helmet_crack, CANVAS, ANCHOR)
-	if ResourceLoader.exists("res://art/characters/pebble9/helmet_glass.png"):
-		helmet_glass.texture = load("res://art/characters/pebble9/helmet_glass.png") as Texture2D
-	face.texture = load(FACE[&"cute"]) as Texture2D
+	var glass_path := _skin.glass_texture if _skin else "res://art/characters/pebble9/helmet_glass.png"
+	if glass_path != "" and ResourceLoader.exists(glass_path):
+		helmet_glass.texture = load(glass_path) as Texture2D
+	var cute := _skin.face_path(&"cute") if _skin else "res://art/characters/pebble9/face_cute.png"
+	face.texture = load(cute) as Texture2D
+	if _skin and _skin.aura_texture != "" and ResourceLoader.exists(_skin.aura_texture) and aura:
+		aura.texture = load(_skin.aura_texture) as Texture2D
 	face.z_index = 1
 	helmet_glass.z_index = 2
 	helmet_crack.z_index = 3
@@ -112,7 +116,8 @@ func _ready() -> void:
 	chest.material = add
 	chest.position = Vector2(0, -18)
 	chest.z_index = 5
-	chest.modulate = Color(0.7, 0.95, 1.0, 0.55)
+	var glow := _skin.accent if _skin else Color(0.7, 0.95, 1.0)
+	chest.modulate = Color(glow.r, glow.g, glow.b, 0.55)
 	visual.add_child(chest)
 	Game.notify_hp(hp, max_hp)
 	if not Game.kill_registered.is_connected(_on_combo):
@@ -403,7 +408,7 @@ func _update_helmet() -> void:
 		helmet_crack.visible = false
 	else:
 		var key := clampi(pips, 1, 4)
-		var path := "res://art/characters/pebble9/helmet_crack_%d.png" % key
+		var path := _skin.crack_path(key) if _skin else "res://art/characters/pebble9/helmet_crack_%d.png" % key
 		if ResourceLoader.exists(path):
 			helmet_crack.texture = load(path) as Texture2D
 			helmet_crack.visible = true
@@ -421,8 +426,9 @@ func _sync_mood() -> void:
 	var next := Game.combo_mood()
 	if next != _mood:
 		_mood = next
-		if FACE.has(next):
-			face.texture = load(FACE[next]) as Texture2D
+		var path := _skin.face_path(next) if _skin else ""
+		if path != "" and ResourceLoader.exists(path):
+			face.texture = load(path) as Texture2D
 	aura.visible = _mood == &"evil"
 
 
