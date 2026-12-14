@@ -88,16 +88,16 @@ There is no Steamworks, no lobby, and no path-following combat.
 - **Pebble and companions → characters.** `pebble9.gd` writes `Game.player`, builds an arsenal, and talks to the survivor autoloads. The co-op pawn is `td/actors/td_player.gd`. It only moves and draws. Companions need HP, a weapon, and an active ability before they become selectable. Multiple players may still pick Pebble.
 - **Farm.** The 12-screen arena is the wrong shape. The test map is one 1280×720 screen, fixed camera, three `Path2D` lanes into a core (`td/data/maps/farm_test.tres`). Same art, new layout.
 - **Camera.** Survivor follows the player. Tower defense does not.
-- **XP and gold.** Survivor XP is personal, meta is the account. Tower defense needs a shared gold pool, a shared team XP pool, per-tower XP, and a personal scrap wallet. None of those pools exist yet. Selling refunds are numbers in `td/data/balance.tres` (`sell_gold_refund` 70%, `sell_xp_refund` 50%) and are not applied.
+- **XP and gold.** Survivor XP is personal, meta is the account. The match now has a shared Gold pool (towers) and a per-player Scrap wallet. Team XP, per-tower XP, and spending Scrap are still later. Selling refunds gold at `sell_gold_refund` (70%). `sell_xp_refund` is stored and still unread.
 
 ### Missing, and the stand-in
 
 | Missing | Stand-in until art is drawn | Why it matches |
 |---|---|---|
-| Five tower bodies | Zapper (machine gun and tesla), grenade (cannon), cryo emitter (frost), disintegrator emitter (flamethrower). Effects: zapper bolts, zapper arcs, grenade explosion frames, cryo mist. | Same navy outline and the cool player palette. Flame has no real nozzle; the emitter plus explosion frames read as heat without inventing a new species. |
+| Five tower bodies | Zapper (machine gun), grenade (cannon), cryo emitter (frost), probe drone (tesla), held disintegrator (flamethrower). Effects: zapper bolt, shell blast, cryo mist, lightning arc, flame cone. | Same navy outline and the cool player palette. The flamethrower uses the held gun, not the planet-shaped emitter, so it does not look like the core. |
 | A core building | UFO saucer on a glow ring, HP bar underneath. | It is already the alien "home" object in this project. |
-| Tower shop sidebar | Not faked. No shop button that does nothing. | Placement is milestone 3. |
-| Personal currency name | Call it **Scrap**. Shared tower money stays **Gold**. The spec never names the personal wallet. | Scrap is what the companion tree already calls the magnet perk. |
+| Tower shop sidebar | Permanent right-hand shop: icon, name, price, shared Gold, target / upgrade / sell. | Milestone 3. |
+| Personal currency name | **Decided: Scrap.** Shared tower money stays **Gold**. | Phillip picked the name. Scrap is already what the companion tree calls the magnet perk. |
 | Steam lobby UI | IP lobby on ENet. | Same RPCs, different peer. See decisions. |
 | Active abilities | Field left blank on the character resource. | No button that claims an ability exists. |
 
@@ -131,23 +131,21 @@ Tower defense **replaces the front of the menu** and **lives beside** the surviv
 
 Do not delete the survivor mode until a full tower-defense run is actually fun. The spec's "do not start replacing the existing game" still holds for the sim and the art.
 
-### (d) All players downed, core still alive — proposal only, not built
+### (d) All players downed, core still alive — decided, and built
 
-The downed timer can soft-lock a wave if every player is down and the core is not. Two options:
+Phillip picked option 1. If every player is at 0 HP and the core is still alive, they stay down through the rest of the wave. When the field clears (the prep phase: nothing left to spawn and no enemies alive), everyone is stood back up at their spawn at `wipe_revive_hp_fraction` of max HP (40%) and the core loses `wipe_core_fraction` of its max (10%). Both knobs are in `td/data/balance.tres`. The host applies it; the snapshot carries HP, the phase, and a wipe counter. If the chip finishes the core, that is a defeat and nobody gets back up.
 
-1. **Recommended. Next prep phase.** If the core is alive and nobody is standing when the wave ends (or the prep countdown starts), stand everyone up at their spawns at `wipe_revive_hp_fraction` of max HP (default 40%) and chip the core by `wipe_core_fraction` of its max (default 10%). Both knobs are already in `td/data/balance.tres` and nothing reads them yet. Prep is a natural breath. The core chip stops the wipe from being free. A mid-wave auto-revive would erase the tension of the downed timer.
-2. **Five-second wipe.** If everyone has been down for 5 seconds during a wave, stand them up where they fell at 25% HP and deal a flat core hit (`wipe_core_fraction` again). Faster, and enemies have less time to walk in during the wait. It feels more like a continue, so the chip has to be obvious.
-
-Ship option 1 unless playtests show waves leaking the core during the wait. Do not implement either until Phillip picks.
+A teammate revive timer is still not built. Standing in an enemy hurts (`touch_dps` on the enemy def) so a player can actually go down. Full countdown, early-start voting, and the "others pick you up" revive stay later.
 
 ### (e) Conflicts and gaps
 
-- The spec's milestone 6 lists pause. The multiplayer section and this task require pause now. Pause is in. Milestone 6 still owns downed / revive, the wipe rule above, and "any player can upgrade any tower" once towers exist.
+- The spec's milestone 6 lists pause. Pause is in. The all-downed recovery is in, because Phillip picked it. Milestone 6 still owns the teammate revive timer. Any player can already build, upgrade, or sell any tower.
 - Survivor bubbles are not Bloons. Splitting is new code. The data shape is in place so the chains are not a surprise later.
 - Survivor evolutions are epic hooks on guns. Tower evolutions (final tier of a path, or a cross-path combo) need their own unlock rules. Do not reuse `max_path_sum`.
-- Line of sight vs corn. Survivor corn is walk-through decor. On a tower-defense map, barn / silo / hay / trees block movement now and should block shots in milestone 3. Corn, if we add it, should be marked per prop: either cover or scenery. Default: scenery does not block shots.
+- Line of sight vs corn. Survivor corn is walk-through decor. On this map, barn, silo, hay, trees, and the core diamond block movement and shots. Corn, if we add it, should be marked per prop: either cover or scenery. Default: scenery does not block shots.
 - The spec asks for mouse aim and a face button ability. Movement and pause already use the gamepad bindings. Aim and abilities are not in this milestone. Add an `aim` action next to `move_*` when auto-shoot lands, rather than overloading the survivor abduct key.
-- Personal currency is unnamed. Recommendation: Scrap. See the table above.
+- Personal currency is **Scrap**, per player. Shared tower money is **Gold**. Phillip decided both names.
+- Tower names are not drawn on the field. The shop row and the selected-tower panel are the only places the name appears. Phillip decided that after the in-world tags clipped.
 - No difficulty, mutators, campaign map, voting, or boss mechanics yet. They are milestones 4–7, not silent cuts.
 - Fixed camera shows the whole field. Split-screen and camera follow stay out until someone asks.
 - Controllers can already move and pause because those actions exist in `project.godot`. A second stick for aim is new input and waits for auto-shoot.
@@ -156,15 +154,15 @@ Ship option 1 unless playtests show waves leaking the core during the wait. Do n
 
 **M1 — this branch.** Inspection (this file). Data: `td/data/*`. Transport: `td/net/*`, autoload `td/autoload/td_net.gd`. Lobby: `td/scenes/lobby.tscn`. Match, fixed camera, three paths, build polygons, blocked props, shared core: `td/scenes/match.tscn`, `td/map/td_battlefield.gd`, `td/actors/td_core.gd`. Host-authoritative pawns using Pebble art: `td/actors/td_player.gd`, `td/sim/td_session.gd`. Pause synced from any peer. Menu: `scenes/ui/title.tscn`. Tests: `tools/td_sync_test.tscn`, `tools/td_two_instance.sh`.
 
-**M2 — core gameplay, started here.** Farmers already walk `Path2D` curves on the host and damage the core when they arrive (`TdEnemyView`, wave `td/data/waves/farm_march.tres`). Still to do: player auto-shoot (borrow zapper bolts, do not instance `zapper.gd`), juice splitting that consumes `child_id` / `child_count`, downed is later. Player HP is on the character def and not spent yet.
+**M2 — core gameplay, on this branch.** Path enemies walk on the host and damage the core when they arrive. Pebble auto-shoots with the zapper (art and feel only; `zapper.gd` is not instanced). Juice bubbles split from `child_id` / `child_count`: children appear at the death spot, step sideways, and keep the parent's path progress. Core at 0 opens the defeat screen. Player HP is live. Standing on an enemy drains it (`touch_dps`).
 
-**M3 — towers.** `td/towers/` placement against build polygons, path clearance, and `blocked` polygons. Shop sidebar. Range preview and line of sight. Five towers from `td/data/towers/*.tres`. Targeting: first, last, strongest, closest, remembered per tower.
+**M3 — towers, on this branch.** Freeform placement inside build polygons, clear of lanes, towers, and blocked props. Permanent shop sidebar. Each tower is a built structure, about one and a half times Pebble's height, with its own plinth and weapon. Names live in the shop and the selected-tower panel, not above the tower. Range preview with a valid/invalid tint. Five towers from `td/data/towers/*.tres`. Line of sight blocked by barn, silo, hay, tree, and the core diamond. Each tower remembers First / Last / Strongest / Closest. Sell refunds `sell_gold_refund` of the gold put in. One damage rank is real (cost `upgrade_cost * (rank + 1)`, damage `* upgrade_damage_mul ^ rank`, cap `max_tower_rank`). Three paths, evolutions, and team XP are still M5.
 
-**M4 — waves and economy.** Prep countdown, early-start vote, shared gold, kill and wave rewards, Scrap wallet. Wave resource already has delay, count, path index.
+**M4 — waves and economy, not this branch.** Prep countdown, early-start vote, and wave-completion gold. A quiet prep already begins when the field is clear, because the downed recovery needs it. Shared Gold and per-player Scrap exist. Kills pay Gold to the team. The player whose shot gets the kill also gains `scrap_per_kill` Scrap. Nothing spends Scrap yet. Wave resource already has delay, count, path index.
 
 **M5 — progression.** Per-tower XP (damage plus a slow/weaken term for Frost). Team XP orbs. Three paths per tower, mix rules, evolutions. Level-up choices: one shared pick, three personal picks. Selling uses the refund percents in the balance file.
 
-**M6 — co-op rules.** Downed, revive, the wipe rule Phillip picks, shared tower ownership (the sim should already treat towers as team objects, not "Bob's tower"). Pause is done.
+**M6 — co-op rules.** Teammate revive before a downed timer. The all-downed prep recovery and shared tower ownership are already in. Pause is done.
 
 **M7 — campaign.** Branching map, several handcrafted maps beside `farm_test`, randomized compositions, bosses (Cluck and Betsy art, new path attacks), difficulty and mutators.
 
@@ -172,4 +170,4 @@ Ship option 1 unless playtests show waves leaking the core during the wait. Do n
 
 ## What this branch does not pretend to do
 
-No tower can be bought. No gun fires. No XP orb spawns. No Steam socket opens. Juice bubbles do not split on the field. Companion aliens are data, not selectable characters. The wipe-recovery numbers are stored and unused.
+No XP orbs. No Steam socket. Companion aliens are data, not selectable characters. Nobody can spend Scrap yet. There is no prep countdown and no early-start vote. Tower upgrades are a single damage rank, not three paths. A teammate cannot pick a downed player back up; only the all-downed prep recovery does that. `sell_xp_refund` is still unread.

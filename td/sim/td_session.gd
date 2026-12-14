@@ -9,6 +9,9 @@ static func peer_connected(node: Node) -> bool:
 	return peer != null and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 
 
+const PHASE_COMBAT := 0
+const PHASE_PREP := 1
+
 const SLOT_COLORS: Array[Color] = [
 	Color("51BFB4"),
 	Color("F3C75E"),
@@ -27,6 +30,13 @@ var core_hp: float = 100.0
 var core_max_hp: float = 100.0
 var players: Dictionary = {}
 var enemies: Dictionary = {}
+var towers: Dictionary = {}
+var gold: int = 0
+var phase: int = PHASE_COMBAT
+var wipe_count: int = 0
+var fx: Array = []
+var bolts: Array[Dictionary] = []
+var impacts: Array[Dictionary] = []
 var spawned: bool = false
 var match_time: float = 0.0
 
@@ -34,6 +44,7 @@ var _curves: Array[Curve2D] = []
 var _ready_peers: Dictionary = {}
 var _spawn_wait: float = 0.0
 var _next_enemy: int = 1
+var _next_tower: int = 1
 var _spawn_queue: Array[Dictionary] = []
 var _snap_acc: float = 0.0
 var _announced: bool = false
@@ -49,6 +60,7 @@ func setup(field: Node2D) -> void:
 	layout = TdCatalog.map()
 	core_max_hp = balance.core_max_hp if balance else 100.0
 	core_hp = core_max_hp
+	gold = int(balance.starting_gold) if balance else 450
 	_curves.clear()
 	if battlefield and battlefield.has_method("curves"):
 		for curve in battlefield.curves():
@@ -89,6 +101,8 @@ func _physics_process(delta: float) -> void:
 		_sim_players(delta)
 		_drain_spawns()
 		_sim_enemies(delta)
+		TdCombat.tick(self, delta)
+		_update_phase()
 	var hz := balance.snapshot_hz if balance else 20.0
 	_snap_acc += delta
 	if _snap_acc >= 1.0 / maxf(hz, 1.0):
@@ -146,6 +160,45 @@ func _arm_wave() -> void:
 	)
 
 
+func _update_phase() -> void:
+	var fighting := not _spawn_queue.is_empty() or not enemies.is_empty()
+	phase = PHASE_COMBAT if fighting else PHASE_PREP
+	if phase == PHASE_PREP:
+		_maybe_wipe()
+
+
+func _all_downed() -> bool:
+	if players.is_empty():
+		return false
+	for id in players.keys():
+		if float(players[id].get("hp", 1.0)) > 0.0:
+			return false
+	return true
+
+
+func _maybe_wipe() -> void:
+	if defeated or core_hp <= 0.0 or not _all_downed():
+		return
+	var chip_frac := balance.wipe_core_fraction if balance else 0.10
+	var revive_frac := balance.wipe_revive_hp_fraction if balance else 0.40
+	core_hp = maxf(core_hp - core_max_hp * chip_frac, 0.0)
+	if core_hp <= 0.0:
+		core_hp = 0.0
+		defeated = true
+		return
+	var points := layout.spawn_points if layout else PackedVector2Array()
+	for id in players.keys():
+		var st: Dictionary = players[id]
+		var who := TdCatalog.character(st["char_id"])
+		var max_hp := who.max_hp if who else 5.0
+		st["hp"] = max_hp * revive_frac
+		st["input"] = Vector2.ZERO
+		var slot := int(st.get("slot", 0))
+		if points.size() > 0:
+			st["pos"] = points[slot % points.size()]
+	wipe_count = (wipe_count + 1) % 256
+
+
 func _drain_spawns() -> void:
 	while not _spawn_queue.is_empty() and float(_spawn_queue[0]["t"]) <= match_time:
 		var job: Dictionary = _spawn_queue.pop_front()
@@ -160,6 +213,9 @@ func _sim_players(delta: float) -> void:
 	var radius := balance.player_radius if balance else 14.0
 	for id in players.keys():
 		var st: Dictionary = players[id]
+		if float(st.get("hp", 1.0)) <= 0.0:
+			st["input"] = Vector2.ZERO
+			continue
 		var inp := st["input"] as Vector2
 		var pos := st["pos"] as Vector2
 		if inp.length_squared() > 0.0001:
@@ -201,27 +257,34 @@ func _blocked(point: Vector2, radius: float) -> bool:
 
 func _sim_enemies(delta: float) -> void:
 	var dead: Array[int] = []
+	var gone: Array[int] = []
 	for id in enemies.keys():
 		var st: Dictionary = enemies[id]
 		var path_index := int(st["path"])
 		if path_index < 0 or path_index >= _curves.size():
-			dead.append(int(id))
+			gone.append(int(id))
 			continue
 		var length := maxf(_curves[path_index].get_baked_length(), 1.0)
-		st["progress"] = float(st["progress"]) + float(st["speed"]) * delta / length
+		var mul := 1.0
+		if float(st.get("slow_until", 0.0)) > match_time:
+			mul = float(st.get("slow_mul", 1.0))
+		st["progress"] = float(st["progress"]) + float(st["speed"]) * mul * delta / length
+		var spread := float(st.get("spread", 0.0))
+		if absf(spread) > 0.15:
+			var rate := 90.0
+			if balance:
+				rate = balance.child_spread / maxf(balance.child_spread_time, 0.05)
+			st["spread"] = move_toward(spread, 0.0, rate * delta)
 		if float(st["progress"]) >= 1.0:
 			st["progress"] = 1.0
-			var data := TdCatalog.enemy(st["def_id"])
-			var dmg := data.core_damage if data else 8.0
-			core_hp = maxf(core_hp - dmg, 0.0)
 			dead.append(int(id))
-			if core_hp <= 0.0:
-				defeated = true
-	for id in dead:
+	for id in gone:
 		enemies.erase(id)
+	for id in dead:
+		leak_enemy(id)
 
 
-func spawn_enemy(def_id: StringName, path_index: int, progress: float, speed_override: float) -> int:
+func spawn_enemy(def_id: StringName, path_index: int, progress: float, speed_override: float, spread: float = 0.0) -> int:
 	if not multiplayer.is_server():
 		return -1
 	var data := TdCatalog.enemy(def_id)
@@ -235,8 +298,85 @@ func spawn_enemy(def_id: StringName, path_index: int, progress: float, speed_ove
 		"progress": clampf(progress, 0.0, 0.98),
 		"def_id": def_id,
 		"speed": speed,
+		"hp": data.max_hp,
+		"spread": spread,
+		"slow_mul": 1.0,
+		"slow_until": 0.0,
+		"burn_dps": 0.0,
+		"burn_until": 0.0,
 	}
 	return id
+
+
+func lane_curves() -> Array[Curve2D]:
+	return _curves
+
+
+func enemy_world_pos(id: int) -> Vector2:
+	if not enemies.has(id):
+		return Vector2.ZERO
+	var st: Dictionary = enemies[id]
+	var path_index := int(st["path"])
+	var base := sample(path_index, float(st["progress"]))
+	var dir := heading(path_index, float(st["progress"]))
+	var side := Vector2(-dir.y, dir.x)
+	return base + side * float(st.get("spread", 0.0))
+
+
+func clear_field() -> void:
+	if not multiplayer.is_server():
+		return
+	_spawn_queue.clear()
+	enemies.clear()
+	bolts.clear()
+	impacts.clear()
+	fx.clear()
+
+
+func kill_enemy(id: int, killer: int = 0) -> void:
+	if not enemies.has(id):
+		return
+	var st: Dictionary = enemies[id]
+	var data := TdCatalog.enemy(st["def_id"])
+	var at := enemy_world_pos(id)
+	enemies.erase(id)
+	if data:
+		gold += int(data.gold)
+		if killer > 0 and players.has(killer):
+			var gain := balance.scrap_per_kill if balance else 2
+			players[killer]["scrap"] = int(players[killer].get("scrap", 0)) + gain
+		if data.child_count > 0 and data.child_id != &"":
+			var gap := balance.child_spread if balance else 48.0
+			var n := data.child_count
+			for i in n:
+				var offset := (float(i) - (float(n) - 1.0) * 0.5) * gap
+				spawn_enemy(data.child_id, int(st["path"]), float(st["progress"]), -1.0, offset)
+	impacts.append({
+		"kind": TdCombat.FX_BLAST,
+		"x": at.x,
+		"y": at.y,
+		"tx": at.x,
+		"ty": at.y,
+		"age": 0.0,
+		"life": 0.32,
+		"speed": 0.0,
+		"scale": 0.7,
+	})
+
+
+func leak_enemy(id: int) -> void:
+	if not enemies.has(id):
+		return
+	var st: Dictionary = enemies[id]
+	var data := TdCatalog.enemy(st["def_id"])
+	enemies.erase(id)
+	if defeated:
+		return
+	var dmg := data.core_damage if data else 8.0
+	core_hp = maxf(core_hp - dmg, 0.0)
+	if core_hp <= 0.0:
+		core_hp = 0.0
+		defeated = true
 
 
 func player_pos(peer_id: int) -> Vector2:
@@ -303,6 +443,8 @@ func _pack_snapshot() -> PackedByteArray:
 		var pos: Vector2 = players[id]["pos"]
 		buf.put_float(pos.x)
 		buf.put_float(pos.y)
+		buf.put_float(float(players[id].get("hp", 1.0)))
+		buf.put_u16(int(players[id].get("scrap", 0)))
 	buf.put_u16(enemies.size())
 	var eids: Array = enemies.keys()
 	eids.sort()
@@ -312,6 +454,46 @@ func _pack_snapshot() -> PackedByteArray:
 		buf.put_u8(int(st["path"]))
 		buf.put_float(float(st["progress"]))
 		buf.put_u8(TdCatalog.enemy_index(st["def_id"]))
+		buf.put_float(float(st.get("hp", 1.0)))
+		buf.put_float(float(st.get("spread", 0.0)))
+		var flags := 0
+		if float(st.get("slow_until", 0.0)) > match_time:
+			flags |= 1
+		if float(st.get("burn_until", 0.0)) > match_time:
+			flags |= 2
+		buf.put_u8(flags)
+	buf.put_32(gold)
+	buf.put_u8(phase)
+	buf.put_u8(wipe_count)
+	buf.put_u16(towers.size())
+	var tids: Array = towers.keys()
+	tids.sort()
+	for id in tids:
+		var tower: Dictionary = towers[id]
+		buf.put_u32(int(id))
+		buf.put_u8(TdCatalog.tower_index(tower["def_id"]))
+		var tpos: Vector2 = tower["pos"]
+		buf.put_float(tpos.x)
+		buf.put_float(tpos.y)
+		buf.put_u8(int(tower["priority"]))
+		buf.put_u8(int(tower["rank"]))
+		buf.put_u16(int(tower["invested"]))
+		buf.put_float(float(tower["radius"]))
+	buf.put_u8(mini(fx.size(), 24))
+	var fx_n := 0
+	for item in fx:
+		if fx_n >= 24:
+			break
+		fx_n += 1
+		buf.put_u8(int(item["kind"]))
+		buf.put_float(float(item["x"]))
+		buf.put_float(float(item["y"]))
+		buf.put_float(float(item["tx"]))
+		buf.put_float(float(item["ty"]))
+		buf.put_float(float(item.get("age", 0.0)))
+		buf.put_float(float(item.get("life", 0.2)))
+		buf.put_float(float(item.get("speed", 0.0)))
+		buf.put_float(float(item.get("scale", 1.0)))
 	return buf.data_array
 
 
@@ -330,8 +512,12 @@ func _unpack_snapshot(blob: PackedByteArray) -> void:
 	for _i in pcount:
 		var id := int(buf.get_64())
 		var pos := Vector2(buf.get_float(), buf.get_float())
+		var php := buf.get_float()
+		var scrap := int(buf.get_u16())
 		if players.has(id):
 			players[id]["pos"] = pos
+			players[id]["hp"] = php
+			players[id]["scrap"] = scrap
 	var ecount := buf.get_u16()
 	var next: Dictionary = {}
 	for _i in ecount:
@@ -340,13 +526,63 @@ func _unpack_snapshot(blob: PackedByteArray) -> void:
 		var progress := buf.get_float()
 		var def_index := int(buf.get_u8())
 		var def := TdCatalog.enemy_by_index(def_index)
+		var hp := buf.get_float()
+		var spread := buf.get_float()
+		var flags := int(buf.get_u8())
 		next[id] = {
 			"path": path_index,
 			"progress": progress,
 			"def_id": def.id if def else &"farmer",
 			"speed": 0.0,
+			"hp": hp,
+			"spread": spread,
+			"slowed": (flags & 1) != 0,
+			"burning": (flags & 2) != 0,
 		}
 	enemies = next
+	if buf.get_available_bytes() < 4:
+		return
+	gold = int(buf.get_32())
+	phase = int(buf.get_u8())
+	wipe_count = int(buf.get_u8())
+	var tcount := buf.get_u16()
+	var next_towers: Dictionary = {}
+	for _t in tcount:
+		var tid := int(buf.get_u32())
+		var def_i := int(buf.get_u8())
+		var tpos := Vector2(buf.get_float(), buf.get_float())
+		var priority := int(buf.get_u8())
+		var rank := int(buf.get_u8())
+		var invested := int(buf.get_u16())
+		var radius := buf.get_float()
+		var data := TdCatalog.tower_by_index(def_i)
+		next_towers[tid] = {
+			"pos": tpos,
+			"def_id": data.id if data else &"machine_gun",
+			"priority": priority,
+			"rank": rank,
+			"invested": invested,
+			"radius": radius,
+			"cd": 0.0,
+		}
+	towers = next_towers
+	if buf.get_available_bytes() < 1:
+		return
+	var fx_n := int(buf.get_u8())
+	var next_fx: Array = []
+	for _f in fx_n:
+		next_fx.append({
+			"kind": int(buf.get_u8()),
+			"x": buf.get_float(),
+			"y": buf.get_float(),
+			"tx": buf.get_float(),
+			"ty": buf.get_float(),
+			"age": buf.get_float(),
+			"life": buf.get_float(),
+			"speed": buf.get_float(),
+			"scale": buf.get_float(),
+		})
+	fx = next_fx
 
 
 @rpc("any_peer", "reliable")
@@ -365,11 +601,16 @@ func spawn_players(ids: Array) -> void:
 	for i in ids.size():
 		var id := int(ids[i])
 		var pos := points[i % maxi(points.size(), 1)] if points.size() else Vector2(200, 200)
+		var max_hp: float = pebble.max_hp if pebble else 5.0
+		var scrap: int = int(balance.starting_scrap) if balance else 0
 		players[id] = {
 			"pos": pos,
 			"input": Vector2.ZERO,
 			"char_id": char_id,
 			"slot": i,
+			"shot_cd": 0.2,
+			"hp": max_hp,
+			"scrap": scrap,
 		}
 	spawned = true
 
@@ -394,6 +635,125 @@ func sync_pause(want: bool, by_peer: int) -> void:
 		return
 	paused = want
 	paused_by = by_peer if want else 0
+
+
+func ask_build(def_id: StringName, at: Vector2) -> void:
+	if not peer_connected(self):
+		return
+	var idx := TdCatalog.tower_index(def_id)
+	if multiplayer.is_server():
+		_accept_build(idx, at)
+	else:
+		request_build.rpc_id(1, idx, at.x, at.y)
+
+
+func ask_sell(tower_id: int) -> void:
+	if not peer_connected(self):
+		return
+	if multiplayer.is_server():
+		_accept_sell(tower_id)
+	else:
+		request_sell.rpc_id(1, tower_id)
+
+
+func ask_upgrade(tower_id: int) -> void:
+	if not peer_connected(self):
+		return
+	if multiplayer.is_server():
+		_accept_upgrade(tower_id)
+	else:
+		request_upgrade.rpc_id(1, tower_id)
+
+
+func ask_priority(tower_id: int, priority: int) -> void:
+	if not peer_connected(self):
+		return
+	if multiplayer.is_server():
+		_accept_priority(tower_id, priority)
+	else:
+		request_priority.rpc_id(1, tower_id, priority)
+
+
+func _accept_build(def_index: int, at: Vector2) -> void:
+	if paused or defeated:
+		return
+	var data := TdCatalog.tower_by_index(def_index)
+	if data == null or gold < data.cost:
+		return
+	if TdRules.placement_error(layout, _curves, towers, at, data.footprint) != "":
+		return
+	gold -= data.cost
+	var id := _next_tower
+	_next_tower += 1
+	towers[id] = {
+		"pos": at,
+		"def_id": data.id,
+		"priority": TdRules.PRIORITY_FIRST,
+		"rank": 0,
+		"invested": data.cost,
+		"radius": data.footprint,
+		"cd": 0.25,
+	}
+
+
+func _accept_sell(tower_id: int) -> void:
+	if paused or defeated or not towers.has(tower_id):
+		return
+	gold += TdRules.sell_refund(int(towers[tower_id]["invested"]))
+	towers.erase(tower_id)
+
+
+func _accept_upgrade(tower_id: int) -> void:
+	if paused or defeated or not towers.has(tower_id):
+		return
+	var tower: Dictionary = towers[tower_id]
+	var data := TdCatalog.tower(tower["def_id"])
+	if data == null:
+		return
+	var rank := int(tower["rank"])
+	var cap := balance.max_tower_rank if balance else 3
+	if rank >= cap:
+		return
+	var cost := TdRules.upgrade_cost(data, rank)
+	if gold < cost:
+		return
+	gold -= cost
+	tower["rank"] = rank + 1
+	tower["invested"] = int(tower["invested"]) + cost
+
+
+func _accept_priority(tower_id: int, priority: int) -> void:
+	if not towers.has(tower_id):
+		return
+	towers[tower_id]["priority"] = clampi(priority, 0, TdRules.PRIORITY_NAMES.size() - 1)
+
+
+@rpc("any_peer", "reliable")
+func request_build(def_index: int, x: float, y: float) -> void:
+	if not multiplayer.is_server():
+		return
+	_accept_build(def_index, Vector2(x, y))
+
+
+@rpc("any_peer", "reliable")
+func request_sell(tower_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_accept_sell(tower_id)
+
+
+@rpc("any_peer", "reliable")
+func request_upgrade(tower_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_accept_upgrade(tower_id)
+
+
+@rpc("any_peer", "reliable")
+func request_priority(tower_id: int, priority: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_accept_priority(tower_id, priority)
 
 
 @rpc("authority", "unreliable")

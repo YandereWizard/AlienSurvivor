@@ -18,15 +18,15 @@ points = PackedVector2Array(1264, 560, 1100, 540, 960, 500, 820, 440, 720, 390, 
 
 [sub_resource type="Resource" id="build_sw"]
 script = ExtResource("2_pts")
-points = PackedVector2Array(70, 450, 320, 450, 320, 660, 70, 660)
+points = PackedVector2Array(90, 400, 250, 400, 250, 620, 90, 620)
 
 [sub_resource type="Resource" id="build_south"]
 script = ExtResource("2_pts")
-points = PackedVector2Array(400, 500, 860, 500, 860, 670, 400, 670)
+points = PackedVector2Array(430, 480, 860, 480, 860, 670, 430, 670)
 
 [sub_resource type="Resource" id="build_ne"]
 script = ExtResource("2_pts")
-points = PackedVector2Array(1040, 70, 1230, 70, 1230, 240, 1040, 240)
+points = PackedVector2Array(930, 90, 1120, 90, 1120, 240, 930, 240)
 
 [sub_resource type="Resource" id="prop_barn"]
 script = ExtResource("3_prop")
@@ -38,9 +38,9 @@ blocked = PackedVector2Array(80, 36, 300, 36, 300, 168, 80, 168)
 [sub_resource type="Resource" id="prop_hay"]
 script = ExtResource("3_prop")
 texture_path = "res://art/world/hay_bale_0.png"
-position = Vector2(460, 122)
-sprite_scale = 0.55
-blocked = PackedVector2Array(390, 70, 530, 70, 530, 175, 390, 175)
+position = Vector2(290, 350)
+sprite_scale = 0.72
+blocked = PackedVector2Array(220, 290, 360, 290, 360, 410, 220, 410)
 
 [sub_resource type="Resource" id="prop_silo"]
 script = ExtResource("3_prop")
@@ -69,7 +69,7 @@ id = &"farm_test"
 display_name = "Farm Test"
 world_size = Vector2(1280, 720)
 core_position = Vector2(640, 360)
-spawn_points = PackedVector2Array(180, 520, 600, 580, 900, 300, 460, 230)
+spawn_points = PackedVector2Array(320, 640, 900, 620, 980, 300, 500, 160)
 paths = Array[TdPointList]([SubResource("lane0"), SubResource("lane1"), SubResource("lane2")])
 build_areas = Array[TdPointList]([SubResource("build_sw"), SubResource("build_south"), SubResource("build_ne")])
 props = Array[TdPropDef]([SubResource("prop_barn"), SubResource("prop_hay"), SubResource("prop_silo"), SubResource("prop_tree"), SubResource("prop_core")])

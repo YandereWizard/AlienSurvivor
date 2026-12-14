@@ -5,26 +5,26 @@
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("2_spawn")
-enemy_id = &"farmer"
+enemy_id = &"juice_grape"
 path_index = 0
-delay = 0.35
-count = 2
+delay = 0.4
+count = 1
 spacing = 1.5
 
 [sub_resource type="Resource" id="e1"]
 script = ExtResource("2_spawn")
-enemy_id = &"farmer"
+enemy_id = &"juice_grape"
 path_index = 1
-delay = 0.7
-count = 2
+delay = 0.9
+count = 1
 spacing = 1.6
 
 [sub_resource type="Resource" id="e2"]
 script = ExtResource("2_spawn")
-enemy_id = &"farmer"
+enemy_id = &"juice_grape"
 path_index = 2
-delay = 1.05
-count = 2
+delay = 1.4
+count = 1
 spacing = 1.55
 
 [resource]

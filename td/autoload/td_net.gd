@@ -10,6 +10,8 @@ var scripted: bool = false
 var shot_path: String = ""
 var report_path: String = ""
 var quit_after_report: bool = false
+var build_demo: bool = false
+var gallery_dir: String = ""
 ## In-process tests set this so a disconnect does not change the scene.
 var suppress_scene_changes: bool = false
 
@@ -92,6 +94,8 @@ func leave_to_title() -> void:
 	shot_path = ""
 	report_path = ""
 	quit_after_report = false
+	build_demo = false
+	gallery_dir = ""
 	close()
 	if suppress_scene_changes:
 		_leaving = false

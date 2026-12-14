@@ -1,0 +1,204 @@
+class_name TdTowerView
+extends Node2D
+## Built tower. Pebble is about 95px tall. The plinth and weapon run about
+## 1.4–1.5 times that. The footprint center is this node's origin, so the
+## base sits in the middle of the pad cell that was clicked. Names are not
+## drawn here.
+
+var tower_id: int = 0
+var _session: TdSession
+var _kind: String = ""
+var _role: Color = Color("F3C75E")
+var _art: Texture2D
+var _art_scale: float = 1.0
+var _art_pos: Vector2 = Vector2.ZERO
+var _art_tint: Color = Color.WHITE
+
+const NAVY := Color("25354C")
+const CREAM := Color("F4E8D1")
+const DARK := Color("1A2636")
+const MID := Color("3E5674")
+
+# scale, mount x, seat y (top of the body), how far the art sinks into that seat.
+const _MOUNT := {
+	"machine_gun": [1.02, 0.0, -114.0, 30.0],
+	"cannon": [1.65, 4.0, -126.0, 28.0],
+	"frost": [0.92, 0.0, -108.0, 20.0],
+	"tesla": [0.82, 0.0, -108.0, 10.0],
+	"flamethrower": [1.35, 8.0, -138.0, 40.0],
+}
+# Opaque pixels of the borrowed weapon art, so the gun is seated on its
+# pixels and not on the empty margin of the canvas.
+const _BOX := {
+	"machine_gun": Rect2(48, 23, 70, 57),
+	"cannon": Rect2(7, 11, 57, 27),
+	"frost": Rect2(3, 3, 48, 53),
+	"tesla": Rect2(3, 3, 56, 60),
+	"flamethrower": Rect2(9, 8, 54, 30),
+}
+const _CANVAS := {
+	"machine_gun": Vector2(128, 128),
+	"cannon": Vector2(64, 40),
+	"frost": Vector2(54, 60),
+	"tesla": Vector2(62, 66),
+	"flamethrower": Vector2(64, 40),
+}
+
+
+func setup(id: int, session: TdSession) -> void:
+	tower_id = id
+	_session = session
+	z_index = 3
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var st: Dictionary = session.towers[id]
+	var data := TdCatalog.tower(st["def_id"])
+	if data == null:
+		return
+	_kind = String(data.id)
+	_role = _role_color(_kind)
+	_art_tint = _weapon_tint(_kind)
+	if data.visual_path != "" and ResourceLoader.exists(data.visual_path):
+		_art = load(data.visual_path)
+		_seat_art()
+
+
+func _seat_art() -> void:
+	var spec: Array = _MOUNT.get(_kind, _MOUNT["machine_gun"])
+	var scale := float(spec[0])
+	var mount_x := float(spec[1])
+	var seat_y := float(spec[2])
+	var sink := float(spec[3])
+	var box: Rect2 = _BOX[_kind]
+	var size: Vector2 = _CANVAS[_kind]
+	var bottom := (box.position.y + box.size.y - size.y * 0.5) * scale
+	var mid_x := (box.position.x + box.size.x * 0.5 - size.x * 0.5) * scale
+	_art_scale = scale
+	_art_pos = Vector2(mount_x - mid_x, seat_y + sink - bottom)
+
+
+func _process(_delta: float) -> void:
+	if _session == null or not _session.towers.has(tower_id):
+		return
+	position = _session.towers[tower_id]["pos"]
+	queue_redraw()
+
+
+func _draw() -> void:
+	# One shadow, centered on the footprint. The plinth bottom is y = 0,
+	# the same point the pad click and the placement ghost use.
+	draw_colored_polygon(_ellipse(Vector2(0, 4), 24, 7), Color(0.08, 0.1, 0.14, 0.42))
+	match _kind:
+		"cannon":
+			_cannon()
+		"frost":
+			_frost()
+		"tesla":
+			_tesla()
+		"flamethrower":
+			_flame()
+		_:
+			_gun()
+	_paint_art()
+	match _kind:
+		"cannon":
+			draw_rect(Rect2(-18, -126, 36, 16), NAVY)
+		"flamethrower":
+			draw_circle(Vector2(6, -122), 14.0, NAVY)
+			draw_circle(Vector2(10, -122), 8.0, _role)
+		"machine_gun":
+			draw_rect(Rect2(-16, -114, 32, 14), NAVY)
+			draw_rect(Rect2(-12, -110, 24, 5), _role)
+		_:
+			pass
+
+
+func _paint_art() -> void:
+	if _art == null:
+		return
+	draw_set_transform(_art_pos, 0.0, Vector2(_art_scale, _art_scale))
+	draw_texture(_art, -_art.get_size() * 0.5, _art_tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _gun() -> void:
+	_plinth(22, _role)
+	draw_rect(Rect2(-14, -114, 28, 98), NAVY)
+	draw_rect(Rect2(-10, -108, 20, 86), MID)
+	draw_rect(Rect2(-10, -108, 20, 10), _role)
+	draw_rect(Rect2(-20, -52, 8, 14), NAVY)
+	draw_rect(Rect2(12, -56, 8, 12), DARK)
+
+
+func _cannon() -> void:
+	_plinth(26, _role, 18)
+	draw_rect(Rect2(-18, -126, 36, 108), NAVY)
+	draw_rect(Rect2(-14, -118, 28, 66), Color("6A3A36"))
+	draw_rect(Rect2(-14, -118, 28, 10), _role)
+
+
+func _frost() -> void:
+	_plinth(22, _role)
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(0, -118), Vector2(-18, -12), Vector2(18, -12),
+	]), NAVY)
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(0, -108), Vector2(-12, -16), Vector2(12, -16),
+	]), Color("7ED4CE"))
+	draw_line(Vector2(0, -104), Vector2(0, -20), CREAM, 3.0)
+
+
+func _tesla() -> void:
+	_plinth(20, _role, 14)
+	draw_rect(Rect2(-6, -108, 12, 94), NAVY)
+	draw_rect(Rect2(-4, -104, 6, 86), Color("5C4E86"))
+	draw_line(Vector2(-24, -52), Vector2(24, -52), _role, 5.0)
+	draw_line(Vector2(-18, -74), Vector2(18, -74), Color("C9B7FF"), 5.0)
+	draw_circle(Vector2(-24, -52), 4.0, CREAM)
+	draw_circle(Vector2(24, -52), 4.0, CREAM)
+
+
+func _flame() -> void:
+	_plinth(24, _role)
+	# One tank. The end caps overlap the shaft and the plinth, so it is not a stack of separate bubbles.
+	draw_rect(Rect2(-16, -130, 32, 114), NAVY)
+	draw_circle(Vector2(0, -130), 16.0, NAVY)
+	draw_circle(Vector2(0, -22), 16.0, NAVY)
+	draw_rect(Rect2(-10, -122, 20, 94), Color("8A4030"))
+	draw_circle(Vector2(0, -122), 10.0, Color("8A4030"))
+	draw_circle(Vector2(0, -30), 10.0, _role)
+
+
+func _plinth(half: float, trim: Color, height: float = 16.0) -> void:
+	draw_rect(Rect2(-half, -height, half * 2.0, height), NAVY)
+	draw_rect(Rect2(-half + 4, -height + 4, half * 2.0 - 8, 5), trim)
+	draw_rect(Rect2(-half + 3, -5, half * 2.0 - 6, 4), DARK)
+
+
+func _ellipse(center: Vector2, rx: float, ry: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 14:
+		var a := TAU * float(i) / 14.0
+		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
+	return pts
+
+
+func _role_color(kind: String) -> Color:
+	match kind:
+		"cannon":
+			return Color("EF765E")
+		"frost":
+			return Color("51BFB4")
+		"tesla":
+			return Color("8879C4")
+		"flamethrower":
+			return Color("E0703A")
+		_:
+			return Color("F3C75E")
+
+
+func _weapon_tint(kind: String) -> Color:
+	if kind == "flamethrower":
+		return Color("FFD0B0")
+	if kind == "tesla":
+		return Color("E4D8FF")
+	return Color.WHITE

@@ -186,12 +186,8 @@ func _draw() -> void:
 	for area in _layout.build_areas:
 		if area.points.is_empty():
 			continue
-		var center := Vector2.ZERO
+		var corner := area.points[0]
 		for point in area.points:
-			center += point
-		center /= float(area.points.size())
-		draw_string(font, center + Vector2(-28, 4), "BUILD", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("F4E8D1"))
-	var labels := ["WEST", "NORTH", "EAST"]
-	for i in _paths.size():
-		var start := _paths[i].curve.sample_baked(36.0)
-		draw_string(font, start + Vector2(8, -14), labels[i % labels.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("25354C"))
+			if point.y < corner.y or (point.y == corner.y and point.x < corner.x):
+				corner = point
+		draw_string(font, corner + Vector2(8, 16), "BUILD", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.957, 0.91, 0.82, 0.7))
