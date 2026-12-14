@@ -10,7 +10,7 @@ var _label_hp: float = -1.0
 
 func setup(session: TdSession) -> void:
 	_session = session
-	z_index = 1
+	z_index = 0
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if ResourceLoader.exists("res://art/vfx/ufo_glow.png"):
 		var glow := Sprite2D.new()

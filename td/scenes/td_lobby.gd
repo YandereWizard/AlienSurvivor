@@ -1,14 +1,21 @@
 class_name TdLobby
 extends Control
-## Host or join by IP. ENet today; TdNet.make_transport() is the Steam swap.
+## Lobby after the title screen. The host already chose the map. Friends
+## typed an address on the title screen, so this room does not ask again.
+
+const LEFT := Vector2(36, 24)
+const LEFT_SIZE := Vector2(600, 520)
+const RIGHT := Vector2(660, 24)
+const RIGHT_SIZE := Vector2(584, 520)
+const PAD := 24.0
 
 var _status: Label
-var _address: LineEdit
+var _address_caption: Label
+var _address_label: Label
 var _roster: Label
 var _count: Label
 var _start: Button
-var _host_btn: Button
-var _join_btn: Button
+var _back: Button
 var _hosting: bool = false
 var _shot_lobby: String = ""
 var _shot_t: float = 0.0
@@ -18,11 +25,18 @@ var _solo: bool = false
 var _started: bool = false
 var _weapon: String = "zapper"
 var _weapon_buttons: Array[Button] = []
+var _weapon_caption: Label
+var _players_caption: Label
 var _map_name: Label
 var _map_caption: Label
 var _map_buttons: Array[Button] = []
+var _map_note: Label
 var _shot_when: String = ""
 var _shot_hold: float = 0.0
+var _join_address: String = "127.0.0.1"
+var _left_panel: Panel
+var _right_panel: Panel
+var _weapon_widths: Array[int] = [148, 216, 136]
 
 
 func _ready() -> void:
@@ -49,58 +63,70 @@ func _build() -> void:
 	bg.color = Color("25354C")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	var stripe := ColorRect.new()
-	stripe.color = Color(0.318, 0.749, 0.706, 0.18)
-	stripe.position = Vector2(0, 250)
-	stripe.size = Vector2(1280, 220)
-	add_child(stripe)
+	_left_panel = _make_panel(LEFT, LEFT_SIZE)
+	_right_panel = _make_panel(RIGHT, RIGHT_SIZE)
+	add_child(_left_panel)
+	add_child(_right_panel)
 	if ResourceLoader.exists("res://art/characters/pebble9/portrait.png"):
 		var portrait := TextureRect.new()
 		portrait.texture = load("res://art/characters/pebble9/portrait.png")
-		portrait.position = Vector2(64, 188)
-		portrait.size = Vector2(230, 230)
+		portrait.position = Vector2(400, 48)
+		portrait.size = Vector2(200, 200)
 		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		add_child(portrait)
-	_add_label("PEBBLE-9", Vector2(140, 48), 700, 56, Color("F3C75E"))
-	_add_label("TOWER DEFENSE", Vector2(146, 112), 700, 34, Color("F4E8D1"))
-	_add_label("Co-op lobby  ·  2–4 players  ·  %s" % TdNet.make_transport().display_name(), Vector2(146, 156), 620, 28, Color("AFCEDB"))
+	_add_label("PEBBLE-9", Vector2(60, 44), 330, 40, Color("F3C75E"), 48)
+	_add_label("TOWER DEFENSE", Vector2(60, 96), 330, 22, Color("F4E8D1"), 30)
+	_add_label("Co-op lobby  ·  2–4 players  ·  %s" % TdNet.make_transport().display_name(), Vector2(60, 132), 330, 15, Color("AFCEDB"), 44)
+	_map_caption = _add_label("MAP", Vector2(60, 196), 520, 13, Color("AFCEDB"), 18)
+	_map_name = _add_label("Farm Test", Vector2(60, 216), 520, 28, Color("F3C75E"), 36)
+	var x := 60.0
+	for data in TdCatalog.maps():
+		var button := Button.new()
+		button.text = data.display_name.to_upper()
+		button.position = Vector2(x, 262)
+		button.custom_minimum_size = Vector2(248, 44)
+		button.size = Vector2(248, 44)
+		UiStyle.polish_button(button)
+		button.custom_minimum_size = Vector2(248, 44)
+		button.size = Vector2(248, 44)
+		button.add_theme_font_size_override("font_size", 14)
+		button.set_meta("map_id", String(data.id))
+		button.pressed.connect(_on_map.bind(String(data.id)))
+		add_child(button)
+		_map_buttons.append(button)
+		x += 260.0
+	_map_note = _add_label("Everyone loads the host's map.", Vector2(60, 320), 520, 15, Color("AFCEDB"), 24)
+	_status = _add_label("Opening the lobby…", Vector2(684, 48), 536, 16, Color("F4E8D1"), 56)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_address_caption = _add_label("YOUR ADDRESS", Vector2(684, 112), 536, 13, Color("AFCEDB"), 18)
+	_address_label = _add_label("", Vector2(684, 132), 536, 18, Color("F4E8D1"), 72)
+	_address_caption.visible = false
+	_address_label.visible = false
+	_players_caption = _add_label("PLAYERS", Vector2(684, 210), 536, 13, Color("AFCEDB"), 18)
+	_count = _add_label("0 / 4 players", Vector2(684, 230), 536, 16, Color("F3C75E"), 22)
+	_roster = _add_label("Waiting for players.", Vector2(684, 254), 536, 16, Color("AFCEDB"), 88)
+	_roster.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_weapon_caption = _add_label("WEAPON", Vector2(684, 352), 536, 13, Color("AFCEDB"), 18)
+	_add_weapon_row()
+	_start = _button("START RUN", Vector2(684, 430), _on_start)
+	_start.visible = false
+	_back = _button("BACK", Vector2(684, 490), _on_back)
+	_layout_columns()
+	_refresh_map_ui()
+
+
+func _make_panel(pos: Vector2, size: Vector2) -> Panel:
 	var panel := Panel.new()
-	panel.position = Vector2(720, 150)
-	panel.size = Vector2(500, 470)
+	panel.position = pos
+	panel.size = size
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.16, 0.22, 0.92)
+	style.bg_color = Color(0.1, 0.14, 0.2, 0.96)
 	style.border_color = Color("51BFB4")
 	style.set_border_width_all(3)
-	style.set_corner_radius_all(12)
-	style.content_margin_left = 16
-	style.content_margin_right = 16
-	style.content_margin_top = 16
-	style.content_margin_bottom = 16
+	style.set_corner_radius_all(14)
 	panel.add_theme_stylebox_override("panel", style)
-	add_child(panel)
-	_status = _add_label("Host a game, or join with an IP address.", Vector2(744, 170), 452, 20, Color("F4E8D1"), 68)
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_address = LineEdit.new()
-	_address.text = "127.0.0.1"
-	_address.placeholder_text = "Host IP"
-	_address.position = Vector2(744, 246)
-	_address.size = Vector2(452, 40)
-	_address.add_theme_color_override("font_color", Color("F4E8D1"))
-	add_child(_address)
-	_host_btn = _button("HOST", Vector2(744, 304), _on_host)
-	_join_btn = _button("JOIN", Vector2(744, 360), _on_join)
-	_count = _add_label("0 / 4 players", Vector2(48, 556), 640, 20, Color("F3C75E"), 24)
-	_roster = _add_label("Everyone plays Pebble-9. Same weapon is fine.", Vector2(48, 582), 640, 16, Color("AFCEDB"), 78)
-	_roster.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_add_weapon_row()
-	_start = _button("START RUN", Vector2(744, 484), _on_start)
-	_start.disabled = true
-	var back := _button("BACK", Vector2(744, 540), _on_back)
-	back.modulate = Color(0.85, 0.9, 0.95)
-	_add_map_row()
-	_add_label("Everyone loads the host's map. Start alone to walk it.", Vector2(48, 668), 640, 16, Color("AFCEDB"), 22)
+	return panel
 
 
 func _add_label(text: String, pos: Vector2, width: float, font_size: int, color: Color, height: float = -1.0) -> Label:
@@ -121,12 +147,68 @@ func _button(text: String, pos: Vector2, cb: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.position = pos
-	button.custom_minimum_size = Vector2(452, 48)
-	button.size = Vector2(452, 48)
+	button.custom_minimum_size = Vector2(536, 48)
+	button.size = Vector2(536, 48)
 	UiStyle.polish_button(button)
+	button.custom_minimum_size = Vector2(536, 48)
+	button.size = Vector2(536, 48)
 	button.pressed.connect(cb)
 	add_child(button)
 	return button
+
+
+func _layout_columns() -> void:
+	var map_y := 262.0
+	var buttons_on := false
+	for button in _map_buttons:
+		button.visible = not _client_locked()
+		if button.visible:
+			buttons_on = true
+			button.position.y = map_y
+	var note_y := map_y + (52.0 if buttons_on else 0.0)
+	if _map_note:
+		_map_note.position.y = note_y
+	var left_bottom := note_y + 36.0
+	if _left_panel:
+		_left_panel.size.y = maxf(left_bottom - LEFT.y + PAD, 360.0)
+	var y := RIGHT.y + PAD
+	var x := RIGHT.x + PAD
+	var w := RIGHT_SIZE.x - PAD * 2.0
+	_status.position = Vector2(x, y)
+	_status.size = Vector2(w, 52)
+	y += 60.0
+	if _address_caption.visible:
+		_address_caption.position = Vector2(x, y)
+		y += 20.0
+		_address_label.position = Vector2(x, y)
+		_address_label.size.x = w
+		y += 64.0
+	y += 8.0
+	_players_caption.position = Vector2(x, y)
+	y += 20.0
+	_count.position = Vector2(x, y)
+	y += 24.0
+	_roster.position = Vector2(x, y)
+	_roster.size = Vector2(w, 88)
+	y += 96.0
+	_weapon_caption.position = Vector2(x, y)
+	y += 24.0
+	var bx := x
+	for i in _weapon_buttons.size():
+		var button := _weapon_buttons[i]
+		button.position = Vector2(bx, y)
+		button.size = Vector2(_weapon_widths[i], 44)
+		bx += float(_weapon_widths[i]) + 8.0
+	y += 56.0
+	if _start.visible:
+		_start.position = Vector2(x, y)
+		_start.size = Vector2(w, 48)
+		y += 58.0
+	_back.position = Vector2(x, y)
+	_back.size = Vector2(w, 48)
+	y += 48.0
+	if _right_panel:
+		_right_panel.size.y = y + PAD - RIGHT.y
 
 
 func _parse_args() -> void:
@@ -144,10 +226,8 @@ func _parse_args() -> void:
 		elif arg == "--td-address" and i + 1 < args.size():
 			i += 1
 			address = String(args[i])
-			_address.text = address
 		elif arg.begins_with("--td-address="):
 			address = arg.trim_prefix("--td-address=")
-			_address.text = address
 		elif arg.begins_with("--td-map="):
 			TdNet.apply_map(arg.trim_prefix("--td-map="))
 		elif arg == "--td-solo":
@@ -177,19 +257,22 @@ func _parse_args() -> void:
 		elif arg == "--td-lane-demo":
 			TdNet.lane_demo = true
 		i += 1
+	_join_address = address
 	_refresh_map_ui()
 	if do_host:
 		_on_host()
 	elif do_join:
-		_address.text = address
 		_on_join()
 	elif TdNet.queue_host:
 		TdNet.queue_host = false
 		_on_host()
 	elif TdNet.queue_join:
 		TdNet.queue_join = false
-		_address.text = TdNet.join_address
+		_join_address = TdNet.join_address
 		_on_join()
+	else:
+		_status.text = "Use Host or Join on the title screen."
+		_layout_columns()
 
 
 func _process(delta: float) -> void:
@@ -224,31 +307,43 @@ func _on_host() -> void:
 	var err := TdNet.host()
 	if err != OK:
 		_status.text = "Could not host on port %d." % TdNet.port()
+		_layout_columns()
 		return
 	TdNet.weapon_picks[multiplayer.get_unique_id()] = _chosen_weapon()
 	_hosting = true
+	_start.visible = true
 	_start.disabled = false
-	_host_btn.disabled = true
-	_join_btn.disabled = true
-	_address.text = _local_ip()
-	_address.editable = false
-	_status.text = "Hosting on port %d. Friends join the address above." % TdNet.port()
+	_show_addresses()
 	_publish_roster()
+
+
+func _show_addresses() -> void:
+	var ips := _lan_addresses()
+	_address_caption.visible = true
+	_address_label.visible = true
+	_address_caption.text = "YOUR ADDRESS" if ips.size() == 1 else "YOUR ADDRESSES"
+	_address_label.text = "\n".join(ips)
+	_status.text = "Friends join from the title screen. Port %d." % TdNet.port()
+	_layout_columns()
 
 
 func _on_join() -> void:
 	AudioMgr.play_ui()
-	var ip := _address.text.strip_edges()
+	var ip := _join_address.strip_edges()
 	if ip == "":
-		_status.text = "Enter the host IP address."
+		_status.text = "No host address. Go back and enter one."
+		_layout_columns()
 		return
 	var err := TdNet.join(ip)
 	if err != OK:
 		_status.text = "Could not reach %s:%d." % [ip, TdNet.port()]
+		_layout_columns()
 		return
 	_status.text = "Connecting to %s:%d…" % [ip, TdNet.port()]
-	_host_btn.disabled = true
-	_join_btn.disabled = true
+	_start.visible = false
+	_address_caption.visible = false
+	_address_label.visible = false
+	_layout_columns()
 
 
 func _on_start() -> void:
@@ -279,14 +374,16 @@ func _on_peer(_id: int) -> void:
 
 func _on_joined() -> void:
 	_status.text = "Connected. Waiting for the host to start."
-	_start.disabled = true
+	_start.visible = false
+	_address_caption.visible = false
+	_address_label.visible = false
+	_layout_columns()
 	pick_weapon.rpc_id(1, _chosen_weapon())
 
 
 func _on_failed() -> void:
-	_status.text = "Connection failed. Check the IP and that the host is up."
-	_host_btn.disabled = false
-	_join_btn.disabled = false
+	_status.text = "Connection failed. Go back and check the address."
+	_layout_columns()
 
 
 func _on_lost() -> void:
@@ -307,23 +404,19 @@ func _publish_roster() -> void:
 func _add_weapon_row() -> void:
 	var ids := ["zapper", "disintegrator", "probe"]
 	var labels := ["ZAPPER", "DISINTEGRATOR", "PROBE"]
-	var widths: Array[int] = [128, 196, 120]
-	var x := 744.0
 	for i in ids.size():
 		var button := Button.new()
 		button.text = labels[i]
-		button.position = Vector2(x, 424)
-		button.custom_minimum_size = Vector2(widths[i], 44)
-		button.size = Vector2(widths[i], 44)
+		button.custom_minimum_size = Vector2(_weapon_widths[i], 44)
+		button.size = Vector2(_weapon_widths[i], 44)
 		UiStyle.polish_button(button)
-		button.custom_minimum_size = Vector2(widths[i], 44)
-		button.size = Vector2(widths[i], 44)
-		button.add_theme_font_size_override("font_size", 12)
+		button.custom_minimum_size = Vector2(_weapon_widths[i], 44)
+		button.size = Vector2(_weapon_widths[i], 44)
+		button.add_theme_font_size_override("font_size", 13)
 		button.set_meta("weapon_id", ids[i])
 		button.pressed.connect(_on_weapon.bind(ids[i]))
 		add_child(button)
 		_weapon_buttons.append(button)
-		x += float(widths[i]) + 6.0
 	_tint_weapons()
 
 
@@ -378,27 +471,6 @@ func show_roster(lines: PackedStringArray, chosen_map: String = "") -> void:
 	_refresh_map_ui()
 
 
-func _add_map_row() -> void:
-	_map_caption = _add_label("MAP", Vector2(48, 432), 640, 14, Color("AFCEDB"), 18)
-	_map_name = _add_label("Farm Test", Vector2(48, 452), 660, 28, Color("F3C75E"), 36)
-	var x := 48.0
-	for data in TdCatalog.maps():
-		var button := Button.new()
-		button.text = data.display_name.to_upper()
-		button.position = Vector2(x, 500)
-		button.custom_minimum_size = Vector2(300, 44)
-		button.size = Vector2(300, 44)
-		UiStyle.polish_button(button)
-		button.add_theme_font_size_override("font_size", 14)
-		button.set_meta("map_id", String(data.id))
-		var pick := String(data.id)
-		button.pressed.connect(_on_map.bind(pick))
-		add_child(button)
-		_map_buttons.append(button)
-		x += 312.0
-	_refresh_map_ui()
-
-
 func _on_map(id: String) -> void:
 	if _client_locked():
 		return
@@ -442,16 +514,51 @@ func _refresh_map_ui() -> void:
 		var id := String(button.get_meta("map_id", ""))
 		var on := layout != null and id == String(layout.id)
 		button.disabled = locked
+		button.visible = not locked
 		_paint_choice(button, on)
+	_layout_columns()
 
 
-func _local_ip() -> String:
-	var list := IP.get_local_addresses()
-	for ip in list:
+func _lan_addresses() -> PackedStringArray:
+	var preferred: PackedStringArray = []
+	var lan_other: PackedStringArray = []
+	var docker: PackedStringArray = []
+	var rest: PackedStringArray = []
+	for raw in IP.get_local_addresses():
+		var ip := String(raw)
 		if ip.contains(":") or ip.begins_with("127.") or ip.begins_with("169.254."):
 			continue
-		return ip
-	return "127.0.0.1"
+		if ip.begins_with("192.168.") or ip.begins_with("10."):
+			preferred.append(ip)
+		elif _docker_bridge(ip):
+			docker.append(ip)
+		elif _private_172(ip):
+			lan_other.append(ip)
+		else:
+			rest.append(ip)
+	var out: PackedStringArray = []
+	out.append_array(preferred)
+	out.append_array(lan_other)
+	out.append_array(rest)
+	out.append_array(docker)
+	if out.is_empty():
+		out.append("127.0.0.1")
+	return out
+
+
+func _private_172(ip: String) -> bool:
+	if not ip.begins_with("172."):
+		return false
+	var parts := ip.split(".")
+	if parts.size() < 2:
+		return false
+	var second := int(parts[1])
+	return second >= 16 and second <= 31
+
+
+func _docker_bridge(ip: String) -> bool:
+	# docker0 is 172.17.0.1. Other 172.17–172.31 gateways are usually bridges too.
+	return ip == "172.17.0.1" or ip.begins_with("172.17.") or ip.begins_with("172.18.")
 
 
 func _save_lobby() -> void:

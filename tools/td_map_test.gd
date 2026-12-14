@@ -34,7 +34,7 @@ func _run() -> void:
 		return
 	_expect(_host_session.layout.id == &"one_lane" and _client_session.layout.id == &"one_lane", "both peers loaded One-Lane")
 	_expect(_host_session.layout.paths.size() == 1 and _client_session.layout.paths.size() == 1, "one lane on both peers")
-	_expect(_host_session.layout.core_position.distance_to(Vector2(1088, 360)) < 1.0, "core sits at the end of the lane")
+	_expect(_host_session.layout.core_position.distance_to(Vector2(1216, 360)) < 1.0, "core sits at the end of the lane")
 	_expect(_lane_count(_host_root) == 1 and _lane_count(_client_root) == 1, "battlefield built a single Path2D")
 	_expect(_host_session.gold == _host_session.layout.start_gold and _host_session.gold >= 2000, "test map starts with plenty of gold")
 	var host_id := int(_host_root.get_multiplayer().get_unique_id())

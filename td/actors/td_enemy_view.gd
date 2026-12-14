@@ -14,7 +14,7 @@ var _bar_y: float = -48.0
 func setup(id: int, session: TdSession) -> void:
 	enemy_id = id
 	_session = session
-	z_index = 1
+	z_index = 0
 	var st: Dictionary = session.enemies[id]
 	var data := TdCatalog.enemy(st["def_id"])
 	if data == null:

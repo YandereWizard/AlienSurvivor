@@ -165,8 +165,9 @@ func _paint_props(layout: TdMapDef) -> void:
 		spr.texture = load(prop.texture_path) as Texture2D
 		spr.position = prop.position
 		spr.scale = Vector2(prop.sprite_scale, prop.sprite_scale)
-		spr.z_index = -8
+		spr.z_index = 0
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.set_meta("ysort_prop", true)
 		add_child(spr)
 
 

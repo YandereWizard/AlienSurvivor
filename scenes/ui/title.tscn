@@ -43,18 +43,18 @@ stretch_mode = 5
 
 [node name="TitleCard" type="Panel" parent="."]
 layout_mode = 0
-offset_left = 36.0
-offset_top = 40.0
-offset_right = 700.0
-offset_bottom = 300.0
+offset_left = 300.0
+offset_top = 24.0
+offset_right = 720.0
+offset_bottom = 260.0
 mouse_filter = 2
 
 [node name="TitleLabel" type="Label" parent="."]
 layout_mode = 0
-offset_left = 140.0
-offset_top = 64.0
-offset_right = 900.0
-offset_bottom = 140.0
+offset_left = 320.0
+offset_top = 36.0
+offset_right = 700.0
+offset_bottom = 104.0
 theme_override_colors/font_color = Color(0.952941, 0.780392, 0.368627, 1)
 theme_override_colors/font_outline_color = Color(0.145098, 0.207843, 0.298039, 1)
 theme_override_constants/outline_size = 10
@@ -63,10 +63,10 @@ text = "PEBBLE-9"
 
 [node name="Subtitle" type="Label" parent="."]
 layout_mode = 0
-offset_left = 146.0
-offset_top = 130.0
-offset_right = 760.0
-offset_bottom = 176.0
+offset_left = 324.0
+offset_top = 100.0
+offset_right = 700.0
+offset_bottom = 142.0
 theme_override_colors/font_color = Color(0.956863, 0.909804, 0.819608, 1)
 theme_override_colors/font_outline_color = Color(0.145098, 0.207843, 0.298039, 1)
 theme_override_constants/outline_size = 6
@@ -75,38 +75,40 @@ text = "TOWER DEFENSE"
 
 [node name="Blurb" type="Label" parent="."]
 layout_mode = 0
-offset_left = 48.0
-offset_top = 186.0
+offset_left = 320.0
+offset_top = 146.0
 offset_right = 700.0
-offset_bottom = 224.0
+offset_bottom = 196.0
 theme_override_colors/font_color = Color(0.686275, 0.807843, 0.858824, 1)
 theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
 text = "Online co-op for 2–4 players. Hold the lane. Keep the core alive."
 
 [node name="FrontPitch" type="Label" parent="."]
 layout_mode = 0
-offset_left = 48.0
-offset_top = 232.0
+offset_left = 320.0
+offset_top = 198.0
 offset_right = 700.0
-offset_bottom = 292.0
+offset_bottom = 248.0
 theme_override_colors/font_color = Color(0.686275, 0.807843, 0.858824, 1)
 theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
 text = "The host picks the map. Friends join with an IP and load the same one."
 
 [node name="FrontPanel" type="Panel" parent="."]
 layout_mode = 0
-offset_left = 736.0
-offset_top = 28.0
-offset_right = 1240.0
-offset_bottom = 692.0
+offset_left = 748.0
+offset_top = 16.0
+offset_right = 1244.0
+offset_bottom = 548.0
 
 [node name="Menu" type="VBoxContainer" parent="."]
 layout_mode = 0
-offset_left = 760.0
-offset_top = 48.0
-offset_right = 1216.0
-offset_bottom = 672.0
-theme_override_constants/separation = 8
+offset_left = 772.0
+offset_top = 28.0
+offset_right = 1220.0
+offset_bottom = 532.0
+theme_override_constants/separation = 6
 
 [node name="MapLabel" type="Label" parent="Menu"]
 layout_mode = 2
@@ -125,7 +127,7 @@ layout_mode = 2
 text = "ONE-LANE TEST"
 
 [node name="MapBlurb" type="Label" parent="Menu"]
-custom_minimum_size = Vector2(420, 52)
+custom_minimum_size = Vector2(420, 40)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.686275, 0.807843, 0.858824, 1)
 theme_override_font_sizes/font_size = 13
@@ -133,7 +135,7 @@ autowrap_mode = 3
 text = "Three dirt lanes meet at the core."
 
 [node name="Host" type="Button" parent="Menu"]
-custom_minimum_size = Vector2(420, 64)
+custom_minimum_size = Vector2(420, 52)
 layout_mode = 2
 text = "HOST"
 
@@ -249,10 +251,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -500.0
-offset_top = -26.0
-offset_right = -44.0
-offset_bottom = -4.0
+offset_left = -520.0
+offset_top = -28.0
+offset_right = -240.0
+offset_bottom = -6.0
 theme_override_colors/font_color = Color(0.686275, 0.807843, 0.858824, 1)
 theme_override_font_sizes/font_size = 13
 horizontal_alignment = 2

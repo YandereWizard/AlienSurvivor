@@ -121,8 +121,10 @@ func _process(_delta: float) -> void:
 		button.text = "%s  %dg" % [data.display_name if data else id, data.cost if data else 0]
 		if placing == id:
 			button.modulate = Color("F3C75E")
-		else:
+		elif afford:
 			button.modulate = Color.WHITE
+		else:
+			button.modulate = Color(0.72, 0.74, 0.78)
 	if placing != &"" and not freeze_preview and battlefield:
 		preview = battlefield.get_global_mouse_position()
 	if placing != &"":

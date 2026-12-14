@@ -36,6 +36,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	session = $Session as TdSession
 	battlefield = $World/Battlefield as TdBattlefield
+	_lift_props()
 	_build_hud()
 	var layout := TdCatalog.map()
 	var cam := $World/Camera as Camera2D
@@ -67,6 +68,23 @@ func _ready() -> void:
 		showcase.start(self)
 	if not multiplayer.peer_disconnected.is_connected(_on_peer_left):
 		multiplayer.peer_disconnected.connect(_on_peer_left)
+
+
+func _lift_props() -> void:
+	# Props share the actor list so a player in front of a barn or tower
+	# draws over it, and a player behind draws under it.
+	var actors := $World/Actors as Node2D
+	var props: Array[Node] = []
+	for child in battlefield.get_children():
+		if bool(child.get_meta("ysort_prop", false)):
+			props.append(child)
+	for child in props:
+		var sprite := child as Node2D
+		var at := sprite.position
+		battlefield.remove_child(sprite)
+		actors.add_child(sprite)
+		sprite.position = at
+		sprite.z_index = 0
 
 
 func _fit_camera(cam: Camera2D, layout: TdMapDef) -> void:
@@ -411,13 +429,18 @@ func _lane_demo(delta: float) -> void:
 		_lane_arranged = true
 		var ids: Array = session.enemies.keys()
 		ids.sort()
-		var marks: Array[float] = [0.3, 0.48, 0.64, 0.8]
+		# Sit the bubbles on the lane, a short walk ahead of the towers, so the guns have a target.
+		var marks: Array[float] = [0.22, 0.44, 0.66, 0.88]
 		for i in mini(4, ids.size()):
 			session.enemies[ids[i]]["progress"] = marks[i]
 		var kinds: Array[StringName] = [&"machine_gun", &"cannon", &"frost", &"tesla", &"flamethrower"]
+		var pad_order: Array[int] = [0, 2, 4, 5, 7]
 		var areas := session.layout.build_areas if session.layout else []
-		for i in mini(kinds.size(), areas.size()):
-			var points: PackedVector2Array = areas[i].points
+		for i in kinds.size():
+			var pad := pad_order[i]
+			if pad >= areas.size():
+				continue
+			var points: PackedVector2Array = areas[pad].points
 			if points.is_empty():
 				continue
 			var center := Vector2.ZERO
@@ -425,11 +448,11 @@ func _lane_demo(delta: float) -> void:
 				center += point
 			center /= float(points.size())
 			session.ask_build(kinds[i], center)
-		session.local_set_pause(true)
 	if not _lane_arranged:
 		return
 	_lane_hold += delta
-	if _lane_hold < 0.45:
+	var firing := session.fx.size() >= 2 and session.towers.size() >= 5
+	if _lane_hold < 0.35 or (not firing and _lane_hold < 2.4):
 		return
 	_shot_saved = true
 	if TdNet.shot_path != "":

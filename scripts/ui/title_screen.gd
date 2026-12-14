@@ -393,7 +393,7 @@ func _refresh_backdrop() -> void:
 
 
 func _style_primary(button: Button) -> void:
-	button.custom_minimum_size = Vector2(300, 72)
+	button.custom_minimum_size = Vector2(300, 52)
 	button.add_theme_font_size_override("font_size", 22)
 	button.add_theme_color_override("font_color", Color("25354C"))
 	var normal := StyleBoxFlat.new()
