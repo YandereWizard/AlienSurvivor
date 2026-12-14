@@ -48,6 +48,7 @@ func _build_visual() -> void:
 		ring.texture = load(RING)
 		ring.scale = Vector2(0.22, 0.12)
 		ring.position = Vector2(0, 4)
+		ring.name = "SlotRing"
 		ring.modulate = TdSession.SLOT_COLORS[slot % TdSession.SLOT_COLORS.size()]
 		ring.z_index = -1
 		ring.show_behind_parent = true
@@ -88,11 +89,13 @@ func _draw() -> void:
 		var who := TdCatalog.character(_session.players[peer_id]["char_id"])
 		max_hp = who.max_hp if who else 5.0
 	var ratio := clampf(hp / maxf(max_hp, 0.1), 0.0, 1.0)
-	draw_rect(Rect2(Vector2(-18, -64), Vector2(36, 5)), Color(0.08, 0.1, 0.16, 0.85))
-	draw_rect(Rect2(Vector2(-18, -64), Vector2(36.0 * ratio, 5)), Color("EF765E") if ratio < 0.4 else Color("51BFB4"))
-	var tag := "DOWN" if hp <= 0.0 else "P%d" % [slot + 1]
-	draw_string(ThemeDB.fallback_font, Vector2(-16, -72), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("EF765E") if hp <= 0.0 else color)
+	if hp > 0.0:
+		draw_rect(Rect2(Vector2(-18, -64), Vector2(36, 5)), Color(0.08, 0.1, 0.16, 0.85))
+		draw_rect(Rect2(Vector2(-18, -64), Vector2(36.0 * ratio, 5)), Color("EF765E") if ratio < 0.4 else Color("51BFB4"))
+		draw_string(ThemeDB.fallback_font, Vector2(-16, -72), "P%d" % [slot + 1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
 	_draw_drones()
+	_draw_revive(hp <= 0.0)
+	_draw_heal_pulse()
 	_draw_mate_ring(hp <= 0.0)
 
 
@@ -100,16 +103,58 @@ func _draw_drones() -> void:
 	if _session == null or not _session.players.has(peer_id):
 		return
 	var st: Dictionary = _session.players[peer_id]
-	if String(st.get("weapon", "")) != "probe":
+	if String(st.get("weapon", "")) != "probe" or float(st.get("hp", 1.0)) <= 0.0:
 		return
 	var mods := TdProgress.mods_for("weapon", "probe", TdProgress.paths_of(st))
 	var count := maxi(int(mods.get("drones", 1)), 1)
+	var origin: Vector2 = st["pos"]
 	for i in count:
-		var ang := _session.match_time * 2.4 + float(i) * TAU / float(count)
-		var at := Vector2(cos(ang), sin(ang) * 0.72) * 48.0
-		draw_circle(at, 6.0, Color("5C4E86"))
-		draw_circle(at, 3.0, Color("C9B6FF"))
-		draw_line(Vector2(0, -20), at, Color(0.55, 0.48, 0.78, 0.45), 1.5)
+		var at := TdFight.drone_point(origin, i, count, _session.match_time) - origin
+		draw_line(Vector2(0, 8), at, Color(0.55, 0.48, 0.78, 0.35), 1.5)
+		draw_circle(at, 7.0, Color("5C4E86"))
+		draw_circle(at, 3.5, Color("C9B6FF"))
+
+
+func _draw_revive(downed: bool) -> void:
+	if not downed or _session == null or not _session.players.has(peer_id):
+		return
+	var st: Dictionary = _session.players[peer_id]
+	var prog := 0.0
+	var need := float(st.get("revive_need", 0.0))
+	var at_time := float(st.get("revive_at", 0.0))
+	if at_time > _session.match_time and need > 0.05:
+		prog = clampf(1.0 - (at_time - _session.match_time) / need, 0.0, 1.0)
+	elif float(st.get("rev_acc", 0.0)) > 0.0:
+		prog = clampf(float(st["rev_acc"]) / TdFight.REVIVE_TIME, 0.0, 1.0)
+	var side := _facing if _facing != 0.0 else 1.0
+	var center := Vector2(36.0 * side, -6.0)
+	draw_arc(center, 34.0, 0, TAU, 32, Color(0.16, 0.18, 0.22, 0.9), 4.0, true)
+	if prog > 0.02:
+		draw_arc(center, 34.0, -PI * 0.5, -PI * 0.5 + TAU * prog, 32, Color("51BFB4"), 6.0, true)
+	draw_string(ThemeDB.fallback_font, center + Vector2(-22, -42), "DOWN", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("F4E8D1"))
+
+
+func _draw_heal_pulse() -> void:
+	if _session == null or not _session.players.has(peer_id):
+		return
+	var here: Vector2 = _session.players[peer_id]["pos"]
+	var pulse := 0.0
+	for id in _session.players.keys():
+		var st: Dictionary = _session.players[id]
+		if String(st.get("weapon", "")) != "probe" or float(st.get("ability_t", 0.0)) <= 0.0:
+			continue
+		if float(st.get("hp", 0.0)) <= 0.0:
+			continue
+		var from: Vector2 = st["pos"]
+		if from.distance_to(here) > TdFight.LIFELINE_RADIUS:
+			continue
+		pulse = 1.0
+		if int(id) != peer_id:
+			draw_line(Vector2.ZERO, from - here, Color("51BFB4"), 4.0)
+	if pulse <= 0.0:
+		return
+	var wobble := 10.0 + fmod(_session.match_time * 28.0, 16.0)
+	draw_arc(Vector2(0, -10), wobble, 0, TAU, 20, Color(0.32, 0.85, 0.78, 0.85), 3.0, true)
 
 
 func _add_overlay(path: String, canvas: Vector2, anchor: Vector2, z: int) -> void:
@@ -149,8 +194,21 @@ func _process(_delta: float) -> void:
 		_body.play("idle")
 	var downed := float(_session.players[peer_id].get("hp", 1.0)) <= 0.0
 	if _visual:
-		_visual.scale.x = absf(_visual.scale.x) * (_facing if _facing != 0.0 else 1.0)
-		_visual.modulate = Color(0.45, 0.48, 0.52) if downed else Color.WHITE
+		var face := _facing if _facing != 0.0 else 1.0
+		_visual.scale.x = absf(_visual.scale.x) * face
+		var ring := get_node_or_null("SlotRing")
+		if ring:
+			ring.visible = not downed
+		if downed:
+			# Feet stay on the origin, so a quarter-turn lays the body on the ground.
+			# Kept light enough that the helmet and face still read.
+			_visual.rotation = PI * 0.5
+			_visual.position = Vector2(4.0 * face, 4.0)
+			_visual.modulate = Color(0.72, 0.76, 0.82)
+		else:
+			_visual.rotation = 0.0
+			_visual.position = Vector2.ZERO
+			_visual.modulate = Color.WHITE
 	_sync_gun()
 	if _gun:
 		_gun.visible = not downed
@@ -192,16 +250,17 @@ func _sync_gun() -> void:
 	_gun.texture = load(path)
 	var tex := _gun.texture
 	var longest := maxf(tex.get_width(), tex.get_height())
-	var target := 96.0
-	if path.ends_with("zapper.png"):
-		target = 150.0
-	elif path.ends_with("disintegrator.png") or path.ends_with("drone.png"):
-		target = 78.0
-	var scale := target / maxf(longest, 1.0)
+	# Grip is the lower-left of the painted guns. Keep the barrel beside the
+	# chest: long enough to read, short enough that it does not cover the helmet.
+	var grip_y := tex.get_height() * 0.76
+	var scale := 40.0 / maxf(grip_y, 1.0)
+	if tex.get_width() * scale > 84.0:
+		scale = 84.0 / tex.get_width()
+	if not path.begins_with("res://art/td/"):
+		scale = 1.15 if path.ends_with("zapper.png") else 1.35
 	_gun.scale = Vector2(scale, scale)
-	# Grip sits toward the lower left of the painted guns. Pull that point onto the hand.
 	if path.begins_with("res://art/td/"):
-		_gun.offset = Vector2(tex.get_width() * 0.22, -tex.get_height() * 0.16)
+		_gun.offset = Vector2(tex.get_width() * 0.26, tex.get_height() * 0.5 - grip_y)
 	else:
 		_gun.offset = Vector2.ZERO
 	_gun.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if path.begins_with("res://art/td/") else CanvasItem.TEXTURE_FILTER_NEAREST
@@ -237,7 +296,7 @@ func _aim_gun() -> void:
 	_gun.rotation = aim.angle()
 	var side := 1.0 if cos(_gun.rotation) >= 0.0 else -1.0
 	_gun.flip_v = side < 0.0
-	_gun.position = Vector2(20.0 * side, -30.0)
+	_gun.position = Vector2(16.0 * side, -18.0)
 
 
 func is_local() -> bool:

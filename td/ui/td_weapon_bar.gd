@@ -1,11 +1,14 @@
 class_name TdWeaponBar
 extends Control
-## Personal weapon paths, paid in Scrap, and the ability cooldown ring.
+## Personal weapon paths, paid in Scrap, docked under the shop.
+## The ability ring stays beside the scrap counter.
+
+const STRIP_H := 150.0
 
 var session: TdSession
+var _panel: Panel
 var _rows: VBoxContainer
 var _title: Label
-var _ring: Control
 var _key: String = ""
 
 
@@ -19,8 +22,8 @@ func setup(host: TdSession) -> void:
 func _build() -> void:
 	var panel := Panel.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	panel.position = Vector2(12, 72)
-	panel.size = Vector2(300, 168)
+	panel.position = Vector2(1032, 570)
+	panel.size = Vector2(TdShop.PANEL_W, STRIP_H)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.1, 0.14, 0.2, 0.88)
 	style.border_color = Color("51BFB4")
@@ -34,17 +37,19 @@ func _build() -> void:
 	add_child(panel)
 	var box := VBoxContainer.new()
 	box.position = Vector2(8, 4)
-	box.size = Vector2(284, 156)
+	box.size = Vector2(TdShop.PANEL_W - 16, STRIP_H - 8)
 	box.add_theme_constant_override("separation", 2)
 	panel.add_child(box)
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 14)
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title.add_theme_font_size_override("font_size", 13)
 	_title.add_theme_color_override("font_color", Color("F4E8D1"))
 	box.add_child(_title)
+	_panel = panel
+	_place()
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 2)
 	box.add_child(_rows)
-	pass
 
 
 func _process(_delta: float) -> void:
@@ -69,7 +74,7 @@ func _process(_delta: float) -> void:
 			var have := int(tiers[path])
 			var button := Button.new()
 			UiStyle.polish_button(button)
-			button.custom_minimum_size = Vector2(280, 28)
+			button.custom_minimum_size = Vector2(TdShop.PANEL_W - 28, 26)
 			button.add_theme_font_size_override("font_size", 12)
 			var block := TdProgress.can_buy(tiers, path)
 			var pips := ""
@@ -87,9 +92,22 @@ func _process(_delta: float) -> void:
 				var nm := TdProgress.tier_name("weapon", weapon, path, have + 1)
 				button.text = "%s  %s  %s  %d" % [pname, pips, nm, cost]
 				button.disabled = broke or int(st.get("scrap", 0)) < cost
+			if button.disabled:
+				button.modulate = Color(0.62, 0.64, 0.68)
 			button.pressed.connect(_buy.bind(path))
 			_rows.add_child(button)
+	_place()
 	queue_redraw()
+
+
+func _place() -> void:
+	if _panel == null:
+		return
+	var view := get_viewport().get_visible_rect().size
+	if view.x < 32.0:
+		view = Vector2(1280, 720)
+	_panel.position = Vector2(view.x - TdShop.PANEL_W, view.y - STRIP_H)
+	_panel.size = Vector2(TdShop.PANEL_W, STRIP_H)
 
 
 func _buy(path: int) -> void:
@@ -107,7 +125,7 @@ func _draw() -> void:
 	if not session.players.has(me):
 		return
 	var st: Dictionary = session.players[me]
-	var center := Vector2(276, 36)
+	var center := Vector2(188, 52)
 	var radius := 18.0
 	var downed := float(st.get("hp", 1.0)) <= 0.0
 	var weapon := String(st.get("weapon", "zapper"))

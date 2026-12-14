@@ -48,15 +48,17 @@ func _layout() -> void:
 	size = view
 	if _panel == null or _box == null:
 		return
+	var strip := TdWeaponBar.STRIP_H
 	_panel.position = Vector2(view.x - PANEL_W, 0)
-	_panel.size = Vector2(PANEL_W, view.y)
+	_panel.size = Vector2(PANEL_W, maxf(view.y - strip, 320.0))
 	_box.position = Vector2(12, 12)
-	_box.size = Vector2(PANEL_W - 24, view.y - 24)
+	_box.size = Vector2(PANEL_W - 24, maxf(view.y - strip - 24.0, 280.0))
 
 
 func _build() -> void:
 	var panel := Panel.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.clip_contents = true
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.12, 0.16, 0.22, 0.94)
 	style.border_color = Color("51BFB4")
@@ -94,7 +96,7 @@ func _row(data: TdTowerDef) -> Button:
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.expand_icon = true
 	UiStyle.polish_button(button)
-	button.custom_minimum_size = Vector2(PANEL_W - 28, 34)
+	button.custom_minimum_size = Vector2(PANEL_W - 28, 28)
 	button.add_theme_font_size_override("font_size", 13)
 	_disabled_style(button)
 	if data.visual_path != "" and ResourceLoader.exists(data.visual_path):
@@ -127,10 +129,12 @@ func _process(_delta: float) -> void:
 		var data := TdCatalog.tower(placing)
 		var radius := data.footprint if data else 20.0
 		preview_valid = data != null and session.gold >= data.cost and not broke and TdRules.placement_error(session.layout, session.lane_curves(), session.towers, preview, radius) == ""
+		_hint.visible = true
 		_hint.text = "Teal pad, clear of the lane." if preview_valid else "Can't build there."
 	elif selected >= 0 and session.towers.has(selected):
-		_hint.text = "Selected tower. Anyone can change it."
+		_hint.visible = false
 	else:
+		_hint.visible = true
 		_hint.text = "Pick a tower, then click a teal pad."
 	_refresh_detail(broke)
 
@@ -313,15 +317,15 @@ func _max_rank() -> int:
 
 func _style_small(button: Button) -> void:
 	UiStyle.polish_button(button)
-	button.custom_minimum_size = Vector2(PANEL_W - 28, 26)
+	button.custom_minimum_size = Vector2(PANEL_W - 28, 22)
 	button.add_theme_font_size_override("font_size", 12)
 	_disabled_style(button)
 
 
 func _disabled_style(button: Button) -> void:
 	var faded := StyleBoxFlat.new()
-	faded.bg_color = Color("AFCEDB")
-	faded.border_color = Color("25354C")
+	faded.bg_color = Color(0.28, 0.31, 0.36, 1)
+	faded.border_color = Color(0.45, 0.48, 0.52)
 	faded.border_width_left = 3
 	faded.border_width_top = 3
 	faded.border_width_right = 3
@@ -331,7 +335,8 @@ func _disabled_style(button: Button) -> void:
 	faded.corner_radius_bottom_left = 8
 	faded.corner_radius_bottom_right = 8
 	button.add_theme_stylebox_override("disabled", faded)
-	button.add_theme_color_override("font_disabled_color", Color("25354C"))
+	button.add_theme_color_override("font_disabled_color", Color(0.72, 0.74, 0.78))
+	button.modulate = Color(0.72, 0.74, 0.78) if button.disabled else Color.WHITE
 
 
 func _label(text: String, size: int, color: Color) -> Label:

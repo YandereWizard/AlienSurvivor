@@ -244,6 +244,12 @@ static func _annihilate(session: TdSession, peer: int, st: Dictionary, mods: Dic
 	_puff(session, TdCombat.FX_BEAM, origin, far, 2.2)
 
 
+static func drone_point(origin: Vector2, index: int, count: int, time: float) -> Vector2:
+	# Wide and low, so the probes circle the hips instead of the helmet.
+	var ang := time * 2.2 + float(index) * TAU / float(maxi(count, 1))
+	return origin + Vector2(cos(ang) * 96.0, sin(ang) * 46.0 + 26.0)
+
+
 static func _drones(session: TdSession, peer: int, st: Dictionary, mods: Dictionary, delta: float) -> void:
 	var count := maxi(int(mods.get("drones", 1)), 1)
 	var rate := float(mods.get("drone_rate", 1.0))
@@ -252,8 +258,7 @@ static func _drones(session: TdSession, peer: int, st: Dictionary, mods: Diction
 	var who := TdCatalog.character(st.get("char_id", &"pebble"))
 	var dmg := (who.shot_damage if who else 9.0) * 0.55
 	for i in count:
-		var ang := session.match_time * 2.4 + float(i) * TAU / float(count)
-		var at := origin + Vector2(cos(ang), sin(ang) * 0.72) * 48.0
+		var at := drone_point(origin, i, count, session.match_time)
 		if TdProgress.flag(mods, "ram"):
 			var ram := TdCombat._nearest(session, at, 22.0)
 			if ram >= 0:
@@ -368,8 +373,10 @@ static func _lifeline(session: TdSession, peer: int, mods: Dictionary) -> void:
 		var st: Dictionary = session.players[id]
 		if float(st.get("hp", 1.0)) > 0.0:
 			continue
-		st["revive_at"] = session.match_time + LIFELINE_CHANNEL * mul
-		_puff(session, TdCombat.FX_HEAL, session.players[peer]["pos"], st["pos"], 1.0)
+		var channel := LIFELINE_CHANNEL * mul
+		st["revive_need"] = channel
+		st["revive_at"] = session.match_time + channel
+		_puff(session, TdCombat.FX_HEAL, session.players[peer]["pos"], st["pos"], 1.4)
 
 
 static func _revives(session: TdSession, delta: float) -> void:

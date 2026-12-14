@@ -49,6 +49,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if session == null:
 		return
+	_draw_surges()
 	for zone in session.zones:
 		var at := Vector2(float(zone.get("x", 0.0)), float(zone.get("y", 0.0)))
 		var radius := float(zone.get("r", 28.0))
@@ -62,6 +63,19 @@ func _draw() -> void:
 				draw_circle(at, radius * 0.7, Color(0.85, 0.28, 0.1, 0.35))
 	for item in session.fx:
 		_paint(item)
+
+
+func _draw_surges() -> void:
+	for id in session.players.keys():
+		var st: Dictionary = session.players[id]
+		if String(st.get("weapon", "")) != "zapper":
+			continue
+		if float(st.get("ability_t", 0.0)) <= 0.0 or float(st.get("hp", 1.0)) <= 0.0:
+			continue
+		var at: Vector2 = st["pos"]
+		draw_arc(at, TdFight.SURGE_RADIUS, 0, TAU, 48, Color(0.95, 0.78, 0.28, 0.95), 5.0)
+		draw_arc(at, TdFight.SURGE_RADIUS - 10.0, 0, TAU, 40, Color("FFF1A8"), 2.0)
+		draw_circle(at, 14.0, Color(0.95, 0.78, 0.28, 0.35))
 
 
 func _crack(at: Vector2) -> PackedVector2Array:
@@ -114,8 +128,10 @@ func _paint(item: Dictionary) -> void:
 			draw_line(a, b, Color("7EE7FF"), 8.0)
 			draw_line(a, b, Color("F4E8D1"), 3.0)
 		TdCombat.FX_HEAL:
-			draw_line(a, b, Color("51BFB4"), 3.0)
-			draw_circle(b, 10.0, Color(0.32, 0.75, 0.7, 0.45))
+			draw_line(a, b, Color(0.2, 0.85, 0.75, 0.35), 14.0)
+			draw_line(a, b, Color("A8FFF0"), 4.0)
+			draw_circle(b, 16.0, Color(0.32, 0.9, 0.8, 0.45))
+			draw_arc(b, 22.0, 0, TAU, 20, Color("51BFB4"), 3.0)
 		TdCombat.FX_GOLD:
 			_streak(a, b, Color("FFF1A8"), 7.0)
 			draw_circle(a, 5.0, Color("F3C75E"))
