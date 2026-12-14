@@ -28,7 +28,7 @@ func _run(match: TdMatch) -> void:
 	var spots := {
 		&"machine_gun": Vector2(160, 460),
 		&"cannon": Vector2(500, 560),
-		&"frost": Vector2(660, 500),
+		&"frost": Vector2(620, 590),
 		&"tesla": Vector2(740, 540),
 		&"flamethrower": Vector2(1020, 170),
 	}
@@ -48,7 +48,7 @@ func _run(match: TdMatch) -> void:
 	var jobs := [
 		[&"machine_gun", TdCombat.FX_BOLT, 0, 0.25],
 		[&"cannon", TdCombat.FX_BLAST, 0, 0.86],
-		[&"frost", TdCombat.FX_FROST, 2, 0.80],
+		[&"frost", TdCombat.FX_FROST, 2, 0.90],
 		[&"tesla", TdCombat.FX_ARC, 2, 0.45],
 		[&"flamethrower", TdCombat.FX_FLAME, 1, 0.2],
 	]
@@ -72,6 +72,18 @@ func _run(match: TdMatch) -> void:
 	session.kill_enemy(grape)
 	await _frames(3)
 	await _shot(dir, "td_split.png")
+	session.clear_field()
+	_silence(session)
+	var lemon := session.spawn_enemy(&"juice_lemon", 2, 0.62, 0.0)
+	if session.enemies.has(lemon):
+		session.enemies[lemon]["hp"] = 400.0
+	var shooter: int = session.players.keys()[0]
+	var aim := session.enemy_world_pos(lemon)
+	session.players[shooter]["pos"] = aim + Vector2(0, 56)
+	session.players[shooter]["hp"] = 40.0
+	session.players[shooter]["shot_cd"] = 0.0
+	await _wait_fx(session, TdCombat.FX_ZAP, 1.5)
+	await _shot(dir, "td_player_zap.png")
 	print("TD_GALLERY DONE")
 	get_tree().quit(0)
 

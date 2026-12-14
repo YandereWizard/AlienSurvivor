@@ -39,13 +39,18 @@ from pathlib import Path
 def load(path):
     data = {}
     towers = []
+    foes = []
     for line in Path(path).read_text().splitlines():
         if line.startswith("tower="):
             towers.append(line)
+        elif line.startswith("foe="):
+            parts = line.split("=", 1)[1].split()
+            foes.append((parts[0], parts[1], float(parts[2])))
         elif "=" in line:
             k, v = line.split("=", 1)
             data[k] = v
     data["towers_lines"] = towers
+    data["foes"] = foes
     return data
 host = load("/tmp/td_build_host.txt")
 client = load("/tmp/td_build_client.txt")
@@ -56,6 +61,14 @@ if host.get("towers") != "1" or client.get("towers") != "1":
     errs.append(f"tower count {host.get('towers')} vs {client.get('towers')}")
 if host.get("towers_lines") != client.get("towers_lines"):
     errs.append(f"tower lines {host.get('towers_lines')} vs {client.get('towers_lines')}")
+if len(host["foes"]) < 2 or len(client["foes"]) < 2:
+    errs.append(f"expected grapes on both sides, host={host['foes']} client={client['foes']}")
+elif len(host["foes"]) != len(client["foes"]):
+    errs.append(f"enemy count {host['foes']} vs {client['foes']}")
+else:
+    for a, b in zip(host["foes"], client["foes"]):
+        if a[0] != b[0] or a[1] != b[1] or abs(a[2] - b[2]) > 0.02:
+            errs.append(f"enemy {a} vs {b}")
 if errs:
     print("TD_TWO_BUILD FAIL")
     for e in errs:

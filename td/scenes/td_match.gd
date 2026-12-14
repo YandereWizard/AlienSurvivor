@@ -306,13 +306,21 @@ func _build_demo(delta: float) -> void:
 	if host and not _built_demo:
 		_built_demo = true
 		session.ask_build(&"machine_gun", Vector2(160, 460))
-	if session.towers.is_empty():
+	# Freeze once two grapes are on the field so both windows shoot the same
+	# paused frame. The host used to wait longer than the client, so its
+	# picture had enemies the client's earlier picture had not spawned yet.
+	if host and not _paused_once and session.towers.size() >= 1 and session.enemies.size() >= 2:
+		_paused_once = true
+		session.local_set_pause(true)
+	if not session.paused or session.towers.is_empty() or session.enemies.size() < 2:
+		return
+	if _shot_saved:
 		return
 	_build_shot_t += delta
-	# The client saves as soon as the tower arrives. The host stays up long
-	# enough for that screenshot before it closes the match.
-	var hold := 1.05 if host else 0.25
-	if _build_shot_t < hold or _shot_saved:
+	# Client saves once the pause snapshot has arrived. Host stays up longer
+	# so that save finishes before the listen socket closes.
+	var hold := 1.15 if host else 0.3
+	if _build_shot_t < hold:
 		return
 	_shot_saved = true
 	if TdNet.shot_path != "":
@@ -364,6 +372,12 @@ func _write_report() -> void:
 		var tower: Dictionary = session.towers[id]
 		var tpos: Vector2 = tower["pos"]
 		lines.append("tower=%s x=%.2f y=%.2f" % [String(tower["def_id"]), tpos.x, tpos.y])
+	var foe_ids: Array = session.enemies.keys()
+	foe_ids.sort()
+	lines.append("foes=%d" % foe_ids.size())
+	for id in foe_ids:
+		var foe: Dictionary = session.enemies[id]
+		lines.append("foe=%d %s %.3f" % [int(id), String(foe["def_id"]), float(foe["progress"])])
 	var file := FileAccess.open(TdNet.report_path, FileAccess.WRITE)
 	if file:
 		file.store_string("\n".join(lines) + "\n")
