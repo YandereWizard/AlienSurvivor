@@ -1,8 +1,7 @@
 class_name TdEnemyDef
 extends Resource
-## Path enemy. child_id / child_count describe the Bloons-style split chain.
-## The march simulator does not spawn children yet; popping a layer in the
-## survivor game is a different mechanic (one body shrinks in place).
+## Path enemy. child_id / child_count is the split chain: children spawn at
+## the death spot, offset sideways, and keep the parent's path progress.
 
 @export var id: StringName = &"farmer"
 @export var display_name: String = "Pitchfork Farmer"
@@ -11,6 +10,7 @@ extends Resource
 @export var core_damage: float = 8.0
 @export var gold: int = 5
 @export var xp: int = 4
+@export var touch_dps: float = 8.0
 @export var frames_folder: String = "res://art/characters/farmer"
 @export var frame_stem: String = "run"
 @export var frame_count: int = 6

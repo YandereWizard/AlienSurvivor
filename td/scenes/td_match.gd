@@ -4,9 +4,14 @@ extends Node
 
 var session: TdSession
 var battlefield: TdBattlefield
+var shop: TdShop
 
 var _core_label: Label
+var _scrap_label: Label
+var _banner_label: Label
 var _role_label: Label
+var _seen_wipe: int = 0
+var _wipe_left: float = 0.0
 var _hint_label: Label
 var _pause_layer: CanvasLayer
 var _pause_label: Label
@@ -18,6 +23,9 @@ var _reported: bool = false
 var _rushed: bool = false
 var _paused_once: bool = false
 var _map_shot_t: float = 0.0
+var _defeat_layer: CanvasLayer
+var _built_demo: bool = false
+var _build_shot_t: float = 0.0
 
 
 func _ready() -> void:
@@ -27,14 +35,37 @@ func _ready() -> void:
 	_build_hud()
 	var layout := TdCatalog.map()
 	var cam := $World/Camera as Camera2D
-	if layout:
-		cam.position = layout.world_size * 0.5
-	cam.zoom = Vector2.ONE
+	_fit_camera(cam, layout)
 	cam.make_current()
 	session.setup(battlefield)
 	_spawn_core(layout)
+	var fx := TdFxLayer.new()
+	fx.name = "Fx"
+	fx.setup(session)
+	$World.add_child(fx)
+	shop = TdShop.new()
+	shop.name = "Shop"
+	$HUD.add_child(shop)
+	shop.setup(session, battlefield, $World)
+	if TdNet.gallery_dir != "":
+		var gallery := TdGallery.new()
+		gallery.name = "Gallery"
+		add_child(gallery)
+		gallery.start(self)
 	if not multiplayer.peer_disconnected.is_connected(_on_peer_left):
 		multiplayer.peer_disconnected.connect(_on_peer_left)
+
+
+func _fit_camera(cam: Camera2D, layout: TdMapDef) -> void:
+	var screen := get_viewport().get_visible_rect().size
+	if screen.x < 32.0:
+		screen = Vector2(1280, 720)
+	var world := layout.world_size if layout else Vector2(1280, 720)
+	var avail_x := maxf(screen.x - TdShop.PANEL_W, 320.0)
+	var zoom_v := minf(avail_x / world.x, screen.y / world.y)
+	cam.zoom = Vector2(zoom_v, zoom_v)
+	var shift := TdShop.PANEL_W / (2.0 * zoom_v)
+	cam.position = world * 0.5 + Vector2(shift, 0)
 
 
 func _spawn_core(layout: TdMapDef) -> void:
@@ -50,9 +81,14 @@ func _build_hud() -> void:
 	_core_label = _label(hud, Vector2(16, 12), 420, "CORE")
 	_core_label.add_theme_font_size_override("font_size", 22)
 	_core_label.add_theme_color_override("font_color", Color("F3C75E"))
-	_role_label = _label(hud, Vector2(860, 12), 400, "")
+	_scrap_label = _label(hud, Vector2(16, 40), 280, "SCRAP  0")
+	_scrap_label.add_theme_font_size_override("font_size", 18)
+	_scrap_label.add_theme_color_override("font_color", Color("AFCEDB"))
+	_banner_label = _label(hud, Vector2(200, 40), 520, "")
+	_banner_label.add_theme_color_override("font_color", Color("F3C75E"))
+	_role_label = _label(hud, Vector2(420, 12), 560, "")
 	_role_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hint_label = _label(hud, Vector2(16, 680), 900, "WASD / stick to move    ·    Esc pauses for everyone")
+	_hint_label = _label(hud, Vector2(16, 680), 780, "WASD / stick  ·  Shop on the right  ·  Esc pauses everyone")
 	_hint_label.add_theme_color_override("font_color", Color("AFCEDB"))
 	_defeat_label = _label(hud, Vector2(360, 80), 560, "")
 	_defeat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -83,6 +119,31 @@ func _build_hud() -> void:
 		TdNet.leave_to_title()
 	)
 	_pause_layer.add_child(leave)
+	_defeat_layer = CanvasLayer.new()
+	_defeat_layer.name = "DefeatLayer"
+	_defeat_layer.layer = 30
+	_defeat_layer.visible = false
+	add_child(_defeat_layer)
+	var defeat_dim := ColorRect.new()
+	defeat_dim.color = Color(0.1, 0.06, 0.08, 0.72)
+	defeat_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_defeat_layer.add_child(defeat_dim)
+	var defeat_title := _label(_defeat_layer, Vector2(240, 250), 800, "CORE DESTROYED")
+	defeat_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	defeat_title.add_theme_font_size_override("font_size", 48)
+	defeat_title.add_theme_color_override("font_color", Color("EF765E"))
+	var defeat_sub := _label(_defeat_layer, Vector2(240, 320), 800, "The core is gone. This run is over.")
+	defeat_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var defeat_leave := Button.new()
+	defeat_leave.text = "LEAVE MATCH"
+	defeat_leave.position = Vector2(490, 390)
+	defeat_leave.custom_minimum_size = Vector2(300, 48)
+	UiStyle.polish_button(defeat_leave)
+	defeat_leave.pressed.connect(func() -> void:
+		AudioMgr.play_ui()
+		TdNet.leave_to_title()
+	)
+	_defeat_layer.add_child(defeat_leave)
 
 
 func _label(parent: Node, pos: Vector2, width: float, text: String) -> Label:
@@ -98,9 +159,16 @@ func _label(parent: Node, pos: Vector2, width: float, text: String) -> Label:
 
 
 func _process(delta: float) -> void:
+	if session.wipe_count != _seen_wipe:
+		_seen_wipe = session.wipe_count
+		if session.wipe_count > 0:
+			_wipe_left = 5.0
+	if _wipe_left > 0.0:
+		_wipe_left = maxf(_wipe_left - delta, 0.0)
 	_sync_actors()
 	_refresh_hud()
 	_scripted(delta)
+	_build_demo(delta)
 	_map_shot(delta)
 
 
@@ -108,15 +176,39 @@ func _refresh_hud() -> void:
 	var hp := int(round(session.core_hp))
 	var mx := int(round(session.core_max_hp))
 	_core_label.text = "CORE  %d / %d" % [hp, mx]
+	var scrap := 0
+	if TdSession.peer_connected(self) and session.players.has(multiplayer.get_unique_id()):
+		scrap = int(session.players[multiplayer.get_unique_id()].get("scrap", 0))
+	_scrap_label.text = "SCRAP  %d" % scrap
 	var role := "OFFLINE"
+	var phase_name := ""
 	if TdSession.peer_connected(self):
 		role = "HOST" if multiplayer.is_server() else "CLIENT"
-	_role_label.text = "%s   ·   %d players" % [role, session.players.size()]
+		if session.phase == TdSession.PHASE_PREP and not session.defeated:
+			phase_name = "   ·   PREP"
+	_role_label.text = "%s   ·   %d players%s" % [role, session.players.size(), phase_name]
+	_banner_label.text = _banner_text()
 	_pause_layer.visible = session.paused and not session.defeated
+	_defeat_layer.visible = session.defeated
 	if session.paused:
 		var who := "P%d" % _slot_of(session.paused_by)
 		_pause_label.text = "PAUSED  ·  %s" % who
-	_defeat_label.text = "CORE DESTROYED" if session.defeated else ""
+	_defeat_label.text = ""
+
+
+func _banner_text() -> String:
+	if session.defeated:
+		return ""
+	if _wipe_left > 0.0:
+		return "Everyone was down. Back up at 40% health. The core lost 10%."
+	var standing := false
+	for id in session.players.keys():
+		if float(session.players[id].get("hp", 1.0)) > 0.0:
+			standing = true
+			break
+	if not standing and session.players.size() > 0 and session.phase == TdSession.PHASE_COMBAT:
+		return "Everyone is down. You get back up at the next prep."
+	return ""
 
 
 func _slot_of(peer_id: int) -> int:
@@ -148,6 +240,17 @@ func _sync_actors() -> void:
 			enemy.setup(int(id), session)
 	for child in actors.get_children():
 		if child is TdEnemyView and not session.enemies.has((child as TdEnemyView).enemy_id):
+			child.queue_free()
+	for id in session.towers.keys():
+		var node_name := "T%d" % int(id)
+		var tower := actors.get_node_or_null(node_name) as TdTowerView
+		if tower == null:
+			tower = TdTowerView.new()
+			tower.name = node_name
+			actors.add_child(tower)
+			tower.setup(int(id), session)
+	for child in actors.get_children():
+		if child is TdTowerView and not session.towers.has((child as TdTowerView).tower_id):
 			child.queue_free()
 
 
@@ -196,7 +299,32 @@ func _scripted(delta: float) -> void:
 		_maybe_quit()
 
 
+func _build_demo(delta: float) -> void:
+	if not TdNet.build_demo or not session.spawned:
+		return
+	var host := TdSession.peer_connected(self) and multiplayer.is_server()
+	if host and not _built_demo:
+		_built_demo = true
+		session.ask_build(&"machine_gun", Vector2(160, 460))
+	if session.towers.is_empty():
+		return
+	_build_shot_t += delta
+	# The client saves as soon as the tower arrives. The host stays up long
+	# enough for that screenshot before it closes the match.
+	var hold := 1.05 if host else 0.25
+	if _build_shot_t < hold or _shot_saved:
+		return
+	_shot_saved = true
+	if TdNet.shot_path != "":
+		_save_viewport(TdNet.shot_path)
+	_reported = true
+	_write_report()
+	_maybe_quit()
+
+
 func _map_shot(delta: float) -> void:
+	if TdNet.gallery_dir != "" or TdNet.build_demo:
+		return
 	if TdNet.scripted or TdNet.shot_path == "" or _shot_saved:
 		return
 	if not session.spawned:
@@ -228,6 +356,14 @@ func _write_report() -> void:
 	for id in ids:
 		var pos: Vector2 = session.players[id]["pos"]
 		lines.append("id=%d x=%.2f y=%.2f" % [int(id), pos.x, pos.y])
+	lines.append("gold=%d" % session.gold)
+	lines.append("towers=%d" % session.towers.size())
+	var tower_ids: Array = session.towers.keys()
+	tower_ids.sort()
+	for id in tower_ids:
+		var tower: Dictionary = session.towers[id]
+		var tpos: Vector2 = tower["pos"]
+		lines.append("tower=%s x=%.2f y=%.2f" % [String(tower["def_id"]), tpos.x, tpos.y])
 	var file := FileAccess.open(TdNet.report_path, FileAccess.WRITE)
 	if file:
 		file.store_string("\n".join(lines) + "\n")

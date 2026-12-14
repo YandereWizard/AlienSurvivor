@@ -84,7 +84,176 @@ func _run() -> void:
 		_finish()
 		return
 	_expect(not _host_session.defeated, "core still standing after one leak")
+	if not await _check_combat():
+		_finish()
+		return
 	_finish()
+
+
+func _check_combat() -> bool:
+	_host_session.clear_field()
+	var grape := TdCatalog.enemy(&"juice_grape")
+	var before_gold := _host_session.gold
+	var gid := _host_session.spawn_enemy(&"juice_grape", 0, 0.4, 0.0)
+	var parent_progress := float(_host_session.enemies[gid]["progress"])
+	_host_session.kill_enemy(gid)
+	var spreads: Array[float] = []
+	var lemons := 0
+	for id in _host_session.enemies.keys():
+		var st: Dictionary = _host_session.enemies[id]
+		if st["def_id"] != &"juice_lemon":
+			continue
+		lemons += 1
+		_expect(absf(float(st["progress"]) - parent_progress) < 0.021, "split child keeps path progress")
+		spreads.append(float(st["spread"]))
+	_expect(lemons == grape.child_count, "grape splits into its child count (%d)" % lemons)
+	_expect(spreads.size() == 2 and spreads[0] * spreads[1] < 0.0, "children spread to opposite sides")
+	_expect(_host_session.gold == before_gold + grape.gold, "kill gold is shared")
+	if not await _wait_until(func() -> bool:
+		return _count_def(_client_session, &"juice_lemon") == grape.child_count and _client_session.gold == _host_session.gold
+	, 2.0, "split and gold replicated"):
+		return false
+	var shot_id := _host_session.spawn_enemy(&"juice_lemon", 2, 0.55, 0.0)
+	_host_session.enemies[shot_id]["hp"] = 500.0
+	var host_id := _host_root.get_multiplayer().get_unique_id()
+	var near: Vector2 = _host_session.enemy_world_pos(shot_id)
+	_host_session.players[host_id]["pos"] = near + Vector2(36, 0)
+	_host_session.players[host_id]["shot_cd"] = 0.0
+	if not await _wait_until(func() -> bool:
+		return float(_host_session.enemies[shot_id]["hp"]) < 500.0 and _client_session.enemies.has(shot_id) and float(_client_session.enemies[shot_id]["hp"]) < 500.0
+	, 1.5, "player zapper damage replicated"):
+		return false
+	var valid := TdRules.placement_error(_host_session.layout, _host_session.lane_curves(), _host_session.towers, Vector2(160, 460), 20.0)
+	var blocked := TdRules.placement_error(_host_session.layout, _host_session.lane_curves(), _host_session.towers, Vector2(190, 100), 20.0)
+	_expect(valid == "", "machine gun pad is a legal build (%s)" % valid)
+	_expect(blocked != "", "barn is not a legal build")
+	var gold_now := _host_session.gold
+	_client_session.ask_build(&"machine_gun", Vector2(160, 460))
+	if not await _wait_until(func() -> bool:
+		return _host_session.towers.size() == 1 and _client_session.towers.size() == 1 and _host_session.gold == gold_now - 100 and _client_session.gold == _host_session.gold
+	, 2.0, "client build replicated"):
+		return false
+	var tid := int(_host_session.towers.keys()[0])
+	var spent := _host_session.gold
+	_client_session.ask_build(&"machine_gun", Vector2(190, 100))
+	await _seconds(0.35)
+	_expect(_host_session.towers.size() == 1 and _host_session.gold == spent, "invalid build spends nothing")
+	_host_session.ask_upgrade(tid)
+	var up_cost := TdRules.upgrade_cost(TdCatalog.tower(&"machine_gun"), 0)
+	if not await _wait_until(func() -> bool:
+		return int(_host_session.towers[tid]["rank"]) == 1 and int(_client_session.towers[tid]["rank"]) == 1 and _host_session.gold == spent - up_cost
+	, 2.0, "upgrade rank replicated"):
+		return false
+	var refund := TdRules.sell_refund(int(_host_session.towers[tid]["invested"]))
+	var before_sell := _host_session.gold
+	_client_session.ask_sell(tid)
+	if not await _wait_until(func() -> bool:
+		return _host_session.towers.is_empty() and _client_session.towers.is_empty() and _host_session.gold == before_sell + refund
+	, 2.0, "sell refund replicated"):
+		return false
+	_host_session.ask_priority(0, TdRules.PRIORITY_LAST)
+	_host_session.clear_field()
+	_host_session.ask_build(&"machine_gun", Vector2(160, 460))
+	tid = int(_host_session.towers.keys()[0])
+	_host_session.towers[tid]["priority"] = TdRules.PRIORITY_FIRST
+	for id in _host_session.players.keys():
+		_host_session.players[id]["shot_cd"] = 50.0
+	var clear_id := _host_session.spawn_enemy(&"juice_lemon", 0, 0.25, 0.0)
+	var block_id := _host_session.spawn_enemy(&"juice_lemon", 0, 0.42, 0.0)
+	_host_session.enemies[clear_id]["hp"] = 400.0
+	_host_session.enemies[block_id]["hp"] = 400.0
+	var origin: Vector2 = _host_session.towers[tid]["pos"]
+	var clear_pos := _host_session.enemy_world_pos(clear_id)
+	var block_pos := _host_session.enemy_world_pos(block_id)
+	_expect(TdRules.los_clear(_host_session.layout, origin, clear_pos), "near lane enemy is visible")
+	_expect(not TdRules.los_clear(_host_session.layout, origin, block_pos), "hay blocks the far lane enemy")
+	_host_session.towers[tid]["cd"] = 0.0
+	if not await _wait_until(func() -> bool:
+		return float(_host_session.enemies[clear_id]["hp"]) < 400.0 and is_equal_approx(float(_host_session.enemies[block_id]["hp"]), 400.0) and _client_session.enemies.has(clear_id) and float(_client_session.enemies[clear_id]["hp"]) < 400.0
+	, 1.5, "tower respects line of sight"):
+		return false
+	if not await _check_wallets():
+		return false
+	_host_session.clear_field()
+	_host_session.defeated = false
+	_host_session.core_hp = 6.0
+	for id in _host_session.players.keys():
+		var who := TdCatalog.character(_host_session.players[id]["char_id"])
+		_host_session.players[id]["hp"] = who.max_hp if who else 5.0
+	_host_session.spawn_enemy(&"farmer", 0, 0.92, 4000.0)
+	if not await _wait_until(func() -> bool:
+		return _host_session.defeated and _client_session.defeated and _host_session.core_hp <= 0.0 and is_equal_approx(_client_session.core_hp, _host_session.core_hp)
+	, 2.0, "core zero is a shared defeat"):
+		return false
+	return true
+
+
+func _check_wallets() -> bool:
+	_host_session.clear_field()
+	for id in _host_session.towers.keys():
+		_host_session.towers[id]["cd"] = 50.0
+	var killer := _host_root.get_multiplayer().get_unique_id()
+	var other := _client_root.get_multiplayer().get_unique_id()
+	var berry := _host_session.spawn_enemy(&"juice_strawberry", 2, 0.7, 0.0)
+	_host_session.enemies[berry]["hp"] = 1.0
+	_host_session.players[killer]["hp"] = 40.0
+	_host_session.players[killer]["pos"] = _host_session.enemy_world_pos(berry) + Vector2(40, 0)
+	_host_session.players[killer]["shot_cd"] = 0.0
+	var scrap_before := int(_host_session.players[killer]["scrap"])
+	var other_before := int(_host_session.players[other]["scrap"])
+	var gain := TdCatalog.balance().scrap_per_kill
+	if not await _wait_until(func() -> bool:
+		return int(_host_session.players[killer]["scrap"]) == scrap_before + gain and int(_client_session.players[killer]["scrap"]) == scrap_before + gain and int(_host_session.players[other]["scrap"]) == other_before
+	, 2.0, "killer scrap replicated, teammate scrap unchanged"):
+		return false
+	_host_session.clear_field()
+	_host_session.defeated = false
+	_host_session.core_hp = _host_session.core_max_hp
+	for id in _host_session.players.keys():
+		_host_session.players[id]["hp"] = 0.0
+	var pebble := TdCatalog.character(&"pebble")
+	var revive := pebble.max_hp * TdCatalog.balance().wipe_revive_hp_fraction
+	var left := _host_session.core_max_hp * (1.0 - TdCatalog.balance().wipe_core_fraction)
+	var points := _host_session.layout.spawn_points
+	if not await _wait_until(func() -> bool:
+		if not is_equal_approx(_host_session.core_hp, left) or not is_equal_approx(_client_session.core_hp, _host_session.core_hp):
+			return false
+		if _host_session.phase != TdSession.PHASE_PREP or _client_session.phase != TdSession.PHASE_PREP:
+			return false
+		for id in _host_session.players.keys():
+			if not is_equal_approx(float(_host_session.players[id]["hp"]), revive):
+				return false
+			if not _client_session.players.has(id) or not is_equal_approx(float(_client_session.players[id]["hp"]), revive):
+				return false
+			var slot := int(_host_session.players[id]["slot"])
+			if _host_session.players[id]["pos"].distance_to(points[slot]) > 1.0:
+				return false
+		return _host_session.wipe_count == _client_session.wipe_count and _host_session.wipe_count > 0
+	, 2.0, "prep revive and core chip replicated"):
+		return false
+	_host_session.clear_field()
+	_host_session.defeated = false
+	_host_session.core_hp = 4.0
+	for id in _host_session.players.keys():
+		_host_session.players[id]["hp"] = 0.0
+	if not await _wait_until(func() -> bool:
+		if not _host_session.defeated or not _client_session.defeated:
+			return false
+		for id in _host_session.players.keys():
+			if float(_host_session.players[id]["hp"]) > 0.0:
+				return false
+		return _host_session.core_hp <= 0.0 and is_equal_approx(_client_session.core_hp, _host_session.core_hp)
+	, 2.0, "a wipe that finishes the core is a defeat"):
+		return false
+	return true
+
+
+func _count_def(session: TdSession, id: StringName) -> int:
+	var n := 0
+	for eid in session.enemies.keys():
+		if session.enemies[eid]["def_id"] == id:
+			n += 1
+	return n
 
 
 func _check_menu() -> void:

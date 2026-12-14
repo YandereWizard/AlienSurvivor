@@ -128,6 +128,21 @@ static func tower(id: StringName) -> TdTowerDef:
 	return null
 
 
+static func tower_index(id: StringName) -> int:
+	var all := towers()
+	for i in all.size():
+		if all[i].id == id:
+			return i
+	return -1
+
+
+static func tower_by_index(index: int) -> TdTowerDef:
+	var all := towers()
+	if index < 0 or index >= all.size():
+		return null
+	return all[index]
+
+
 static func wave() -> TdWaveDef:
 	if _wave == null:
 		_wave = load(WAVE_PATH) as TdWaveDef

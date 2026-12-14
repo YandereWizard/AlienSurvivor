@@ -152,6 +152,10 @@ func _parse_args() -> void:
 			_shot_lobby = arg.trim_prefix("--td-shot-lobby=")
 		elif arg.begins_with("--td-report="):
 			TdNet.report_path = arg.trim_prefix("--td-report=")
+		elif arg == "--td-build":
+			TdNet.build_demo = true
+		elif arg.begins_with("--td-gallery="):
+			TdNet.gallery_dir = arg.trim_prefix("--td-gallery=")
 		i += 1
 
 
