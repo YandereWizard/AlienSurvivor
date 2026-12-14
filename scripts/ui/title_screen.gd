@@ -487,14 +487,14 @@ func _build_skin_picker() -> void:
 	root.add_child(holder)
 	var vp := SubViewport.new()
 	vp.name = "View"
-	vp.size = Vector2i(192, 200)
+	vp.size = Vector2i(192, 208)
 	vp.transparent_bg = true
 	vp.disable_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	holder.add_child(vp)
 	var actor := Node2D.new()
 	actor.name = "Actor"
-	actor.position = Vector2(96, 188)
+	actor.position = Vector2(96, 196)
 	vp.add_child(actor)
 	var body := AnimatedSprite2D.new()
 	body.name = "Body"

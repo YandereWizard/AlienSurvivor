@@ -131,7 +131,7 @@ func _announce_ready() -> void:
 	if _announced or multiplayer.is_server():
 		return
 	_announced = true
-	TdNet.submit_skin.rpc_id(1, String(TdNet.local_skin()))
+	submit_skin.rpc_id(1, String(TdNet.local_skin()))
 	announce_ready.rpc_id(1)
 
 
@@ -927,6 +927,13 @@ func _unpack_snapshot(blob: PackedByteArray) -> void:
 		announce_left = buf.get_float()
 	if buf.get_available_bytes() >= 1:
 		announce_kind = int(buf.get_u8())
+
+
+@rpc("any_peer", "reliable")
+func submit_skin(id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	TdNet.note_skin(multiplayer.get_remote_sender_id(), id)
 
 
 @rpc("any_peer", "reliable")

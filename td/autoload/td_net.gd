@@ -78,11 +78,7 @@ func skin_for(peer: int) -> StringName:
 	return &"pebble"
 
 
-@rpc("any_peer", "reliable")
-func submit_skin(id: String) -> void:
-	if not multiplayer.is_server():
-		return
-	var sender := multiplayer.get_remote_sender_id()
+func note_skin(sender: int, id: String) -> void:
 	if sender <= 0:
 		return
 	skin_picks[sender] = String(SkinCatalog.normalize(id))

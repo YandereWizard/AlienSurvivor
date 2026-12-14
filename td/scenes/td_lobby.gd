@@ -388,7 +388,7 @@ func _on_joined() -> void:
 	_address_label.visible = false
 	_layout_columns()
 	pick_weapon.rpc_id(1, _chosen_weapon())
-	TdNet.submit_skin.rpc_id(1, _chosen_skin())
+	submit_skin.rpc_id(1, _chosen_skin())
 
 
 func _on_failed() -> void:
@@ -469,6 +469,13 @@ func _weapon_label(id: StringName) -> String:
 func _tint_weapons() -> void:
 	for button in _weapon_buttons:
 		_paint_choice(button, String(button.get_meta("weapon_id", "")) == _weapon)
+
+
+@rpc("any_peer", "reliable")
+func submit_skin(id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	TdNet.note_skin(multiplayer.get_remote_sender_id(), id)
 
 
 @rpc("any_peer", "reliable")
