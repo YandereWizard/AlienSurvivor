@@ -64,10 +64,19 @@ func _paint_grass(size: Vector2) -> void:
 	var tex := load(GRASS) as Texture2D
 	if tex == null:
 		return
-	var x := 0.0
-	while x < size.x:
-		var y := 0.0
-		while y < size.y:
+	# The camera letterboxes the map, and a tile can hang past world_size.
+	# Cover that overscan on every side so the wash has no raw edge.
+	var area := Rect2(Vector2.ZERO, size).grow(400.0)
+	var tw := float(tex.get_width())
+	var th := float(tex.get_height())
+	var x0 := floorf(area.position.x / tw) * tw
+	var y0 := floorf(area.position.y / th) * th
+	var x1 := ceilf(area.end.x / tw) * tw
+	var y1 := ceilf(area.end.y / th) * th
+	var x := x0
+	while x < x1 - 0.5:
+		var y := y0
+		while y < y1 - 0.5:
 			var spr := Sprite2D.new()
 			spr.texture = tex
 			spr.centered = false
@@ -76,14 +85,15 @@ func _paint_grass(size: Vector2) -> void:
 			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			spr.modulate = Color(1.05, 1.07, 1.02)
 			add_child(spr)
-			y += tex.get_height()
-		x += tex.get_width()
-	# One smooth field, sampled per pixel. A per-tile tint left vertical steps.
+			y += th
+		x += tw
+	var covered := Rect2(x0, y0, x1 - x0, y1 - y0)
 	var wash := Sprite2D.new()
-	var img := _grass_wash_image(size)
+	var img := _grass_wash_image(covered)
 	wash.texture = ImageTexture.create_from_image(img)
 	wash.centered = false
-	wash.scale = Vector2(size.x / float(img.get_width()), size.y / float(img.get_height()))
+	wash.position = covered.position
+	wash.scale = Vector2(covered.size.x / float(img.get_width()), covered.size.y / float(img.get_height()))
 	wash.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	wash.z_index = -39
 	var mat := CanvasItemMaterial.new()
@@ -92,15 +102,15 @@ func _paint_grass(size: Vector2) -> void:
 	add_child(wash)
 
 
-## Low-frequency value noise, blurred by drawing it small and filtering linear.
-func _grass_wash_image(size: Vector2) -> Image:
-	var w := 320
-	var h := maxi(int(round(float(w) * size.y / maxf(size.x, 1.0))), 8)
+## Low-frequency value noise over the whole covered rect, filtered linear.
+func _grass_wash_image(rect: Rect2) -> Image:
+	var w := maxi(int(rect.size.x / 4.0), 8)
+	var h := maxi(int(rect.size.y / 4.0), 8)
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	for py in h:
 		for px in w:
-			var wx := (float(px) + 0.5) / float(w) * size.x
-			var wy := (float(py) + 0.5) / float(h) * size.y
+			var wx := rect.position.x + (float(px) + 0.5) / float(w) * rect.size.x
+			var wy := rect.position.y + (float(py) + 0.5) / float(h) * rect.size.y
 			var rx := wx * 0.86 + wy * 0.50
 			var ry := wy * 0.86 - wx * 0.50
 			var n := _value_noise(rx, ry, 340.0) * 0.62 + _value_noise(rx + 90.0, ry - 40.0, 150.0) * 0.38
