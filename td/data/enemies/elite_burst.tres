@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="TdEnemyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_enemy_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"elite_burst"
+display_name = "Burst Crown"
+max_hp = 150.0
+speed = 92.0
+core_damage = 10.0
+gold = 22
+xp = 12
+touch_dps = 10.0
+elite = true
+ability = &"burst"
+ability_a = 2.25
+ability_b = 1.35
+ability_c = 3.6
+frames_folder = "res://art/characters/td_burst"
+frame_stem = "run"
+frame_count = 6
+frame_fps = 10.0
+canvas = Vector2(168, 184)
+anchor = Vector2(84, 175)
+art_scale = 1.02
+child_count = 0

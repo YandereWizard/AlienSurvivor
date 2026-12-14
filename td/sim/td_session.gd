@@ -47,6 +47,12 @@ var zones: Array[Dictionary] = []
 var team_xp: int = 0
 var spawned: bool = false
 var match_time: float = 0.0
+var run_seed: int = 0
+var prep_left: float = 0.0
+var lock_left: float = 0.0
+var telegraph_left: float = 0.0
+var announce_left: float = 0.0
+var announce_kind: int = 0
 var run := TdRun.new()
 var reward_open: bool = false
 var reward_step: int = REWARD_TEAM
@@ -57,6 +63,8 @@ var reward_votes: Dictionary = {}
 var reward_picks: Dictionary = {}
 var reward_winner: String = ""
 
+const PREP_WAIT := 5.0
+
 var _curves: Array[Curve2D] = []
 var _ready_peers: Dictionary = {}
 var _spawn_wait: float = 0.0
@@ -66,6 +74,8 @@ var _spawn_queue: Array[Dictionary] = []
 var _snap_acc: float = 0.0
 var _announced: bool = false
 var _march: TdWaveDef
+var _wave_committed: bool = false
+var _in_prep: bool = false
 var _reward_seq: int = 0
 var _reward_applied: int = -1
 var _team_resolved: bool = false
@@ -100,6 +110,9 @@ func setup(field: Node2D) -> void:
 	if not multiplayer.server_disconnected.is_connected(_on_server_lost):
 		multiplayer.server_disconnected.connect(_on_server_lost)
 	if multiplayer.is_server():
+		run_seed = randi() % 1000000000
+		if run_seed == 0:
+			run_seed = 1
 		_ready_peers[multiplayer.get_unique_id()] = true
 		_arm_wave()
 	else:
@@ -134,7 +147,7 @@ func _physics_process(delta: float) -> void:
 		_drain_spawns()
 		_sim_enemies(delta)
 		TdCombat.tick(self, delta)
-		_update_phase()
+		_update_phase(delta)
 	var hz := balance.snapshot_hz if balance else 20.0
 	_snap_acc += delta
 	if _snap_acc >= 1.0 / maxf(hz, 1.0):
@@ -178,33 +191,84 @@ func _arm_wave() -> void:
 	if _march == null:
 		_march = TdCatalog.wave_for(layout)
 	if _march == null:
+		_wave_committed = false
 		return
-	for entry in _march.entries:
-		if entry == null or int(entry.wave) != wave_index:
-			continue
-		for i in entry.count:
-			_spawn_queue.append({
-				"t": entry.delay + float(i) * entry.spacing,
-				"enemy_id": entry.enemy_id,
-				"path": entry.path_index,
-			})
+	var lanes := _curves.size()
+	if _march.seeded and wave_index > 0 and lanes > 0:
+		for job in TdWaveRoll.compose(_march, run_seed, wave_index, lanes):
+			var count := int(job["count"])
+			for i in count:
+				_spawn_queue.append({
+					"t": float(job["delay"]) + float(i) * float(job["spacing"]),
+					"enemy_id": job["enemy_id"],
+					"path": int(job["path"]),
+				})
+	if _spawn_queue.is_empty():
+		for entry in _march.entries:
+			if entry == null or int(entry.wave) != wave_index:
+				continue
+			for i in entry.count:
+				_spawn_queue.append({
+					"t": entry.delay + float(i) * entry.spacing,
+					"enemy_id": entry.enemy_id,
+					"path": entry.path_index,
+				})
 	_spawn_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["t"]) < float(b["t"])
 	)
+	_wave_committed = not _spawn_queue.is_empty()
 	_wave_spawned = 0
 	_wave_released = false
+	if wave_index <= 0 or _spawn_queue.is_empty():
+		return
+	if _march.boss_wave >= 0 and wave_index == _march.boss_wave:
+		announce_kind = 8
+		announce_left = 2.4
+	else:
+		announce_kind = 7
+		announce_left = 1.6
 
 
-func _update_phase() -> void:
+func wave_count() -> int:
+	return _wave_total(_march)
+
+
+func _update_phase(delta: float) -> void:
 	if reward_open:
 		phase = PHASE_REWARD
 		return
 	var fighting := not _spawn_queue.is_empty() or not enemies.is_empty()
-	phase = PHASE_COMBAT if fighting else PHASE_PREP
-	if phase == PHASE_PREP:
+	if not fighting:
+		phase = PHASE_PREP
 		_maybe_wipe()
 		if not defeated:
 			_maybe_victory()
+		if defeated or reward_open or not _wave_committed:
+			prep_left = 0.0
+			_in_prep = false
+			return
+		if not _in_prep:
+			_in_prep = true
+			prep_left = PREP_WAIT
+		prep_left = maxf(prep_left - delta, 0.0)
+		if prep_left > 0.0:
+			return
+		_in_prep = false
+		_wave_committed = false
+		if wave_index + 1 >= _wave_total(_march):
+			if announce_kind != 5:
+				announce_kind = 6
+				announce_left = 3.2
+			_maybe_victory()
+			return
+		wave_index += 1
+		match_time = 0.0
+		phase = PHASE_COMBAT
+		_arm_wave()
+		return
+	phase = PHASE_COMBAT
+	_in_prep = false
+	prep_left = 0.0
 
 
 func _all_downed() -> bool:
@@ -335,7 +399,12 @@ func _sim_enemies(delta: float) -> void:
 			mul = 0.0
 		elif float(st.get("slow_until", 0.0)) > match_time:
 			mul = float(st.get("slow_mul", 1.0))
-		st["progress"] = float(st["progress"]) + float(st["speed"]) * mul * delta / length
+		var spd := float(st["speed"])
+		if float(st.get("burst_until", 0.0)) > match_time:
+			spd *= maxf(float(st.get("burst_mul", 1.0)), 1.0)
+		if float(st.get("boost_until", 0.0)) > match_time:
+			spd *= maxf(float(st.get("boost_mul", 1.0)), 1.0)
+		st["progress"] = float(st["progress"]) + spd * mul * delta / length
 		var spread := float(st.get("spread", 0.0))
 		if absf(spread) > 0.15:
 			var rate := 90.0
@@ -360,6 +429,7 @@ func spawn_enemy(def_id: StringName, path_index: int, progress: float, speed_ove
 	var id := _next_enemy
 	_next_enemy += 1
 	var speed := data.speed if speed_override < 0.0 else speed_override
+	var shield := data.ability_a if data.ability == &"shield" else 0.0
 	enemies[id] = {
 		"path": path_index,
 		"progress": clampf(progress, 0.0, 0.98),
@@ -371,12 +441,31 @@ func spawn_enemy(def_id: StringName, path_index: int, progress: float, speed_ove
 		"slow_until": 0.0,
 		"burn_dps": 0.0,
 		"burn_until": 0.0,
+		"shield": shield,
+		"shield_delay": 0.0,
+		"burst_until": 0.0,
+		"burst_cd": data.ability_c * 0.45 if data.ability == &"burst" else 0.0,
+		"burst_mul": data.ability_a if data.ability == &"burst" else 1.0,
+		"boost_until": 0.0,
+		"boost_mul": 1.0,
+		"phase": 0,
+		"pulse_cd": 2.6 if data.ability == &"boss" else 0.0,
 	}
+	# The entrance banner waits until the crown is under the HUD. See TdElites.
 	return id
 
 
 func lane_curves() -> Array[Curve2D]:
 	return _curves
+
+
+## World y a crown must clear so the whole sprite sits under the top HUD bar.
+func hud_floor_y() -> float:
+	var screen := get_viewport().get_visible_rect().size
+	if screen.y < 32.0:
+		screen = Vector2(1280, 720)
+	var world := layout.world_size if layout else Vector2(1280, 720)
+	return TdRules.hud_floor_y(world, screen)
 
 
 func enemy_world_pos(id: int) -> Vector2:
@@ -402,6 +491,14 @@ func clear_field() -> void:
 	impacts.clear()
 	fx.clear()
 	zones.clear()
+	_wave_committed = false
+	_in_prep = false
+	prep_left = 0.0
+	lock_left = 0.0
+	telegraph_left = 0.0
+	announce_left = 0.0
+	announce_kind = 0
+	TdElites.drop()
 	_wave_spawned = 0
 	_wave_released = false
 
@@ -413,6 +510,8 @@ func kill_enemy(id: int, killer: int = 0) -> void:
 	var data := TdCatalog.enemy(st["def_id"])
 	var at := enemy_world_pos(id)
 	enemies.erase(id)
+	if data and data.ability == &"boss":
+		TdElites.on_boss_down(self)
 	if data:
 		gold += int(data.gold)
 		if killer > 0 and players.has(killer):
@@ -433,8 +532,15 @@ func kill_enemy(id: int, killer: int = 0) -> void:
 				var child := TdCatalog.enemy(data.child_id)
 				child_speed = (child.speed if child else 70.0) * 0.55
 			for i in n:
-				var offset := (float(i) - (float(n) - 1.0) * 0.5) * gap
-				var born := spawn_enemy(data.child_id, int(st["path"]), float(st["progress"]), child_speed, offset)
+				# Elite splits and boss minions stay on the curve. Juice
+				# children still step sideways, then walk back onto the lane.
+				var born := -1
+				if data.ability == &"split":
+					var along := maxf(float(st["progress"]) - float(i) * 0.04, 0.0)
+					born = spawn_enemy(data.child_id, int(st["path"]), along, child_speed, 0.0)
+				else:
+					var offset := (float(i) - (float(n) - 1.0) * 0.5) * gap
+					born = spawn_enemy(data.child_id, int(st["path"]), float(st["progress"]), child_speed, offset)
 				if bool(st.get("cinder", false)) and born >= 0:
 					TdFight.burn(self, born, 12.0, 1.6, {"cinder": true}, false)
 	impacts.append({
@@ -565,6 +671,14 @@ func _pack_snapshot() -> PackedByteArray:
 		if float(st.get("stun_until", 0.0)) > match_time:
 			flags |= 8
 		buf.put_u8(flags)
+		buf.put_float(float(st.get("shield", 0.0)))
+		var tags := 0
+		if float(st.get("burst_until", 0.0)) > match_time:
+			tags |= 1
+		if float(st.get("boost_until", 0.0)) > match_time:
+			tags |= 2
+		tags |= (int(st.get("phase", 0)) & 3) << 2
+		buf.put_u8(tags)
 	buf.put_32(gold)
 	buf.put_u8(phase)
 	buf.put_u8(wipe_count)
@@ -620,6 +734,12 @@ func _pack_snapshot() -> PackedByteArray:
 	var blob := var_to_bytes(_reward_packet())
 	buf.put_u32(blob.size())
 	buf.put_data(blob)
+	buf.put_u32(maxi(run_seed, 0))
+	buf.put_float(prep_left)
+	buf.put_float(lock_left)
+	buf.put_float(telegraph_left)
+	buf.put_float(announce_left)
+	buf.put_u8(mini(announce_kind, 255))
 	return buf.data_array
 
 
@@ -670,6 +790,8 @@ func _unpack_snapshot(blob: PackedByteArray) -> void:
 		var hp := buf.get_float()
 		var spread := buf.get_float()
 		var flags := int(buf.get_u8())
+		var shield := buf.get_float()
+		var tags := int(buf.get_u8())
 		next[id] = {
 			"path": path_index,
 			"progress": progress,
@@ -681,6 +803,10 @@ func _unpack_snapshot(blob: PackedByteArray) -> void:
 			"burning": (flags & 2) != 0,
 			"frozen": (flags & 4) != 0,
 			"stunned": (flags & 8) != 0,
+			"shield": shield,
+			"bursting": (tags & 1) != 0,
+			"boosted": (tags & 2) != 0,
+			"phase": (tags >> 2) & 3,
 		}
 	enemies = next
 	if buf.get_available_bytes() < 4:
@@ -767,12 +893,23 @@ func _unpack_snapshot(blob: PackedByteArray) -> void:
 		wave_index = int(buf.get_u8())
 	if buf.get_available_bytes() >= 4:
 		var blob_n := int(buf.get_u32())
-		if blob_n > 0 and buf.get_available_bytes() >= blob_n:
+		if blob_n > 0:
+			if buf.get_available_bytes() < blob_n:
+				return
 			var got: Array = buf.get_data(blob_n)
 			if int(got[0]) == OK:
 				var pkt: Variant = bytes_to_var(got[1])
 				if pkt is Dictionary:
 					_apply_reward_packet(pkt)
+	if buf.get_available_bytes() >= 4:
+		run_seed = int(buf.get_u32())
+	if buf.get_available_bytes() >= 16:
+		prep_left = buf.get_float()
+		lock_left = buf.get_float()
+		telegraph_left = buf.get_float()
+		announce_left = buf.get_float()
+	if buf.get_available_bytes() >= 1:
+		announce_kind = int(buf.get_u8())
 
 
 @rpc("any_peer", "reliable")
@@ -899,6 +1036,31 @@ func ask_ability() -> void:
 		request_ability.rpc_id(1)
 
 
+func ask_spawn_boss() -> void:
+	if reward_open:
+		return
+	if layout == null or not layout.wave_skip:
+		return
+	if not peer_connected(self):
+		return
+	if multiplayer.is_server():
+		_spawn_debug_boss()
+	else:
+		request_boss.rpc_id(1)
+
+
+func _spawn_debug_boss() -> void:
+	if _march == null:
+		_march = TdCatalog.wave_for(layout)
+	var boss_id: StringName = _march.boss_id if _march else &""
+	if boss_id == &"":
+		boss_id = &"king_cluster"
+	clear_field()
+	if _march.boss_wave >= 0:
+		wave_index = _march.boss_wave
+	spawn_enemy(boss_id, 0, 0.16, -1.0)
+
+
 func ask_next_wave() -> void:
 	if reward_open:
 		return
@@ -926,6 +1088,8 @@ func _advance_wave() -> void:
 
 
 func _wave_total(march: TdWaveDef) -> int:
+	if march != null and march.wave_count > 0:
+		return march.wave_count
 	if march == null or march.entries.is_empty():
 		return 1
 	var top := 0
@@ -1044,6 +1208,15 @@ func request_weapon(path_index: int) -> void:
 	if not multiplayer.is_server():
 		return
 	_accept_weapon(multiplayer.get_remote_sender_id(), path_index)
+
+
+@rpc("any_peer", "reliable")
+func request_boss() -> void:
+	if not multiplayer.is_server():
+		return
+	if reward_open or layout == null or not layout.wave_skip:
+		return
+	_spawn_debug_boss()
 
 
 @rpc("any_peer", "reliable")

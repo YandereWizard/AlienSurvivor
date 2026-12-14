@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="TdEnemyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_enemy_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"elite_shield"
+display_name = "Shield Crown"
+max_hp = 240.0
+speed = 60.0
+core_damage = 14.0
+gold = 24
+xp = 14
+touch_dps = 10.0
+armor = 0.1
+elite = true
+ability = &"shield"
+ability_a = 96.0
+ability_b = 28.0
+ability_c = 2.4
+frames_folder = "res://art/characters/td_shield"
+frame_stem = "run"
+frame_count = 6
+frame_fps = 10.0
+canvas = Vector2(160, 184)
+anchor = Vector2(80, 175)
+art_scale = 1.02
+child_count = 0

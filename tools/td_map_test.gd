@@ -83,6 +83,24 @@ func _run() -> void:
 	for id in _host_session.enemies.keys():
 		_expect(int(_host_session.enemies[id]["path"]) == 0, "the next wave still uses the one lane")
 	_expect(_host_session.gold == gold_before, "skipping a wave does not reset gold")
+	var boss_gold := _host_session.gold
+	_host_session.ask_spawn_boss()
+	if not await _wait_until(func() -> bool:
+		return _count_def(_host_session, &"king_cluster") == 1 and _count_def(_client_session, &"king_cluster") == 1
+	, 1.6, "B spawns the boss on both peers"):
+		_finish()
+		return
+	for id in _host_session.enemies.keys():
+		_expect(int(_host_session.enemies[id]["path"]) == 0, "debug boss stays on the one lane")
+	_expect(_host_session.gold == boss_gold, "debug boss does not change gold")
+	var boss_id := _boss_id(_host_session)
+	var boss_hp := float(_host_session.enemies[boss_id]["hp"])
+	TdCombat.hurt(_host_session, boss_id, 120.0, 0, 0, {"role": "splash"})
+	if not await _wait_until(func() -> bool:
+		return _client_session.enemies.has(boss_id) and float(_client_session.enemies[boss_id]["hp"]) < boss_hp - 40.0 and absf(float(_client_session.enemies[boss_id]["hp"]) - float(_host_session.enemies[boss_id]["hp"])) < 2.0
+	, 1.5, "boss hp stays in sync"):
+		_finish()
+		return
 	_finish()
 
 
@@ -113,6 +131,21 @@ func _lane_count(root: Node) -> int:
 		if str(child.name).begins_with("Lane"):
 			n += 1
 	return n
+
+
+func _count_def(session: TdSession, id: StringName) -> int:
+	var n := 0
+	for eid in session.enemies.keys():
+		if session.enemies[eid]["def_id"] == id:
+			n += 1
+	return n
+
+
+func _boss_id(session: TdSession) -> int:
+	for eid in session.enemies.keys():
+		if session.enemies[eid]["def_id"] == &"king_cluster":
+			return int(eid)
+	return -1
 
 
 func _first_enemy() -> int:

@@ -30,6 +30,10 @@ var _built_demo: bool = false
 var _build_shot_t: float = 0.0
 var _lane_arranged: bool = false
 var _lane_hold: float = 0.0
+var _boss_name: Label
+var _boss_track: ColorRect
+var _boss_fill: ColorRect
+var _boss_note: Label
 
 
 func _ready() -> void:
@@ -143,6 +147,29 @@ func _build_hud() -> void:
 	_role_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint_label = _label(hud, Vector2(16, 680), 1000, "WASD / stick  ·  F or RB ability  ·  Esc pauses everyone")
 	_hint_label.add_theme_color_override("font_color", Color("AFCEDB"))
+	_boss_name = _label(hud, Vector2(300, 2), 680, "")
+	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_name.add_theme_font_size_override("font_size", 18)
+	_boss_name.add_theme_color_override("font_color", Color("F3C75E"))
+	_boss_name.visible = false
+	_boss_track = ColorRect.new()
+	_boss_track.position = Vector2(390, 26)
+	_boss_track.size = Vector2(500, 16)
+	_boss_track.color = Color("1A2636")
+	_boss_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_track.visible = false
+	hud.add_child(_boss_track)
+	_boss_fill = ColorRect.new()
+	_boss_fill.position = Vector2(392, 28)
+	_boss_fill.size = Vector2(496, 12)
+	_boss_fill.color = Color("8879C4")
+	_boss_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_fill.visible = false
+	hud.add_child(_boss_fill)
+	_boss_note = _label(hud, Vector2(300, 44), 680, "")
+	_boss_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_note.add_theme_font_size_override("font_size", 16)
+	_boss_note.visible = false
 	_defeat_label = _label(hud, Vector2(360, 80), 560, "")
 	_defeat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_defeat_label.add_theme_font_size_override("font_size", 28)
@@ -292,10 +319,12 @@ func _refresh_hud() -> void:
 		role = "HOST" if multiplayer.is_server() else "CLIENT"
 		if session.phase == TdSession.PHASE_PREP and not session.defeated:
 			phase_name = "   ·   PREP"
-	var wave_name := ""
-	if session.layout and session.layout.wave_skip:
-		wave_name = "   ·   WAVE %d" % (session.wave_index + 1)
-	_role_label.text = "%s   ·   %d players%s%s" % [role, session.players.size(), wave_name, phase_name]
+	var total := session.wave_count()
+	var wave_name := "   ·   WAVE %d/%d" % [session.wave_index + 1, total]
+	var headcount := session.players.size()
+	var people := "1 player" if headcount == 1 else "%d players" % headcount
+	_role_label.text = "%s   ·   %s%s%s" % [role, people, wave_name, phase_name]
+	_refresh_boss()
 	_hint_label.text = _hint_text()
 	if session.layout and session.layout.wave_skip:
 		_hint_label.add_theme_font_size_override("font_size", 15)
@@ -314,13 +343,64 @@ func _refresh_hud() -> void:
 
 func _hint_text() -> String:
 	if session.layout and session.layout.wave_skip:
-		return "TEST MAP  ·  N next wave  ·  R rewards  ·  gold and scrap topped up  ·  WASD / stick  ·  F ability  ·  Esc pauses"
+		return "TEST MAP  ·  N next wave  ·  R rewards  ·  B boss  ·  gold and scrap topped up  ·  WASD / stick  ·  F ability  ·  Esc pauses"
 	return "WASD / stick  ·  F or RB ability  ·  Esc pauses everyone"
+
+
+func _refresh_boss() -> void:
+	var found := false
+	var ratio := 1.0
+	var title := ""
+	var phase := 1
+	for id in session.enemies.keys():
+		var data := TdCatalog.enemy(session.enemies[id]["def_id"])
+		if data == null or data.ability != &"boss":
+			continue
+		found = true
+		var hp := float(session.enemies[id].get("hp", data.max_hp))
+		ratio = clampf(hp / maxf(data.max_hp, 1.0), 0.0, 1.0)
+		phase = int(session.enemies[id].get("phase", 0)) + 1
+		title = "%s   ·   PHASE %d" % [data.display_name.to_upper(), phase]
+		break
+	_boss_name.visible = found
+	_boss_track.visible = found
+	_boss_fill.visible = found
+	_boss_note.visible = found
+	_scrap_label.visible = not found
+	# Keep the banner in the bottom letterbox so it does not cover the crown.
+	_banner_label.position.y = 654.0 if found else 40.0
+	_hint_label.position.y = 690.0 if found else 680.0
+	_core_label.size.x = 270.0 if found else 420.0
+	_boss_name.position = Vector2(340, 0)
+	_boss_name.size.x = 400.0
+	_boss_note.position = Vector2(390, 44)
+	_boss_note.size.x = 500.0
+	_role_label.position = Vector2(760, 2) if found else Vector2(420, 12)
+	_role_label.size.x = 240.0 if found else 560.0
+	_role_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if not found:
+		return
+	_boss_name.text = title
+	_boss_fill.size.x = 496.0 * ratio
+	_boss_fill.color = Color("EF765E") if ratio < 0.35 else Color("8879C4")
+	if session.telegraph_left > 0.05:
+		_boss_note.text = "PULSE  ·  TOWERS LOCK IN %.1f" % session.telegraph_left
+		_boss_note.add_theme_color_override("font_color", Color("EF765E"))
+	elif session.lock_left > 0.05:
+		_boss_note.text = "TOWERS LOCKED"
+		_boss_note.add_theme_color_override("font_color", Color("EF765E"))
+	else:
+		_boss_note.text = "SHELL  ·  CANNONS AND TESLA"
+		_boss_note.add_theme_color_override("font_color", Color("F4E8D1"))
 
 
 func _banner_text() -> String:
 	if session.defeated:
 		return ""
+	if session.announce_left > 0.15:
+		var line := _announce_line()
+		if line != "":
+			return line
 	if _wipe_left > 0.0:
 		return "Everyone was down. Back up at 40% health. The core lost 10%."
 	var standing := false
@@ -331,6 +411,24 @@ func _banner_text() -> String:
 	if not standing and session.players.size() > 0 and session.phase == TdSession.PHASE_COMBAT:
 		return "Everyone is down. You get back up at the next prep."
 	return ""
+
+
+func _announce_line() -> String:
+	match session.announce_kind:
+		1:
+			return "KING CLUSTER IS ON THE LANE"
+		2:
+			return "PHASE CHANGE  ·  MINIONS"
+		5:
+			return "KING CLUSTER DOWN"
+		6:
+			return "LANE CLEAR"
+		7:
+			return "WAVE %d" % (session.wave_index + 1)
+		8:
+			return "BOSS WAVE"
+		_:
+			return ""
 
 
 func _slot_of(peer_id: int) -> int:
@@ -386,6 +484,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("td_next_wave"):
 		if not session.defeated:
 			session.ask_next_wave()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("td_spawn_boss"):
+		if not session.defeated:
+			session.ask_spawn_boss()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("td_ability"):

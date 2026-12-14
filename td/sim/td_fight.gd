@@ -12,12 +12,14 @@ const LIFELINE_RADIUS := 192.0
 
 
 static func tick(session: TdSession, delta: float) -> void:
+	TdElites.tick(session, delta)
 	_zones(session, delta)
 	_burns(session, delta)
 	_players(session, delta)
 	_towers(session, delta)
 	_revives(session, delta)
 	_touch(session, delta)
+	TdElites.flush(session)
 
 
 static func try_cast(session: TdSession, peer: int) -> bool:
@@ -436,6 +438,8 @@ static func _touch(session: TdSession, delta: float) -> void:
 
 
 static func _towers(session: TdSession, delta: float) -> void:
+	if session.lock_left > 0.0:
+		return
 	for id in session.towers.keys():
 		var tower: Dictionary = session.towers[id]
 		var data := TdCatalog.tower(tower["def_id"])
@@ -965,14 +969,21 @@ static func _burns(session: TdSession, delta: float) -> void:
 			st["burn_time"] = float(st.get("burn_time", 0.0)) + delta
 			scale = 1.0 + float(st["burn_time"]) * 0.55
 		var tick_dmg := float(st.get("burn_dps", 0.0)) * scale * delta
-		st["hp"] = float(st["hp"]) - tick_dmg
 		var tid := int(st.get("burn_tower", 0))
-		if tid > 0 and tick_dmg > 0.0:
+		var role := ""
+		if tid > 0 and session.towers.has(tid):
+			var tower_data := TdCatalog.tower(session.towers[tid]["def_id"])
+			if tower_data:
+				role = String(tower_data.role)
+		var dealt := TdElites.mitigate(session, int(id), tick_dmg, {"role": role}, tid)
+		st["hp"] = float(st["hp"]) - dealt
+		TdElites.note(session, int(id))
+		if tid > 0 and dealt > 0.0:
 			var per := 1.0
 			if session.balance:
 				per = session.balance.tower_xp_per_damage
 			var at: Vector2 = session.towers[tid]["pos"] if session.towers.has(tid) else Vector2.ZERO
-			session.grant_tower_xp(tid, tick_dmg * per * xp_mul_at(session, at))
+			session.grant_tower_xp(tid, dealt * per * xp_mul_at(session, at))
 		if float(st["hp"]) <= 0.0:
 			doomed.append(int(id))
 	for id in doomed:

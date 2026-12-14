@@ -178,6 +178,8 @@ func _check_combat() -> bool:
 		return false
 	if not await _check_wallets():
 		return false
+	if not await _check_elites():
+		return false
 	_host_session.clear_field()
 	_host_session.defeated = false
 	_host_session.core_hp = 6.0
@@ -395,6 +397,95 @@ func _check_wallets() -> bool:
 				return false
 		return _host_session.core_hp <= 0.0 and is_equal_approx(_client_session.core_hp, _host_session.core_hp)
 	, 2.0, "a wipe that finishes the core is a defeat"):
+		return false
+	return true
+
+
+func _check_elites() -> bool:
+	# The wallet check ends on a core wipe. Elites need a live host sim.
+	_host_session.defeated = false
+	_host_session.core_hp = _host_session.core_max_hp
+	for pid in _host_session.players.keys():
+		var who := TdCatalog.character(_host_session.players[pid]["char_id"])
+		_host_session.players[pid]["hp"] = who.max_hp if who else 100.0
+	_expect(_host_session.run_seed != 0 and _host_session.run_seed == _client_session.run_seed, "run seed matches (%d / %d)" % [_host_session.run_seed, _client_session.run_seed])
+	var before_n := _host_session.enemies.size()
+	_host_session.ask_spawn_boss()
+	_expect(_host_session.enemies.size() == before_n, "farm ignores the boss key")
+	var tower_ids: Array = _host_session.towers.keys()
+	for tid in tower_ids:
+		_host_session._accept_sell(int(tid))
+	_host_session.clear_field()
+	for pid in _host_session.players.keys():
+		_host_session.players[pid]["pos"] = Vector2(1100, 640)
+		_host_session.players[pid]["shot_cd"] = 80.0
+	var shield_def := TdCatalog.enemy(&"elite_shield")
+	var sid := _host_session.spawn_enemy(&"elite_shield", 0, 0.3, 0.0)
+	_host_session.enemies[sid]["pin"] = Vector2(80, 90)
+	var shield0 := float(_host_session.enemies[sid]["shield"])
+	_expect(shield0 >= shield_def.ability_a - 0.1, "shield elite starts with a full shield")
+	TdCombat.hurt(_host_session, sid, 30.0)
+	var shield1 := float(_host_session.enemies[sid]["shield"])
+	_expect(shield1 < shield0 - 15.0, "shield absorbs the hit (%.1f -> %.1f)" % [shield0, shield1])
+	_expect(is_equal_approx(float(_host_session.enemies[sid]["hp"]), shield_def.max_hp), "hp stays full while the shield holds")
+	if not await _wait_until(func() -> bool:
+		return _client_session.enemies.has(sid) and float(_client_session.enemies[sid]["shield"]) < shield0 - 10.0 and is_equal_approx(float(_client_session.enemies[sid]["hp"]), shield_def.max_hp)
+	, 1.5, "shield hp replicated"):
+		return false
+	var bid := _host_session.spawn_enemy(&"elite_burst", 1, 0.35, 0.0)
+	_host_session.enemies[bid]["pin"] = Vector2(140, 90)
+	_host_session.enemies[bid]["burst_cd"] = 0.01
+	_host_session.enemies[bid]["burst_until"] = 0.0
+	if not await _wait_until(func() -> bool:
+		return float(_host_session.enemies[bid]["burst_until"]) > _host_session.match_time and _client_session.enemies.has(bid) and bool(_client_session.enemies[bid].get("bursting", false))
+	, 1.2, "speed burst replicated"):
+		return false
+	var aid := _host_session.spawn_enemy(&"elite_aura", 0, 0.4, 0.0)
+	var fid := _host_session.spawn_enemy(&"farmer", 0, 0.42, 0.0)
+	_host_session.enemies[aid]["pin"] = Vector2(400, 400)
+	_host_session.enemies[fid]["pin"] = Vector2(440, 400)
+	_host_session.enemies[fid]["hp"] = 10.0
+	var farmer_max := TdCatalog.enemy(&"farmer").max_hp
+	if not await _wait_until(func() -> bool:
+		if not _host_session.enemies.has(fid) or not _client_session.enemies.has(fid):
+			return false
+		var host_hp := float(_host_session.enemies[fid]["hp"])
+		var client_hp := float(_client_session.enemies[fid]["hp"])
+		return host_hp > 18.0 and client_hp < farmer_max - 4.0 and absf(client_hp - host_hp) < 8.0
+	, 1.6, "aura heal replicated"):
+		return false
+	var split_def := TdCatalog.enemy(&"elite_split")
+	var gold0 := _host_session.gold
+	var pid := _host_session.spawn_enemy(&"elite_split", 2, 0.3, 0.0)
+	_host_session.kill_enemy(pid)
+	_expect(_count_def(_host_session, &"pip") == split_def.child_count, "split crown drops its pips")
+	_expect(_host_session.gold == gold0 + split_def.gold, "elite kill pays the bigger bounty")
+	if not await _wait_until(func() -> bool:
+		return _count_def(_client_session, &"pip") == split_def.child_count and _client_session.gold == _host_session.gold
+	, 1.5, "split pips and gold replicated"):
+		return false
+	_host_session.clear_field()
+	var boss_def := TdCatalog.enemy(&"king_cluster")
+	# Far enough along the lane that the crown is below the HUD. Speed 0 keeps it there.
+	var kid := _host_session.spawn_enemy(&"king_cluster", 0, 0.5, 0.0)
+	_host_session.enemies[kid]["hp"] = boss_def.max_hp * 0.5
+	_host_session.enemies[kid]["phase"] = 0
+	_host_session.enemies[kid]["pulse_cd"] = 50.0
+	if not await _wait_until(func() -> bool:
+		return int(_host_session.enemies[kid]["phase"]) >= 1 and _host_session.enemies.size() >= 5 and _client_session.enemies.has(kid) and int(_client_session.enemies[kid].get("phase", 0)) >= 1 and _client_session.enemies.size() == _host_session.enemies.size()
+	, 1.6, "boss phase and minions replicated"):
+		return false
+	var hp_now := float(_host_session.enemies[kid]["hp"])
+	TdCombat.hurt(_host_session, kid, 200.0, 0, 0, {"role": "single"})
+	var single := hp_now - float(_host_session.enemies[kid]["hp"])
+	hp_now = float(_host_session.enemies[kid]["hp"])
+	TdCombat.hurt(_host_session, kid, 200.0, 0, 0, {"role": "splash"})
+	var splash := hp_now - float(_host_session.enemies[kid]["hp"])
+	_expect(splash > single * 2.0, "cannon shells punch the shell (%.1f vs %.1f)" % [splash, single])
+	_host_session.enemies[kid]["pulse_cd"] = 0.01
+	if not await _wait_until(func() -> bool:
+		return _host_session.telegraph_left > 0.2 and _client_session.telegraph_left > 0.05 and _client_session.enemies.has(kid) and absf(float(_client_session.enemies[kid]["hp"]) - float(_host_session.enemies[kid]["hp"])) < 2.0
+	, 1.4, "boss telegraph and hp replicated"):
 		return false
 	return true
 

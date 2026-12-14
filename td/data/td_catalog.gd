@@ -25,6 +25,14 @@ const ENEMY_PATHS: Array[String] = [
 	"res://td/data/enemies/juice_lime.tres",
 	"res://td/data/enemies/juice_blueberry.tres",
 	"res://td/data/enemies/juice_strawberry.tres",
+	"res://td/data/enemies/pip.tres",
+	"res://td/data/enemies/runner.tres",
+	"res://td/data/enemies/bruiser.tres",
+	"res://td/data/enemies/elite_shield.tres",
+	"res://td/data/enemies/elite_burst.tres",
+	"res://td/data/enemies/elite_split.tres",
+	"res://td/data/enemies/elite_aura.tres",
+	"res://td/data/enemies/king_cluster.tres",
 ]
 const TOWER_PATHS: Array[String] = [
 	"res://td/data/towers/machine_gun.tres",
@@ -295,7 +303,85 @@ static func validate() -> PackedStringArray:
 			if layout and (entry.path_index < 0 or entry.path_index >= layout.paths.size()):
 				errors.append("wave path")
 				break
+	for data in enemies():
+		if data == null or not _art_ok(data):
+			errors.append("enemy art")
+			break
+	var shield := enemy(&"elite_shield")
+	var burst := enemy(&"elite_burst")
+	var split := enemy(&"elite_split")
+	var aura := enemy(&"elite_aura")
+	if shield == null or shield.ability != &"shield" or shield.ability_a < 40.0 or not shield.elite or shield.gold < 15:
+		errors.append("elite shield")
+	if burst == null or burst.ability != &"burst" or burst.ability_a < 1.5 or not burst.elite:
+		errors.append("elite burst")
+	if split == null or split.child_count < 3 or enemy(split.child_id) == null or split.child_id != &"pip":
+		errors.append("elite split")
+	if aura == null or aura.ability != &"aura" or aura.ability_a < 40.0 or not aura.elite:
+		errors.append("elite aura")
+	var boss := enemy(&"king_cluster")
+	if boss == null or boss.ability != &"boss" or boss.phase_at.size() < 2 or boss.pierce_role != &"splash" or boss.pierce_role_b != &"chain" or boss.gold < 200 or boss.minion_count < 3:
+		errors.append("boss")
+	var farm_wave := wave_for(map_by_id(&"farm_test"))
+	if farm_wave == null or farm_wave.wave_count < 15 or farm_wave.boss_wave != farm_wave.wave_count - 1 or farm_wave.boss_id != &"king_cluster" or not farm_wave.seeded or farm_wave.mixes.size() < 6:
+		errors.append("farm waves")
+	else:
+		var opening := 0
+		var favors := false
+		for entry in farm_wave.entries:
+			if entry and entry.wave == 0 and entry.enemy_id == &"juice_grape":
+				opening += 1
+		if opening < 3:
+			errors.append("farm opening")
+		for mix in farm_wave.mixes:
+			if mix == null or enemy(mix.enemy_id) == null or mix.count_min < 1 or mix.count_max < mix.count_min:
+				errors.append("mix")
+				break
+			if mix.lane_bias == 2:
+				favors = true
+		if not favors:
+			errors.append("lane favor")
+		var same_a := TdWaveRoll.signature(TdWaveRoll.compose(farm_wave, 4242, 6, 3))
+		var same_b := TdWaveRoll.signature(TdWaveRoll.compose(farm_wave, 4242, 6, 3))
+		if same_a == "" or same_a != same_b:
+			errors.append("wave seed")
+		var boss_sig := TdWaveRoll.signature(TdWaveRoll.compose(farm_wave, 5, farm_wave.boss_wave, 3))
+		if boss_sig.find("king_cluster@") < 0:
+			errors.append("boss wave")
+	var lane_wave := wave_for(map_by_id(&"one_lane"))
+	if lane_wave == null or lane_wave.boss_id != &"king_cluster" or lane_wave.boss_wave < 0:
+		errors.append("lane boss")
+	else:
+		var lane_boss := TdWaveRoll.signature(TdWaveRoll.compose(lane_wave, 5, lane_wave.boss_wave, 1))
+		if lane_boss.find("king_cluster@0#") < 0 or lane_boss.find("@1#") >= 0:
+			errors.append("lane boss path")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var piled: Array = TdWaveRoll.lane_counts(2, 8, 3, rng)
+	var piled_sum := 0
+	var piled_max := 0
+	for n in piled:
+		piled_sum += int(n)
+		piled_max = maxi(piled_max, int(n))
+	if piled_sum != 8 or piled_max < 5:
+		errors.append("lane favor roll")
+	rng.seed = 9
+	var rushed: Array = TdWaveRoll.lane_counts(1, 5, 3, rng)
+	var rush_sum := 0
+	var rush_used := 0
+	for n in rushed:
+		if int(n) > 0:
+			rush_used += 1
+		rush_sum += int(n)
+	if rush_sum != 5 or rush_used != 1:
+		errors.append("lane rush")
 	return errors
+
+
+static func _art_ok(data: TdEnemyDef) -> bool:
+	var stem := "%s/%s_0.png" % [data.frames_folder, data.frame_stem]
+	var single := "%s/%s.png" % [data.frames_folder, data.frame_stem]
+	return ResourceLoader.exists(stem) or ResourceLoader.exists(single)
 
 
 static func _reward_errors() -> PackedStringArray:
