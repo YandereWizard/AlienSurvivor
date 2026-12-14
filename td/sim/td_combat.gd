@@ -278,12 +278,7 @@ static func _hurt(session: TdSession, id: int, amount: float, killer: int = 0, t
 		return
 	var st: Dictionary = session.enemies[id]
 	var data := TdCatalog.enemy(st["def_id"])
-	var dealt := amount
-	if not bool(flags.get("ignore_armor", false)) and data:
-		var armor := data.armor
-		if float(st.get("crack_until", 0.0)) > session.match_time:
-			armor = 0.0
-		dealt *= 1.0 - clampf(armor, 0.0, 0.8)
+	var incoming := amount
 	if bool(flags.get("from_tower", false)) or tower_id > 0:
 		var bonus := 1.0
 		if float(st.get("brittle_until", 0.0)) > session.match_time:
@@ -292,7 +287,8 @@ static func _hurt(session: TdSession, id: int, amount: float, killer: int = 0, t
 			bonus *= 1.25
 		if float(st.get("exposed_until", 0.0)) > session.match_time:
 			bonus *= 1.25
-		dealt *= bonus
+		incoming *= bonus
+	var dealt := TdElites.mitigate(session, id, incoming, flags, tower_id)
 	if bool(flags.get("cap_pct", 0.0)) and data and (data.elite or data.max_hp >= 500.0):
 		dealt = minf(dealt, data.max_hp * float(flags["cap_pct"]))
 	if bool(flags.get("crack", false)):
@@ -308,13 +304,14 @@ static func _hurt(session: TdSession, id: int, amount: float, killer: int = 0, t
 	if bool(flags.get("expose", false)):
 		st["exposed_until"] = session.match_time + 5.0
 	st["hp"] = float(st["hp"]) - dealt
+	TdElites.note(session, id)
 	if tower_id > 0 and dealt > 0.0 and session.towers.has(tower_id):
 		var per := 1.0
 		if session.balance:
 			per = session.balance.tower_xp_per_damage
 		var at: Vector2 = session.towers[tower_id]["pos"]
 		session.grant_tower_xp(tower_id, dealt * per * TdFight.xp_mul_at(session, at))
-	if bool(flags.get("execute", false)) and data and float(st["hp"]) > 0.0 and float(st["hp"]) <= data.max_hp * 0.2:
+	if bool(flags.get("execute", false)) and data and data.ability != &"boss" and float(st["hp"]) > 0.0 and float(st["hp"]) <= data.max_hp * 0.2:
 		st["hp"] = 0.0
 		st["no_split"] = true
 		st["scrap_mul"] = float(flags.get("scrap_mul", 1.0))

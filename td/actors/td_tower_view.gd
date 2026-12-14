@@ -125,30 +125,39 @@ func _draw() -> void:
 	draw_colored_polygon(_ellipse(Vector2(0, 4), 24, 7), Color(0.08, 0.1, 0.14, 0.42))
 	if _sheet:
 		_paint_sheet()
+	else:
+		match _kind:
+			"cannon":
+				_cannon()
+			"frost":
+				_frost()
+			"tesla":
+				_tesla()
+			"flamethrower":
+				_flame()
+			_:
+				_gun()
+		_paint_art()
+		match _kind:
+			"cannon":
+				draw_rect(Rect2(-18, -126, 36, 16), NAVY)
+			"flamethrower":
+				draw_circle(Vector2(6, -122), 14.0, NAVY)
+				draw_circle(Vector2(10, -122), 8.0, _role)
+			"machine_gun":
+				draw_rect(Rect2(-16, -114, 32, 14), NAVY)
+				draw_rect(Rect2(-12, -110, 24, 5), _role)
+			_:
+				pass
+	_lock_mark()
+
+
+func _lock_mark() -> void:
+	if _session == null or _session.lock_left <= 0.0:
 		return
-	match _kind:
-		"cannon":
-			_cannon()
-		"frost":
-			_frost()
-		"tesla":
-			_tesla()
-		"flamethrower":
-			_flame()
-		_:
-			_gun()
-	_paint_art()
-	match _kind:
-		"cannon":
-			draw_rect(Rect2(-18, -126, 36, 16), NAVY)
-		"flamethrower":
-			draw_circle(Vector2(6, -122), 14.0, NAVY)
-			draw_circle(Vector2(10, -122), 8.0, _role)
-		"machine_gun":
-			draw_rect(Rect2(-16, -114, 32, 14), NAVY)
-			draw_rect(Rect2(-12, -110, 24, 5), _role)
-		_:
-			pass
+	var col := Color("EF765E")
+	draw_line(Vector2(-16, -28), Vector2(16, -78), col, 5.0)
+	draw_line(Vector2(16, -28), Vector2(-16, -78), col, 5.0)
 
 
 func _paint_sheet() -> void:

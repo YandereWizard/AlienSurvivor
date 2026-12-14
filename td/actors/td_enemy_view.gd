@@ -32,6 +32,10 @@ func setup(id: int, session: TdSession) -> void:
 	FrameSheets.apply_feet(_body, data.canvas, data.anchor)
 	_visual.add_child(_body)
 	_bar_y = -data.art_scale * data.canvas.y * 0.72
+	if data.ability == &"boss":
+		z_index = 2
+	elif data.elite:
+		z_index = 1
 	if ResourceLoader.exists("res://art/vfx/shadow.png"):
 		var shadow := Sprite2D.new()
 		shadow.texture = load("res://art/vfx/shadow.png")
@@ -74,9 +78,42 @@ func _draw() -> void:
 		return
 	var st: Dictionary = _session.enemies[enemy_id]
 	var data := TdCatalog.enemy(st["def_id"])
+	var ability := data.ability if data else &""
+	if data and (data.elite or ability == &"boss"):
+		var glow := _marker_color(ability)
+		glow.a = 0.28
+		draw_circle(Vector2(0, _bar_y * 0.45), 34.0 if ability != &"boss" else 58.0, glow)
+	if ability == &"aura" and data:
+		var ring := Color("51BFB4")
+		ring.a = 0.55
+		draw_arc(Vector2.ZERO, data.ability_a, 0, TAU, 40, ring, 3.0)
+	var bursting := bool(st.get("bursting", false)) or float(st.get("burst_until", 0.0)) > _session.match_time
+	if bursting:
+		for i in 3:
+			var y := -28.0 - float(i) * 9.0
+			draw_line(Vector2(-_facing * 16.0, y), Vector2(-_facing * (34.0 + float(i) * 10.0), y), Color("F3C75E"), 3.0)
 	var max_hp := data.max_hp if data else 1.0
 	var ratio := clampf(float(st.get("hp", max_hp)) / maxf(max_hp, 1.0), 0.0, 1.0)
-	var w := 40.0
+	var w := 64.0 if ability == &"boss" else 40.0
 	var origin := Vector2(-w * 0.5, _bar_y)
 	draw_rect(Rect2(origin, Vector2(w, 6)), Color(0.08, 0.1, 0.16, 0.85))
 	draw_rect(Rect2(origin, Vector2(w * ratio, 6)), Color("EF765E") if ratio < 0.35 else Color("51BFB4"))
+	if ability == &"shield" and data and data.ability_a > 0.0:
+		var sratio := clampf(float(st.get("shield", 0.0)) / data.ability_a, 0.0, 1.0)
+		var so := origin + Vector2(0, -8)
+		draw_rect(Rect2(so, Vector2(w, 4)), Color(0.08, 0.1, 0.16, 0.85))
+		draw_rect(Rect2(so, Vector2(w * sratio, 4)), Color("F3C75E"))
+
+
+func _marker_color(ability: StringName) -> Color:
+	match ability:
+		&"shield":
+			return Color("F3C75E")
+		&"burst":
+			return Color("EF765E")
+		&"aura":
+			return Color("51BFB4")
+		&"boss":
+			return Color("8879C4")
+		_:
+			return Color("F3C75E")

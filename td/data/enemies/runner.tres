@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TdEnemyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_enemy_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"runner"
+display_name = "Lane Runner"
+max_hp = 28.0
+speed = 148.0
+core_damage = 4.0
+gold = 4
+xp = 3
+frames_folder = "res://art/characters/td_runner"
+frame_stem = "run"
+frame_count = 6
+frame_fps = 10.0
+canvas = Vector2(112, 148)
+anchor = Vector2(56, 139)
+art_scale = 0.78
+child_count = 0
