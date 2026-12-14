@@ -7,6 +7,9 @@ const DT := 1.0 / 30.0
 const STEP_CAP := 140000
 const MAPS: PackedStringArray = ["farm_test", "one_lane"]
 const COUNTS: Array[int] = [1, 2, 4]
+const SEEDS: Array[int] = [11, 42, 77, 128]
+
+var _band: Array = []
 
 
 func _ready() -> void:
@@ -17,15 +20,41 @@ func _ready() -> void:
 	var lines: PackedStringArray = []
 	for map_id in MAPS:
 		for count in COUNTS:
-			lines.append(_run_one(map_id, count))
+			for seed in SEEDS:
+				lines.append(_run_one(map_id, count, seed))
 	print("BALANCE_HARNESS")
 	for line in lines:
 		print(line)
+	_print_band()
 	print("BALANCE_HARNESS DONE")
 	get_tree().quit(0)
 
 
-func _run_one(map_id: String, count: int) -> String:
+func _print_band() -> void:
+	var keys: PackedStringArray = []
+	for row in _band:
+		var key := "%s p%d" % [row["map"], int(row["p"])]
+		if keys.find(key) < 0:
+			keys.append(key)
+	for key in keys:
+		var lows := 101.0
+		var highs := -1.0
+		var bits: PackedStringArray = []
+		var down := 0
+		for row in _band:
+			var name := "%s p%d" % [row["map"], int(row["p"])]
+			if name != key:
+				continue
+			var pct := float(row["pct"])
+			lows = minf(lows, pct)
+			highs = maxf(highs, pct)
+			bits.append("%.0f" % pct)
+			if String(row["outcome"]) != "clear":
+				down += 1
+		print("RANGE %s  core %.0f%%..%.0f%%  seeds %s  losses %d" % [key, lows, highs, " ".join(bits), down])
+
+
+func _run_one(map_id: String, count: int, seed: int) -> String:
 	TdNet.apply_map(map_id)
 	var layout := TdCatalog.map()
 	var field := TdBattlefield.new()
@@ -46,6 +75,7 @@ func _run_one(map_id: String, count: int) -> String:
 	# The one-lane map tops up a test purse. Measure the real income instead.
 	var purse := int(session.balance.starting_gold) if session.balance else 450
 	session.gold = purse
+	session.run_seed = seed
 	session.damage_by.clear()
 	_perch_players(session)
 	for _buy in 5:
@@ -88,10 +118,14 @@ func _run_one(map_id: String, count: int) -> String:
 	if steps >= STEP_CAP and outcome == "clear":
 		outcome = "timeout"
 		_close_wave(session, rows, wave, gold_at, dmg_at, shares_at)
+	if outcome == "clear" and session.core_hp < 1.0:
+		outcome = "core down"
 	var share := _share_line(session)
 	var towers := _tower_line(session)
-	var summary := "%s  p%d  %s  steps=%d  core=%.0f/%.0f  gold=%d  %s  | %s" % [
-		map_id, count, outcome, steps, session.core_hp, session.core_max_hp, session.gold, towers, share,
+	var pct := 0.0 if session.core_max_hp <= 0.0 else 100.0 * session.core_hp / session.core_max_hp
+	_band.append({"map": map_id, "p": count, "pct": pct, "outcome": outcome})
+	var summary := "%s  p%d  seed %d  %s  steps=%d  core=%.0f/%.0f (%.0f%%)  gold=%d  %s  | %s" % [
+		map_id, count, seed, outcome, steps, session.core_hp, session.core_max_hp, pct, session.gold, towers, share,
 	]
 	var body := summary + "\n" + "\n".join(rows)
 	field.queue_free()
@@ -262,20 +296,40 @@ func _best_spot(session: TdSession, radius: float, reach: float, prefer_covered:
 					var gap := TdRules.distance_to_lanes(curves, spot)
 					var lane := _closest_lane(session, spot)
 					var seen := _lanes_in_range(session, spot, reach)
-					var score := gap - float(seen) * 320.0
+					# Cover an empty lane first. A second lane in range is a small
+					# plus, not a reason to stack every tower on the core.
+					var score := float(loads[lane]) * 800.0 - float(maxi(seen - 1, 0)) * 70.0
+					if seen <= 0:
+						score += 5000.0
 					if prefer_covered:
-						score += 1200.0 if int(loads[lane]) == 0 else float(loads[lane]) * 40.0
-					else:
-						score += float(loads[lane]) * 500.0
-					if gap > reach * 0.82:
-						score += 400.0
-					if not _sees_lane(session, spot, reach):
-						score += 250.0
+						score += 1400.0 if int(loads[lane]) == 0 else 0.0
+					if gap > reach * 0.9:
+						score += 700.0
+					elif gap < 56.0:
+						score += (56.0 - gap) * 1.5
+					# The footprint rule already keeps the body off the core.
+					# This only breaks ties toward the middle of the pad.
+					var core_d := spot.distance_to(layout.core_position)
+					if core_d < 210.0:
+						score += (210.0 - core_d) * 0.8
+					if spot.y < 200.0:
+						score += (200.0 - spot.y) * 2.5
+					var neighbor := _nearest_tower(session, spot)
+					if neighbor < 90000.0:
+						score += maxf(0.0, 120.0 - neighbor) * 2.0
 					if score < best_score:
 						best_score = score
 						best = spot
 				x += 36.0
 			y += 36.0
+	return best
+
+
+func _nearest_tower(session: TdSession, spot: Vector2) -> float:
+	var best := 100000.0
+	for id in session.towers.keys():
+		var pos: Vector2 = session.towers[id]["pos"]
+		best = minf(best, spot.distance_to(pos))
 	return best
 
 

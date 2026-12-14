@@ -10,7 +10,8 @@ func _ready() -> void:
 func _go() -> void:
 	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
 	await _menus()
-	await _battle()
+	await _battle(1, true)
+	await _battle(2, false)
 	print("POLISH_SHOTS DONE")
 	get_tree().quit(0)
 
@@ -60,14 +61,14 @@ func _menus() -> void:
 	await _frames(2)
 
 
-func _battle() -> void:
+func _battle(players: int, full: bool) -> void:
 	TdNet.suppress_scene_changes = true
 	TdNet.apply_map("farm_test")
 	var peer := OfflineMultiplayerPeer.new()
 	get_tree().get_multiplayer().multiplayer_peer = peer
-	var match := (load("res://td/scenes/match.tscn") as PackedScene).instantiate() as TdMatch
-	add_child(match)
-	var session := match.session
+	var fight := (load("res://td/scenes/match.tscn") as PackedScene).instantiate() as TdMatch
+	add_child(fight)
+	var session := fight.session
 	var helper := (load("res://tools/td_balance_harness.gd") as GDScript).new() as Node
 	helper.set_meta("shot_only", true)
 	add_child(helper)
@@ -75,34 +76,63 @@ func _battle() -> void:
 	while not session.spawned and guard < 180:
 		await get_tree().process_frame
 		guard += 1
+	if players > 1:
+		var ids: Array = []
+		for i in players:
+			ids.append(i + 1)
+		session.spawn_players(ids)
+		session.apply_run_stats(true)
 	session.set_physics_process(false)
-	for _i in 6:
-		helper.call("_spend", session, 2)
-	var steps := 0
-	while steps < 9000 and not session.defeated and (session.wave_index < 5 or session.enemies.is_empty()):
-		session._physics_process(1.0 / 30.0)
-		if steps % 40 == 0:
-			helper.call("_spend", session, 2)
-		steps += 1
-	session.set_physics_process(true)
-	await _frames(4)
-	await _shot("/opt/cursor/artifacts/battle_midwave.png")
-	session.local_set_pause(true)
-	await _frames(4)
-	await _shot("/opt/cursor/artifacts/menu_td_pause.png")
-	session.local_set_pause(false)
-	await _frames(2)
-	if not session.defeated:
-		session.set_physics_process(false)
-		session._spawn_debug_boss()
-		for _i in 50:
+	_park_players(session)
+	for _i in 8:
+		helper.call("_spend", session, players)
+	if full:
+		var steps := 0
+		while steps < 9000 and not session.defeated and (session.wave_index < 5 or session.enemies.is_empty()):
 			session._physics_process(1.0 / 30.0)
+			if steps % 40 == 0:
+				helper.call("_spend", session, players)
+			steps += 1
+		session.announce_kind = 0
+		session.announce_left = 0.0
+		_park_players(session)
 		session.set_physics_process(true)
 		await _frames(4)
-		await _shot("/opt/cursor/artifacts/battle_boss.png")
-		session.open_rewards()
-		await _frames(8)
-		await _shot("/opt/cursor/artifacts/menu_reward.png")
+		await _shot("/opt/cursor/artifacts/battle_midwave.png")
+		session.local_set_pause(true)
+		await _frames(4)
+		await _shot("/opt/cursor/artifacts/menu_td_pause.png")
+		session.local_set_pause(false)
+		await _frames(2)
+	if not session.defeated:
+		session.set_physics_process(false)
+		for _i in 4:
+			helper.call("_spend", session, players)
+		_park_players(session)
+		session._spawn_debug_boss()
+		for _i in 40:
+			session._physics_process(1.0 / 30.0)
+		session.set_physics_process(true)
+		await _frames(6)
+		var boss_path := "/opt/cursor/artifacts/battle_boss.png" if players < 2 else "/opt/cursor/artifacts/battle_boss_2p.png"
+		await _shot(boss_path)
+		if full:
+			session.open_rewards()
+			await _frames(8)
+			await _shot("/opt/cursor/artifacts/menu_reward.png")
+	fight.queue_free()
+	helper.queue_free()
+	await _frames(2)
+
+
+func _park_players(session: TdSession) -> void:
+	# Open grass, south of the barn and clear of the pads' towers.
+	var spots: Array[Vector2] = [Vector2(330, 500), Vector2(210, 560), Vector2(470, 620), Vector2(150, 480)]
+	var i := 0
+	for id in session.players.keys():
+		session.players[id]["pos"] = spots[i % spots.size()]
+		session.players[id]["input"] = Vector2.ZERO
+		i += 1
 
 
 func _shot(path: String) -> void:

@@ -5,6 +5,10 @@ extends RefCounted
 ## so the placement ghost matches what the host will accept.
 
 const LANE_HALF := 23.0
+## The gun sits about this far above its footprint. A pad cell whose body
+## would enter the top bar, or cover the core, is not a build.
+const TOWER_RISE := 150.0
+const CORE_CLEAR := 172.0
 const PRIORITY_FIRST := 0
 const PRIORITY_LAST := 1
 const PRIORITY_STRONGEST := 2
@@ -42,6 +46,10 @@ static func sell_refund(invested: int) -> int:
 static func placement_error(layout: TdMapDef, curves: Array[Curve2D], towers: Dictionary, point: Vector2, radius: float) -> String:
 	if layout == null:
 		return "map"
+	if _under_hud(layout, point):
+		return "hud"
+	if _on_core(layout, point):
+		return "core"
 	if not _inside_build(layout, point, radius):
 		return "build"
 	if _hits_blocker(layout, point, radius):
@@ -71,6 +79,18 @@ static func los_clear(layout: TdMapDef, a: Vector2, b: Vector2) -> bool:
 			if Geometry2D.segment_intersects_segment(a, b, c, d) != null:
 				return false
 	return true
+
+
+static func _under_hud(layout: TdMapDef, point: Vector2) -> bool:
+	var world := layout.world_size
+	if world.y < 32.0:
+		world = Vector2(1280, 720)
+	var floor_y := hud_floor_y(world, Vector2(1280, 720))
+	return point.y - TOWER_RISE < floor_y
+
+
+static func _on_core(layout: TdMapDef, point: Vector2) -> bool:
+	return point.distance_to(layout.core_position) < CORE_CLEAR
 
 
 static func _inside_build(layout: TdMapDef, point: Vector2, radius: float) -> bool:

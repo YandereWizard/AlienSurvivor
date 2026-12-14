@@ -225,12 +225,10 @@ func _arm_wave() -> void:
 	_wave_released = false
 	if wave_index <= 0 or _spawn_queue.is_empty():
 		return
+	# The corner already reads "WAVE n/total". A second "WAVE n" toast is the same fact.
 	if _march.boss_wave >= 0 and wave_index == _march.boss_wave:
 		announce_kind = 8
 		announce_left = 2.4
-	else:
-		announce_kind = 7
-		announce_left = 1.6
 
 
 func wave_count() -> int:
@@ -1119,7 +1117,60 @@ func _spawn_debug_boss() -> void:
 	clear_field()
 	if _march.boss_wave >= 0:
 		wave_index = _march.boss_wave
-	spawn_enemy(boss_id, 0, 0.16, -1.0)
+	# Same lane the real boss wave uses. Progress is the spot on that lane
+	# where his crown clears the top bar and his body is not standing on a prop.
+	var lane := mini(1, maxi(_curves.size() - 1, 0))
+	spawn_enemy(boss_id, lane, _boss_walk_progress(boss_id, lane), -1.0)
+
+
+func _boss_walk_progress(boss_id: StringName, lane: int) -> float:
+	var data := TdCatalog.enemy(boss_id)
+	var best := 0.55
+	var best_score := 100000.0
+	var progress := 0.30
+	while progress <= 0.78:
+		var at := sample(lane, progress)
+		var score := absf(progress - 0.55) * 30.0
+		var top := at.y - 200.0
+		if data:
+			top = TdEnemyView.crown_world_y(data, at.y)
+		if top < hud_floor_y() + 28.0:
+			score += 900.0
+		if _boss_covers_prop(data, at):
+			score += 700.0
+		var core_d := at.distance_to(layout.core_position) if layout else 200.0
+		if core_d < 110.0:
+			score += 500.0
+		score += absf(core_d - 180.0) * 0.35
+		if score < best_score:
+			best_score = score
+			best = progress
+		progress += 0.04
+	return best
+
+
+func _boss_covers_prop(data: TdEnemyDef, feet: Vector2) -> bool:
+	if layout == null:
+		return false
+	var rise := 200.0
+	var half_w := 90.0
+	if data:
+		rise = TdEnemyView.sprite_rise(data)
+		half_w = data.canvas.x * data.art_scale * 0.42
+	var body := Rect2(feet.x - half_w, feet.y - rise, half_w * 2.0, rise * 0.92)
+	for prop in layout.props:
+		if prop == null or prop.texture_path == "":
+			continue
+		if not ResourceLoader.exists(prop.texture_path):
+			continue
+		var tex := load(prop.texture_path) as Texture2D
+		if tex == null:
+			continue
+		var size := Vector2(tex.get_width(), tex.get_height()) * prop.sprite_scale
+		var rect := Rect2(prop.position - size * 0.5, size)
+		if body.intersects(rect, true):
+			return true
+	return false
 
 
 func ask_next_wave() -> void:

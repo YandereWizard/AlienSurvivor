@@ -507,7 +507,7 @@ func _announce_line() -> String:
 		6:
 			return "LANE CLEAR"
 		7:
-			return "WAVE %d" % (session.wave_index + 1)
+			return ""
 		8:
 			return "BOSS WAVE"
 		_:
