@@ -159,44 +159,18 @@ func _events() -> void:
 		_read_fx(item, claimed)
 
 
-func _read_fx(item: Dictionary, claimed: Array[int]) -> void:
+func _read_fx(item: Dictionary, _claimed: Array[int]) -> void:
 	var kind := int(item.get("kind", 0))
 	var age := float(item.get("age", 0.0))
 	var at := Vector2(float(item.get("x", 0.0)), float(item.get("y", 0.0)))
 	var dest := Vector2(float(item.get("tx", at.x)), float(item.get("ty", at.y)))
 	var scale := float(item.get("scale", 1.0))
 	var speed := float(item.get("speed", 0.0))
-	var key := "%d:%d:%d" % [kind, int(round(dest.x / 8.0)), int(round(dest.y / 8.0))]
-	var limit := BIRTH_POP if kind == TdCombat.FX_POP else BIRTH_SHOT
-	var fresh := _fresh(key, age, limit)
 	if kind == TdCombat.FX_POP:
-		if not fresh:
-			return
-		var tier := TdAudio.tier_from_scale(scale)
-		var color: Color = color_of(&"farmer")
-		var data: TdEnemyDef = null
-		var best := 72.0
-		var pick := -1
-		for i in _prev_enemies.size():
-			if i in claimed:
-				continue
-			var rec: Dictionary = _prev_enemies[i]
-			var spot: Vector2 = rec["pos"]
-			var dist := at.distance_to(spot)
-			if dist < best:
-				best = dist
-				pick = i
-		if pick >= 0:
-			claimed.append(pick)
-			var rec: Dictionary = _prev_enemies[pick]
-			data = TdCatalog.enemy(rec["def_id"])
-			color = color_of(rec["def_id"])
-			tier = TdAudio.pop_tier(data)
-		_spawn_pop(at, color, tier, _burst_reach(data, tier))
-		# speed 1 is a real split. Same pop, a little quieter and higher.
-		var split := speed >= 0.5 and speed < 30.0
-		TdAudio.play_pop(tier, split)
+		_play_bubble(at, scale, speed, dest.x)
 		return
+	var key := "%d:%d:%d" % [kind, int(round(dest.x / 8.0)), int(round(dest.y / 8.0))]
+	var fresh := _fresh(key, age, BIRTH_SHOT)
 	if not fresh:
 		return
 	if speed > 40.0:
@@ -210,6 +184,35 @@ func _read_fx(item: Dictionary, claimed: Array[int]) -> void:
 		return
 	_attack_sound(kind, at, scale)
 	_spawn_impact(kind, at, dest, scale)
+
+
+## One pop for this bubble. A later snapshot of the same id does not play again.
+func _play_bubble(at: Vector2, scale: float, speed: float, catalog_x: float) -> void:
+	var bubble_id := int(round(speed))
+	var data := TdCatalog.enemy_by_index(int(round(catalog_x)))
+	if bubble_id > 0:
+		for rec in _prev_enemies:
+			if int(rec.get("id", -1)) == bubble_id:
+				data = TdCatalog.enemy(rec["def_id"])
+				break
+	var tier := TdAudio.pop_tier(data) if data != null else TdAudio.tier_from_scale(scale)
+	var who: StringName = &"farmer" if data == null else data.id
+	var color := color_of(who)
+	if bubble_id > 0:
+		var pop_key := "popid:%d" % bubble_id
+		if _held.has(pop_key) or TdAudio.heard_count(bubble_id) > 0:
+			return
+		# Outlives the fx entry, so the next frames of this snapshot cannot replay it.
+		_held[pop_key] = _clock + 2.0
+	else:
+		var pos_key := "pop:%d:%d" % [int(round(at.x / 8.0)), int(round(at.y / 8.0))]
+		if not _fresh(pos_key, 0.0, BIRTH_POP):
+			return
+	_spawn_pop(at, color, tier, _burst_reach(data, tier))
+	if bubble_id > 0:
+		TdAudio.play_for(data, bubble_id)
+	else:
+		TdAudio.play_pop(tier)
 
 
 func _attack_sound(kind: int, origin: Vector2, scale: float) -> void:
@@ -481,6 +484,7 @@ func _capture() -> void:
 	for id in session.enemies.keys():
 		var st: Dictionary = session.enemies[id]
 		_prev_enemies.append({
+			"id": int(id),
 			"pos": session.enemy_world_pos(int(id)),
 			"def_id": st.get("def_id", &"farmer"),
 			"hp": float(st.get("hp", 0.0)),

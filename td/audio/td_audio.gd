@@ -1,18 +1,31 @@
 extends Node
 ## Pooled tower-defense SFX. Turret one-shots are the original files and
-## play() path. Bubble pops are one cartoon family (see POP_STYLE) with a
-## short voice cap so a wave fizzes instead of stacking into a clip.
-## Pop files are trimmed CC0 recordings; see audio/td/CREDITS.md.
+## play() path. Bubble pops are CC0 cartoon recordings (audio/td/CREDITS.md).
+## Weak fruit uses the bright plip; lemon and anything heavier uses the click.
+## Each bubble id is heard at most once.
 
-const POP_STYLE := "a"  # "a" bright plip, "b" round bloop, "c" snappy click
 const POP_CAP := 10
 const POP_CAP_SMALL := POP_CAP
 const POP_WINDOW_MS := 80
 const PITCH_JITTER := 0.06
 const POP_DB := -14.0
 const POP_DUCK := -1.5
-const SPLIT_DB := -3.0
-const SPLIT_PITCH := 1.08
+## Chain tiers 1-3 (strawberry, blueberry, lime) are the bright plip.
+## Lemon, grape, and every other bubble (specials, elites, boss) are the click.
+const POP_STYLE := {
+	&"juice_strawberry": &"a",
+	&"juice_blueberry": &"a",
+	&"juice_lime": &"a",
+	&"juice_lemon": &"c",
+	&"juice_grape": &"c",
+}
+const FRUIT_PITCH := {
+	&"juice_strawberry": 1.06,
+	&"juice_blueberry": 1.02,
+	&"juice_lime": 0.98,
+	&"juice_lemon": 0.94,
+	&"juice_grape": 0.90,
+}
 const TIER_0 := 1.04
 const TIER_1 := 1.00
 const TIER_2 := 0.96
@@ -89,9 +102,12 @@ var first_pop_db: float = 0.0
 var last_pop_db: float = 0.0
 var last_pitch: float = 1.0
 var last_pitch_mul: float = 1.0
+var last_style: String = ""
 
 var _streams: Dictionary = {}
-var _variants: Array[AudioStream] = []
+var _banks: Dictionary = {}
+## bubble id -> {n, def, style}. A second ask for the same id does not play.
+var _heard: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _cursor: int = 0
 var _busy: Dictionary = {}
@@ -106,10 +122,13 @@ func _ready() -> void:
 		var stream: AudioStream = load(ONE[id])
 		if stream:
 			_streams[id] = stream
-	for variant in 4:
-		var stream: AudioStream = load("res://audio/td/pop_%s_%d.wav" % [POP_STYLE, variant])
-		if stream:
-			_variants.append(stream)
+	for style in ["a", "b", "c"]:
+		var bank: Array[AudioStream] = []
+		for variant in 4:
+			var stream: AudioStream = load("res://audio/td/pop_%s_%d.wav" % [style, variant])
+			if stream:
+				bank.append(stream)
+		_banks[style] = bank
 	# Ten pops plus turret shots. The extra players keep the pop cap from
 	# stealing every voice a tower was already allowed to use.
 	for _i in 32:
@@ -158,6 +177,16 @@ func reset_limits() -> void:
 	last_pop_db = 0.0
 	last_pitch = 1.0
 	last_pitch_mul = 1.0
+	last_style = ""
+	_heard.clear()
+
+
+## Drops the 80 ms cap without forgetting which bubbles already popped.
+func clear_pop_window() -> void:
+	_pop_ms = PackedInt32Array()
+	_busy.erase(&"pop")
+	for player in _players:
+		player.stop()
 
 
 func pop_pressure() -> int:
@@ -188,20 +217,64 @@ func play(id: StringName, pitch_var: float = 0.05, volume_db: float = -6.0, pitc
 	return _start(id, stream, pitch_var, volume_db, pitch_mul)
 
 
-func play_pop(tier: int, split: bool = false) -> bool:
+## Style for a bubble. Missing ids (farmer, elites, the boss, …) are the click.
+static func pop_style(data: TdEnemyDef) -> String:
+	if data == null:
+		return "c"
+	return String(POP_STYLE.get(data.id, &"c"))
+
+
+func heard_ids() -> Array:
+	return _heard.keys()
+
+
+func heard_count(bubble_id: int) -> int:
+	if not _heard.has(bubble_id):
+		return 0
+	return int(_heard[bubble_id]["n"])
+
+
+func heard_def(bubble_id: int) -> String:
+	if not _heard.has(bubble_id):
+		return ""
+	return String(_heard[bubble_id]["def"])
+
+
+func heard_style(bubble_id: int) -> String:
+	if not _heard.has(bubble_id):
+		return ""
+	return String(_heard[bubble_id]["style"])
+
+
+## One pop for a real bubble. A second call with the same id plays nothing.
+func play_for(data: TdEnemyDef, bubble_id: int) -> bool:
+	return _emit(pop_tier(data), data, bubble_id)
+
+
+## Anonymous pop for the voice-cap tests. bubble_id < 0 is not latched.
+func play_pop(tier: int, bubble_id: int = -1) -> bool:
+	return _emit(tier, null, bubble_id)
+
+
+func _emit(tier: int, data: TdEnemyDef, bubble_id: int) -> bool:
+	if bubble_id >= 0 and _heard.has(bubble_id):
+		return false
 	var rank := clampi(tier, 0, 3)
-	if _variants.is_empty():
+	var style := "c" if data == null and rank >= 2 else ("a" if data == null else pop_style(data))
+	var bank: Array = _banks.get(style, [])
+	if bank.is_empty():
 		return false
 	_prune_pops()
 	if _pop_ms.size() >= POP_CAP or _live(&"pop") >= int(CAP[&"pop"]):
 		pops_dropped += 1
 		return false
 	var volume := POP_DB + POP_DUCK * float(_pop_ms.size())
-	if split:
-		volume += SPLIT_DB
-	var pitch := _tier_pitch(rank) * (SPLIT_PITCH if split else 1.0)
-	var stream: AudioStream = _variants[randi() % _variants.size()]
+	var pitch := _tier_pitch(rank)
+	if data != null and FRUIT_PITCH.has(data.id):
+		pitch = float(FRUIT_PITCH[data.id])
+	var stream: AudioStream = bank[randi() % bank.size()]
 	last_pitch_mul = pitch
+	last_style = style
 	if not _start(&"pop", stream, PITCH_JITTER, volume, pitch):
 		pops_dropped += 1
 		return false
@@ -210,6 +283,8 @@ func play_pop(tier: int, split: bool = false) -> bool:
 	last_pop_db = volume
 	if pops_played == 1:
 		first_pop_db = volume
+	if bubble_id >= 0:
+		_heard[bubble_id] = {"n": 1, "def": "" if data == null else String(data.id), "style": style}
 	return true
 
 

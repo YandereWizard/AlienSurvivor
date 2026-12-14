@@ -107,33 +107,47 @@ def render_variants() -> dict[str, list[np.ndarray]]:
     return rendered
 
 
-def mix_burst(takes: list[np.ndarray], rng: np.random.Generator) -> np.ndarray:
-    """Twenty pop attempts, ten of which pass the 80 ms voice cap."""
-    longest = max(len(take) for take in takes)
-    # Pitched copies can run a little longer than the source.
-    mix = np.zeros(int(longest * 1.2) + 8)
+# Strawberry, blueberry, lime, lemon, grape. Matches TdAudio.FRUIT_PITCH.
+CHAIN = (
+    ("a", 1.06),
+    ("a", 1.02),
+    ("a", 0.98),
+    ("c", 0.94),
+    ("c", 0.90),
+)
+
+
+def mix_burst(rendered: dict[str, list[np.ndarray]], rng: np.random.Generator) -> np.ndarray:
+    """Twenty mixed pop attempts. Ten pass the 80 ms voice cap."""
+    styles = ("a", "c")
+    longest = max(len(take) for takes in rendered.values() for take in takes)
+    span = int(0.08 * RATE) + int(longest * 1.2)
+    mix = np.zeros(span)
     for i in range(POP_CAP):
+        style = styles[int(rng.integers(0, len(styles)))]
+        takes = rendered[style]
         take = takes[int(rng.integers(0, len(takes)))]
-        tier = int(rng.integers(0, len(TIER_PITCH)))
-        pitch = TIER_PITCH[tier] * float(rng.uniform(1.0 - PITCH_JITTER, 1.0 + PITCH_JITTER))
+        base = CHAIN[int(rng.integers(0, len(CHAIN)))][1]
+        pitch = base * float(rng.uniform(1.0 - PITCH_JITTER, 1.0 + PITCH_JITTER))
         voiced = pitch_shift(take, pitch)
         gain = 10 ** ((POP_DB + POP_DUCK * i) / 20.0)
-        mix[: len(voiced)] += voiced * gain
+        at = int(rng.integers(0, int(0.08 * RATE)))
+        mix[at : at + len(voiced)] += voiced * gain
     return mix
 
 
 def write_preview(rendered: dict[str, list[np.ndarray]]) -> Path:
     rng = np.random.default_rng(9)
-    gap = int(0.18 * RATE)
-    breath = int(0.42 * RATE)
-    chunks: list[np.ndarray] = [np.zeros(int(0.08 * RATE))]
-    for style in ("a", "b", "c"):
-        for take in rendered[style]:
-            chunks.append(take)
-            chunks.append(np.zeros(gap))
-        chunks.append(np.zeros(breath))
-        chunks.append(mix_burst(rendered[style], rng))
-        chunks.append(np.zeros(breath))
+    gap = int(0.20 * RATE)
+    breath = int(0.45 * RATE)
+    chunks: list[np.ndarray] = [np.zeros(int(0.06 * RATE))]
+    for style, pitch in CHAIN:
+        take = rendered[style][1]
+        chunks.append(pitch_shift(take, pitch))
+        chunks.append(np.zeros(gap))
+    chunks.append(np.zeros(breath))
+    chunks.append(mix_burst(rendered, rng))
+    chunks.append(np.zeros(int(0.1 * RATE)))
     preview = np.concatenate(chunks)
     # The montage is a listening artifact, not a game asset.
     dest = Path("/opt/cursor/artifacts/td_pop_preview.wav")

@@ -182,3 +182,89 @@ if errs:
 print("TD_DRAFT_CAP PASS")
 print("towers", host[0], "drafts", host[2], "owned", host[3])
 PY
+
+echo "---- pop chain ----"
+sleep 0.4
+PC_HOST="$(mktemp)"
+PC_CLIENT="$(mktemp)"
+rm -f /tmp/td_pc_host.txt /tmp/td_pc_client.txt
+"$GODOT" --path "$ROOT" --position 40,40 --resolution 1280x720 \
+  res://td/scenes/lobby.tscn -- --td-host --td-autostart --td-pop-chain \
+  --td-report=/tmp/td_pc_host.txt --td-quit \
+  >"$PC_HOST" 2>&1 &
+PC_HOST_PID=$!
+sleep 0.6
+"$GODOT" --path "$ROOT" --position 80,80 --resolution 1280x720 \
+  res://td/scenes/lobby.tscn -- --td-address=127.0.0.1 --td-join --td-pop-chain \
+  --td-report=/tmp/td_pc_client.txt --td-quit \
+  >"$PC_CLIENT" 2>&1 &
+PC_CLIENT_PID=$!
+set +e
+wait "$PC_HOST_PID"
+PC_HOST_RC=$?
+wait "$PC_CLIENT_PID"
+PC_CLIENT_RC=$?
+set -e
+echo "---- pop host log ----"
+cat "$PC_HOST"
+echo "---- pop client log ----"
+cat "$PC_CLIENT"
+if [[ $PC_HOST_RC -ne 0 || $PC_CLIENT_RC -ne 0 ]]; then
+  echo "TD_POP_CHAIN FAIL exit host=$PC_HOST_RC client=$PC_CLIENT_RC"
+  exit 1
+fi
+python3 - << 'PY'
+from pathlib import Path
+EXPECT = {
+    "juice_grape": ("c", 1),
+    "juice_lemon": ("c", 2),
+    "juice_lime": ("a", 4),
+    "juice_blueberry": ("a", 8),
+    "juice_strawberry": ("a", 16),
+}
+def load(path):
+    rows = {}
+    total = None
+    for line in Path(path).read_text().splitlines():
+        if line.startswith("pop="):
+            bubble_s, def_id, count_s, style = line.split()
+            bubble = int(bubble_s.split("=", 1)[1])
+            rows[bubble] = (def_id, int(count_s), style)
+        elif line.startswith("pops="):
+            total = int(line.split("=", 1)[1])
+    return rows, total
+host, host_n = load("/tmp/td_pc_host.txt")
+client, client_n = load("/tmp/td_pc_client.txt")
+errs = []
+if host_n != 31 or client_n != 31:
+    errs.append(f"pop count host={host_n} client={client_n}")
+if set(host) != set(client):
+    missing = sorted(set(host) - set(client))
+    extra = sorted(set(client) - set(host))
+    errs.append(f"id set host-only={missing} client-only={extra}")
+for bubble, row in host.items():
+    if row[1] != 1:
+        errs.append(f"host bubble {bubble} played {row[1]}")
+    other = client.get(bubble)
+    if other and other[1] != 1:
+        errs.append(f"client bubble {bubble} played {other[1]}")
+    if other and other != row:
+        errs.append(f"bubble {bubble} host {row} client {other}")
+got = {}
+for def_id, count, style in host.values():
+    got.setdefault(def_id, {"n": 0, "style": style})
+    got[def_id]["n"] += 1
+    if got[def_id]["style"] != style:
+        errs.append(f"{def_id} mixed styles")
+for def_id, (style, n) in EXPECT.items():
+    row = got.get(def_id)
+    if row is None or row["n"] != n or row["style"] != style:
+        errs.append(f"{def_id} got {row} want {n} {style}")
+if errs:
+    print("TD_POP_CHAIN FAIL")
+    for e in errs:
+        print(" -", e)
+    raise SystemExit(1)
+print("TD_POP_CHAIN PASS")
+print("pops", host_n, "defs", {k: v["n"] for k, v in got.items()})
+PY
