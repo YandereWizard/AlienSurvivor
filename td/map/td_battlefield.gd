@@ -5,8 +5,6 @@ extends Node2D
 ## before towers exist.
 
 const GRASS := "res://art/world/grass.png"
-const DIRT := "res://art/world/dirt.png"
-const CHEVRON := "res://art/vfx/boss_chevron.png"
 const FLOWER := "res://art/world/scatter/flower.png"
 const TUFT := "res://art/world/scatter/tuft.png"
 const LANE_TINTS: Array[Color] = [
@@ -14,6 +12,7 @@ const LANE_TINTS: Array[Color] = [
 	Color("D7B56A"),
 	Color("E0C08A"),
 ]
+const LANE_HALF_DRAW := 34.0
 
 var _paths: Array[Path2D] = []
 var _layout: TdMapDef
@@ -35,9 +34,7 @@ func build(layout: TdMapDef) -> void:
 	for i in layout.paths.size():
 		var path := Path2D.new()
 		path.name = "Lane%d" % i
-		path.curve = Curve2D.new()
-		for point in layout.paths[i].points:
-			path.curve.add_point(point)
+		path.curve = TdRules.smooth_curve(layout.paths[i].points)
 		add_child(path)
 		_paths.append(path)
 		_paint_lane(path.curve, i)
@@ -77,82 +74,127 @@ func _paint_grass(size: Vector2) -> void:
 			spr.position = Vector2(x, y)
 			spr.z_index = -40
 			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.modulate = _grass_tint(x + tex.get_width() * 0.5, y + tex.get_height() * 0.5)
 			add_child(spr)
 			y += tex.get_height()
 		x += tex.get_width()
+	var wash := GroundWash.new()
+	wash.world_size = size
+	wash.z_index = -39
+	add_child(wash)
+
+
+func _grass_tint(x: float, y: float) -> Color:
+	var broad := sin(x * 0.0031 + 0.6) * 0.5 + sin(y * 0.0027 + 1.3) * 0.5
+	var cross := sin((x + y) * 0.0015 + 0.4)
+	var gain := clampf(1.0 + broad * 0.08 + cross * 0.045, 0.86, 1.12)
+	return Color(gain * 0.97, gain, gain * 0.9)
 
 
 func _paint_lane(curve: Curve2D, index: int) -> void:
 	var length := curve.get_baked_length()
 	if length < 2.0:
 		return
-	var edge := Line2D.new()
-	edge.width = 46.0
-	edge.default_color = Color("6E4E2E")
-	edge.joint_mode = Line2D.LINE_JOINT_ROUND
-	edge.begin_cap_mode = Line2D.LINE_CAP_ROUND
-	edge.end_cap_mode = Line2D.LINE_CAP_ROUND
-	edge.z_index = -32
-	var fill := Line2D.new()
-	fill.width = 34.0
-	fill.default_color = LANE_TINTS[index % LANE_TINTS.size()]
-	fill.joint_mode = Line2D.LINE_JOINT_ROUND
-	fill.begin_cap_mode = Line2D.LINE_CAP_ROUND
-	fill.end_cap_mode = Line2D.LINE_CAP_ROUND
-	fill.z_index = -31
-	var dirt := load(DIRT) as Texture2D
+	var tint: Color = LANE_TINTS[index % LANE_TINTS.size()]
+	var line := Line2D.new()
+	line.width = LANE_HALF_DRAW * 2.0
+	line.texture = _lane_strip(tint)
+	line.texture_mode = Line2D.LINE_TEXTURE_TILE
+	line.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	line.joint_mode = Line2D.LINE_JOINT_ROUND
+	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	line.end_cap_mode = Line2D.LINE_CAP_ROUND
+	line.antialiased = true
+	line.z_index = -32
 	var dist := 0.0
-	while dist <= length:
-		var point := curve.sample_baked(dist)
-		edge.add_point(point)
-		fill.add_point(point)
-		if dirt:
-			var stamp := Sprite2D.new()
-			stamp.texture = dirt
-			stamp.position = point
-			stamp.scale = Vector2(0.7, 0.55)
-			stamp.rotation = _tangent_angle(curve, dist, length)
-			stamp.z_index = -30
-			stamp.modulate = Color(1, 1, 1, 0.92)
-			stamp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			add_child(stamp)
-		dist += 22.0
-	add_child(edge)
-	add_child(fill)
-	var chevron_tex := load(CHEVRON) as Texture2D
-	if chevron_tex:
-		var mark := Sprite2D.new()
-		mark.texture = chevron_tex
-		mark.position = curve.sample_baked(minf(28.0, length * 0.15))
-		mark.rotation = _tangent_angle(curve, 28.0, length)
-		mark.scale = Vector2(0.55, 0.55)
-		mark.modulate = Color("F3C75E") if index == 0 else (Color("EF765E") if index == 1 else Color("8879C4"))
-		mark.z_index = -20
-		add_child(mark)
+	while dist < length:
+		line.add_point(curve.sample_baked(dist))
+		dist += 4.0
+	line.add_point(curve.sample_baked(length))
+	add_child(line)
 
 
-func _tangent_angle(curve: Curve2D, dist: float, length: float) -> float:
-	var a := curve.sample_baked(clampf(dist, 0.0, length))
-	var b := curve.sample_baked(clampf(dist + 12.0, 0.0, length))
-	return (b - a).angle()
+func _lane_strip(tint: Color) -> Texture2D:
+	var h := 96
+	var img := Image.create(2, h, false, Image.FORMAT_RGBA8)
+	var light := tint.lightened(0.14)
+	var dark := tint.darkened(0.28).lerp(Color("4A3420"), 0.28)
+	for y in h:
+		var d := absf((float(y) + 0.5) / float(h) - 0.5) * 2.0
+		var col := light.lerp(tint, smoothstep(0.1, 0.55, d))
+		col = col.lerp(dark, smoothstep(0.58, 0.9, d))
+		col.a = (1.0 - smoothstep(0.52, 1.0, d)) * 0.94
+		img.set_pixel(0, y, col)
+		img.set_pixel(1, y, col)
+	return ImageTexture.create_from_image(img)
 
 
 func _paint_build(points: PackedVector2Array) -> void:
 	if points.size() < 3:
 		return
-	var poly := Polygon2D.new()
-	poly.polygon = points
-	poly.color = Color(0.318, 0.749, 0.706, 0.40)
-	poly.z_index = -18
-	add_child(poly)
+	var rect := _bounds(points)
+	var radius := minf(14.0, minf(rect.size.x, rect.size.y) * 0.32)
+	var outline := _rounded_rect(rect, radius, 7)
+	var fill := Polygon2D.new()
+	fill.polygon = outline
+	fill.color = Color(0.30, 0.70, 0.66, 0.30)
+	fill.z_index = -18
+	add_child(fill)
+	var inset := rect.grow(-7.0)
+	if inset.size.x > 12.0 and inset.size.y > 12.0:
+		var inner := Polygon2D.new()
+		inner.polygon = _rounded_rect(inset, maxf(radius - 6.0, 4.0), 6)
+		inner.color = Color(0.78, 0.94, 0.91, 0.16)
+		inner.z_index = -17
+		add_child(inner)
+	var glow := _pad_line(outline, 9.0, Color(0.40, 0.78, 0.74, 0.16), -17)
+	add_child(glow)
+	add_child(_pad_line(outline, 2.0, Color(0.62, 0.88, 0.84, 0.82), -16))
+
+
+func _pad_line(points: PackedVector2Array, width: float, color: Color, z: int) -> Line2D:
 	var line := Line2D.new()
-	line.width = 3.0
-	line.default_color = Color("1E6F68")
+	line.width = width
+	line.default_color = color
 	line.closed = true
-	line.z_index = -17
+	line.joint_mode = Line2D.LINE_JOINT_ROUND
+	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	line.end_cap_mode = Line2D.LINE_CAP_ROUND
+	line.antialiased = true
+	line.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	line.z_index = z
+	line.points = points
+	return line
+
+
+func _bounds(points: PackedVector2Array) -> Rect2:
+	var rect := Rect2(points[0], Vector2.ZERO)
 	for point in points:
-		line.add_point(point)
-	add_child(line)
+		rect = rect.expand(point)
+	return rect
+
+
+func _rounded_rect(rect: Rect2, radius: float, segments: int) -> PackedVector2Array:
+	var r := minf(radius, minf(rect.size.x, rect.size.y) * 0.5 - 0.5)
+	var pts := PackedVector2Array()
+	if r < 1.0:
+		pts.append(rect.position)
+		pts.append(Vector2(rect.end.x, rect.position.y))
+		pts.append(rect.end)
+		pts.append(Vector2(rect.position.x, rect.end.y))
+		return pts
+	var centers: Array[Vector2] = [
+		rect.position + Vector2(rect.size.x - r, r),
+		rect.position + Vector2(rect.size.x - r, rect.size.y - r),
+		rect.position + Vector2(r, rect.size.y - r),
+		rect.position + Vector2(r, r),
+	]
+	var start: Array[float] = [-PI * 0.5, 0.0, PI * 0.5, PI]
+	for c in centers.size():
+		for s in segments:
+			var angle := start[c] + (PI * 0.5) * float(s) / float(segments)
+			pts.append(centers[c] + Vector2(cos(angle), sin(angle)) * r)
+	return pts
 
 
 func _paint_props(layout: TdMapDef) -> void:
@@ -195,15 +237,31 @@ func _paint_decor(layout: TdMapDef) -> void:
 		add_child(spr)
 
 
-func _draw() -> void:
-	if _layout == null or not show_pads:
-		return
-	var font := ThemeDB.fallback_font
-	for area in _layout.build_areas:
-		if area.points.is_empty():
-			continue
-		var corner := area.points[0]
-		for point in area.points:
-			if point.y < corner.y or (point.y == corner.y and point.x < corner.x):
-				corner = point
-		draw_string(font, corner + Vector2(8, 16), "BUILD", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.957, 0.91, 0.82, 0.7))
+class GroundWash extends Node2D:
+	var world_size := Vector2(1280, 720)
+
+
+	func _draw() -> void:
+		var size := world_size
+		var patches: Array = [
+			[Vector2(size.x * 0.16, size.y * 0.74), Vector2(240, 150), Color(0.72, 0.82, 0.38)],
+			[Vector2(size.x * 0.70, size.y * 0.20), Vector2(280, 170), Color(0.34, 0.46, 0.18)],
+			[Vector2(size.x * 0.46, size.y * 0.52), Vector2(320, 140), Color(0.55, 0.64, 0.28)],
+			[Vector2(size.x * 0.86, size.y * 0.68), Vector2(200, 130), Color(0.40, 0.52, 0.20)],
+			[Vector2(size.x * 0.28, size.y * 0.24), Vector2(220, 160), Color(0.48, 0.58, 0.22)],
+		]
+		for patch in patches:
+			_blob(patch[0], patch[1], patch[2])
+
+
+	func _blob(center: Vector2, radii: Vector2, tint: Color) -> void:
+		# Many faint rings. Each ring's own alpha stays tiny so the edge
+		# does not draw a contour, and the center darkens by stacking.
+		var rings := 42
+		for i in rings:
+			var t := float(i) / float(rings - 1)
+			var scale := radii * lerpf(1.0, 0.1, t)
+			var alpha := lerpf(0.004, 0.016, t * t)
+			draw_set_transform(center, 0.0, scale)
+			draw_circle(Vector2.ZERO, 1.0, Color(tint.r, tint.g, tint.b, alpha))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
