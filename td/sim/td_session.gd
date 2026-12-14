@@ -204,7 +204,7 @@ func _arm_wave() -> void:
 		_wave_committed = false
 		return
 	var lanes := _curves.size()
-	if _march.seeded and wave_index > 0 and lanes > 0:
+	if _march.seeded and lanes > 0:
 		for job in TdWaveRoll.compose(_march, run_seed, wave_index, lanes):
 			var count := int(job["count"])
 			for i in count:
