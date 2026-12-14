@@ -239,6 +239,22 @@ if ! grep -q "TD_REWARD PASS" "$RW_LOG"; then
   echo "TD_REWARD FAIL (missing PASS line)"
   exit 1
 fi
+echo "Tower defense pop SFX + juice..."
+python3 "$ROOT/tools/check_td_sfx.py"
+JUICE_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/td_juice_test.tscn >"$JUICE_LOG" 2>&1
+JUICE_RC=$?
+set -e
+cat "$JUICE_LOG"
+if [[ $JUICE_RC -ne 0 ]] || grep -E "SCRIPT ERROR|freed object|Trying to cast" "$JUICE_LOG"; then
+  echo "TD_JUICE FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "TD_JUICE PASS" "$JUICE_LOG"; then
+  echo "TD_JUICE FAIL (missing PASS line)"
+  exit 1
+fi
 echo "Booting main scene for 90 frames..."
 "$GODOT" --headless --path "$ROOT" --quit-after 90
 echo "All smoke steps finished."

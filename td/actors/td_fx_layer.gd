@@ -92,6 +92,12 @@ func _paint(item: Dictionary) -> void:
 	var age := float(item.get("age", 0.0))
 	var life := maxf(float(item.get("life", 0.2)), 0.05)
 	var scale := float(item.get("scale", 1.0))
+	if kind == TdCombat.FX_POP:
+		return
+	if kind >= TdCombat.FX_HIT_ZAP and kind <= TdCombat.FX_HIT_GOLD:
+		if age <= 0.08:
+			_spark(a, _hit_color(kind))
+		return
 	match kind:
 		TdCombat.FX_ZAP:
 			_zap_bolt(a, b)
@@ -135,6 +141,29 @@ func _paint(item: Dictionary) -> void:
 		TdCombat.FX_GOLD:
 			_streak(a, b, Color("FFF1A8"), 7.0)
 			draw_circle(a, 5.0, Color("F3C75E"))
+
+
+func _hit_color(kind: int) -> Color:
+	match kind:
+		TdCombat.FX_HIT_ZAP:
+			return Color("FFE38A")
+		TdCombat.FX_HIT_LANCE:
+			return Color("7EE7FF")
+		TdCombat.FX_HIT_GOLD:
+			return Color("FFE38A")
+		_:
+			return Color("F3C75E")
+
+
+func _spark(at: Vector2, color: Color) -> void:
+	var center := at.round()
+	var rad := 5.0
+	draw_colored_polygon(PackedVector2Array([
+		center + Vector2(0, -rad),
+		center + Vector2(rad, 0),
+		center + Vector2(0, rad),
+		center + Vector2(-rad, 0),
+	]), color)
 
 
 func _zap_bolt(a: Vector2, b: Vector2) -> void:

@@ -21,6 +21,7 @@ AudioMgr="*res://scripts/autoload/audio_mgr.gd"
 Vfx="*res://scripts/autoload/vfx_pool.gd"
 HitStop="*res://scripts/autoload/hit_stop.gd"
 TdNet="*res://td/autoload/td_net.gd"
+TdAudio="*res://td/audio/td_audio.gd"
 
 [display]
 

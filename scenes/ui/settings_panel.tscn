@@ -6,7 +6,7 @@
 process_mode = 3
 visible = false
 offset_right = 440.0
-offset_bottom = 280.0
+offset_bottom = 420.0
 script = ExtResource("1_settings")
 
 [node name="VBox" type="VBoxContainer" parent="."]
@@ -92,8 +92,38 @@ layout_mode = 2
 text = "90%"
 horizontal_alignment = 2
 
+[node name="Ui" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Label" type="Label" parent="VBox/Ui"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+text = "UI"
+
+[node name="Slider" type="HSlider" parent="VBox/Ui"]
+custom_minimum_size = Vector2(220, 18)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+max_value = 1.0
+step = 0.01
+value = 0.85
+
+[node name="Value" type="Label" parent="VBox/Ui"]
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+text = "85%"
+horizontal_alignment = 2
+
 [node name="DamageNumbers" type="CheckButton" parent="VBox"]
 layout_mode = 2
 focus_mode = 2
 text = "Damage numbers"
+button_pressed = true
+
+[node name="ScreenShake" type="CheckButton" parent="VBox"]
+layout_mode = 2
+focus_mode = 2
+text = "Screen shake"
 button_pressed = true

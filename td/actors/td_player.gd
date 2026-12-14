@@ -40,7 +40,7 @@ func _build_visual() -> void:
 		shadow.position = Vector2(0, 8)
 		shadow.scale = Vector2(1.4, 0.7)
 		shadow.modulate = Color(0.08, 0.1, 0.16, 0.55)
-		shadow.z_index = -2
+		shadow.z_index = 0
 		shadow.show_behind_parent = true
 		add_child(shadow)
 	if ResourceLoader.exists(RING):
@@ -50,7 +50,7 @@ func _build_visual() -> void:
 		ring.position = Vector2(0, 4)
 		ring.name = "SlotRing"
 		ring.modulate = TdSession.SLOT_COLORS[slot % TdSession.SLOT_COLORS.size()]
-		ring.z_index = -1
+		ring.z_index = 0
 		ring.show_behind_parent = true
 		add_child(ring)
 	_visual = Node2D.new()
@@ -67,15 +67,15 @@ func _build_visual() -> void:
 	FrameSheets.apply_feet(_body, data.canvas, data.anchor)
 	_visual.add_child(_body)
 	if data.composite_head:
-		_add_overlay(data.face_texture, data.canvas, data.anchor, 1)
-		_add_overlay(data.glass_texture, data.canvas, data.anchor, 2)
+		_add_overlay(data.face_texture, data.canvas, data.anchor)
+		_add_overlay(data.glass_texture, data.canvas, data.anchor)
 	_shot_range = data.shot_range
 	if data.gun_texture != "" and ResourceLoader.exists(data.gun_texture):
 		_gun = Sprite2D.new()
 		_gun.texture = load(data.gun_texture)
 		_gun.position = Vector2(20, -30)
 		_gun.scale = Vector2(data.gun_scale, data.gun_scale)
-		_gun.z_index = 4
+		_gun.z_index = 0
 		_gun.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		add_child(_gun)
 
@@ -156,12 +156,13 @@ func _draw_heal_pulse() -> void:
 	draw_arc(Vector2(0, -10), wobble, 0, TAU, 20, Color(0.32, 0.85, 0.78, 0.85), 3.0, true)
 
 
-func _add_overlay(path: String, canvas: Vector2, anchor: Vector2, z: int) -> void:
+func _add_overlay(path: String, canvas: Vector2, anchor: Vector2) -> void:
 	if path == "" or not ResourceLoader.exists(path):
 		return
 	var spr := Sprite2D.new()
 	spr.texture = load(path)
-	spr.z_index = z
+	# Stay in the actor y-sort. A higher z would paint the head over barns and towers.
+	spr.z_index = 0
 	FrameSheets.apply_feet(spr, canvas, anchor)
 	_visual.add_child(spr)
 

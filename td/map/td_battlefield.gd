@@ -262,6 +262,9 @@ func _paint_props(layout: TdMapDef) -> void:
 		spr.z_index = 0
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		spr.set_meta("ysort_prop", true)
+		# Drawn on the authored point. Sort uses the ground line instead.
+		var half := spr.texture.get_height() * spr.scale.y * 0.5
+		spr.set_meta("sort_feet", prop.position.y + half)
 		add_child(spr)
 
 

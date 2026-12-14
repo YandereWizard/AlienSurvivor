@@ -210,7 +210,7 @@ func play_juice_pop(layer: int = 1) -> void:
 		_play(&"juice_cluster", 0.05, BUBBLE_POP_DB - 1.0, 0.94)
 
 
-func _play(id: StringName, pitch_var: float, volume_db: float, pitch_mul: float) -> void:
+func _play(id: StringName, pitch_var: float, volume_db: float, pitch_mul: float, bus_name: String = "SFX") -> void:
 	var stream: AudioStream = _streams.get(id)
 	if stream == null:
 		return
@@ -221,6 +221,7 @@ func _play(id: StringName, pitch_var: float, volume_db: float, pitch_mul: float)
 	var p := _players[_cursor]
 	_cursor = (_cursor + 1) % _players.size()
 	p.stop()
+	p.bus = bus_name
 	p.stream = stream
 	p.pitch_scale = clampf((randf_range(1.0 - pitch_var, 1.0 + pitch_var)) * pitch_mul, 0.7, 1.55)
 	p.volume_db = volume_db + randf_range(-1.2, 0.6)
@@ -238,7 +239,8 @@ func _play(id: StringName, pitch_var: float, volume_db: float, pitch_mul: float)
 
 
 func play_ui() -> void:
-	play(&"ui_click", 0.02, -4.0)
+	_ensure_buses()
+	_play(&"ui_click", 0.02, -4.0, 1.0, "UI")
 
 
 func start_music(kind: StringName = &"") -> void:
@@ -299,7 +301,7 @@ func _set_music_lin(lin: float) -> void:
 
 
 func _ensure_buses() -> void:
-	for bus in ["SFX", "Music"]:
+	for bus in ["SFX", "Music", "UI"]:
 		if AudioServer.get_bus_index(bus) >= 0:
 			continue
 		AudioServer.add_bus()

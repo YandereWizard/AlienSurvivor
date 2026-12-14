@@ -438,15 +438,15 @@ func kill_enemy(id: int, killer: int = 0) -> void:
 				if bool(st.get("cinder", false)) and born >= 0:
 					TdFight.burn(self, born, 12.0, 1.6, {"cinder": true}, false)
 	impacts.append({
-		"kind": TdCombat.FX_BLAST,
+		"kind": TdCombat.FX_POP,
 		"x": at.x,
 		"y": at.y,
 		"tx": at.x,
 		"ty": at.y,
 		"age": 0.0,
-		"life": 0.32,
+		"life": 0.36,
 		"speed": 0.0,
-		"scale": 0.7,
+		"scale": TdAudio.pop_scale(data),
 	})
 
 

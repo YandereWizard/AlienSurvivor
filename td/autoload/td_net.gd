@@ -18,6 +18,10 @@ var lane_demo: bool = false
 var reward_demo: bool = false
 var reward_shot_dir: String = ""
 var reward_seed: int = 0
+## Directory for a real-match pop capture. Empty during normal play.
+var juice_capture: String = ""
+## Directory for the feet-sort check. Empty during normal play.
+var sort_probe: String = ""
 var weapon_picks: Dictionary = {}
 ## Host's map. Clients copy it from the lobby roster and from travel_to_match.
 var map_id: StringName = &"farm_test"
@@ -131,6 +135,8 @@ func leave_to_title() -> void:
 	reward_demo = false
 	reward_shot_dir = ""
 	reward_seed = 0
+	juice_capture = ""
+	sort_probe = ""
 	queue_host = false
 	queue_join = false
 	close()

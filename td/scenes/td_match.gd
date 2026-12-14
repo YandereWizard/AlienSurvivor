@@ -48,6 +48,10 @@ func _ready() -> void:
 	fx.name = "Fx"
 	fx.setup(session)
 	$World.add_child(fx)
+	var juice := TdJuice.new()
+	juice.name = "Juice"
+	$World.add_child(juice)
+	juice.setup(session, cam)
 	shop = TdShop.new()
 	shop.name = "Shop"
 	$HUD.add_child(shop)
@@ -70,6 +74,16 @@ func _ready() -> void:
 		showcase.name = "Showcase"
 		add_child(showcase)
 		showcase.start(self)
+	if TdNet.juice_capture != "":
+		var script: GDScript = load("res://tools/td_juice_capture.gd") as GDScript
+		var cap: Node = script.new() as Node
+		cap.name = "JuiceCapture"
+		add_child(cap)
+	if TdNet.sort_probe != "":
+		var probe_script: GDScript = load("res://tools/td_sort_probe.gd") as GDScript
+		var probe: Node = probe_script.new() as Node
+		probe.name = "SortProbe"
+		add_child(probe)
 	if not multiplayer.peer_disconnected.is_connected(_on_peer_left):
 		multiplayer.peer_disconnected.connect(_on_peer_left)
 
@@ -78,6 +92,9 @@ func _lift_props() -> void:
 	# Props share the actor list so a player in front of a barn or tower
 	# draws over it, and a player behind draws under it.
 	var actors := $World/Actors as Node2D
+	# Engine y-sort uses the node origin. Props stay centered on their
+	# authored point, so the order is applied by hand from sort_feet.
+	actors.y_sort_enabled = false
 	var props: Array[Node] = []
 	for child in battlefield.get_children():
 		if bool(child.get_meta("ysort_prop", false)):
@@ -228,6 +245,7 @@ func _process(delta: float) -> void:
 	if _wipe_left > 0.0:
 		_wipe_left = maxf(_wipe_left - delta, 0.0)
 	_sync_actors()
+	_sort_actors.call_deferred()
 	_refresh_hud()
 	_scripted(delta)
 	_build_demo(delta)
@@ -235,6 +253,29 @@ func _process(delta: float) -> void:
 	_lane_demo(delta)
 	_reward_demo(delta)
 	_map_shot(delta)
+
+
+func _sort_actors() -> void:
+	var actors := $World/Actors as Node2D
+	if actors == null:
+		return
+	var kids: Array[Node] = []
+	for child in actors.get_children():
+		kids.append(child)
+	kids.sort_custom(func(a: Node, b: Node) -> bool:
+		return _feet_y(a) < _feet_y(b)
+	)
+	for i in kids.size():
+		if actors.get_child(i) != kids[i]:
+			actors.move_child(kids[i], i)
+
+
+func _feet_y(node: Node) -> float:
+	if node.has_meta("sort_feet"):
+		return float(node.get_meta("sort_feet"))
+	if node is Node2D:
+		return (node as Node2D).position.y
+	return 0.0
 
 
 func _refresh_hud() -> void:
@@ -621,7 +662,7 @@ func _write_reward_report() -> void:
 
 
 func _map_shot(delta: float) -> void:
-	if TdNet.gallery_dir != "" or TdNet.showcase_dir != "" or TdNet.build_demo or TdNet.upgrade_demo or TdNet.lane_demo:
+	if TdNet.gallery_dir != "" or TdNet.showcase_dir != "" or TdNet.build_demo or TdNet.upgrade_demo or TdNet.lane_demo or TdNet.juice_capture != "":
 		return
 	if TdNet.scripted or TdNet.shot_path == "" or _shot_saved:
 		return
