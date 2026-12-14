@@ -1,17 +1,48 @@
 class_name TdTowerView
 extends Node2D
-## Built tower. Pebble, glass dome included, is about 94px tall (the helmet
-## reaches the top of the 192px canvas and the feet sit at y=189, drawn at
-## half scale). The plinth, shaft, and weapon run about 1.4–1.5 times that.
-## Names are not drawn here. The shop and the selected-tower panel show them.
+## Built tower. Pebble is about 95px tall. The plinth and weapon run about
+## 1.4–1.5 times that. The footprint center is this node's origin, so the
+## base sits in the middle of the pad cell that was clicked. Names are not
+## drawn here.
 
 var tower_id: int = 0
 var _session: TdSession
-var _sprite: Sprite2D
 var _kind: String = ""
 var _role: Color = Color("F3C75E")
+var _art: Texture2D
+var _art_scale: float = 1.0
+var _art_pos: Vector2 = Vector2.ZERO
+var _art_tint: Color = Color.WHITE
 
-const FOOT := 8.0
+const NAVY := Color("25354C")
+const CREAM := Color("F4E8D1")
+const DARK := Color("1A2636")
+const MID := Color("3E5674")
+
+# scale, mount x, seat y (top of the body), how far the art sinks into that seat.
+const _MOUNT := {
+	"machine_gun": [1.02, 0.0, -114.0, 30.0],
+	"cannon": [1.65, 4.0, -126.0, 28.0],
+	"frost": [0.92, 0.0, -108.0, 20.0],
+	"tesla": [0.82, 0.0, -108.0, 10.0],
+	"flamethrower": [1.35, 8.0, -138.0, 40.0],
+}
+# Opaque pixels of the borrowed weapon art, so the gun is seated on its
+# pixels and not on the empty margin of the canvas.
+const _BOX := {
+	"machine_gun": Rect2(48, 23, 70, 57),
+	"cannon": Rect2(7, 11, 57, 27),
+	"frost": Rect2(3, 3, 48, 53),
+	"tesla": Rect2(3, 3, 56, 60),
+	"flamethrower": Rect2(9, 8, 54, 30),
+}
+const _CANVAS := {
+	"machine_gun": Vector2(128, 128),
+	"cannon": Vector2(64, 40),
+	"frost": Vector2(54, 60),
+	"tesla": Vector2(62, 66),
+	"flamethrower": Vector2(64, 40),
+}
 
 
 func setup(id: int, session: TdSession) -> void:
@@ -25,16 +56,24 @@ func setup(id: int, session: TdSession) -> void:
 		return
 	_kind = String(data.id)
 	_role = _role_color(_kind)
+	_art_tint = _weapon_tint(_kind)
 	if data.visual_path != "" and ResourceLoader.exists(data.visual_path):
-		_sprite = Sprite2D.new()
-		_sprite.texture = load(data.visual_path)
-		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_sprite.modulate = _weapon_tint(_kind)
-		var mount := _mount(_kind)
-		_sprite.scale = Vector2(mount.x, mount.x)
-		_sprite.position = Vector2(mount.y, mount.z)
-		_sprite.z_index = 1
-		add_child(_sprite)
+		_art = load(data.visual_path)
+		_seat_art()
+
+
+func _seat_art() -> void:
+	var spec: Array = _MOUNT.get(_kind, _MOUNT["machine_gun"])
+	var scale := float(spec[0])
+	var mount_x := float(spec[1])
+	var seat_y := float(spec[2])
+	var sink := float(spec[3])
+	var box: Rect2 = _BOX[_kind]
+	var size: Vector2 = _CANVAS[_kind]
+	var bottom := (box.position.y + box.size.y - size.y * 0.5) * scale
+	var mid_x := (box.position.x + box.size.x * 0.5 - size.x * 0.5) * scale
+	_art_scale = scale
+	_art_pos = Vector2(mount_x - mid_x, seat_y + sink - bottom)
 
 
 func _process(_delta: float) -> void:
@@ -45,7 +84,9 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_colored_polygon(_ellipse(Vector2(0, FOOT + 3), 26, 8), Color(0.08, 0.1, 0.14, 0.4))
+	# One shadow, centered on the footprint. The plinth bottom is y = 0,
+	# the same point the pad click and the placement ghost use.
+	draw_colored_polygon(_ellipse(Vector2(0, 4), 24, 7), Color(0.08, 0.1, 0.14, 0.42))
 	match _kind:
 		"cannon":
 			_cannon()
@@ -57,63 +98,80 @@ func _draw() -> void:
 			_flame()
 		_:
 			_gun()
+	_paint_art()
+	match _kind:
+		"cannon":
+			draw_rect(Rect2(-18, -126, 36, 16), NAVY)
+		"flamethrower":
+			draw_circle(Vector2(6, -122), 14.0, NAVY)
+			draw_circle(Vector2(10, -122), 8.0, _role)
+		"machine_gun":
+			draw_rect(Rect2(-16, -114, 32, 14), NAVY)
+			draw_rect(Rect2(-12, -110, 24, 5), _role)
+		_:
+			pass
+
+
+func _paint_art() -> void:
+	if _art == null:
+		return
+	draw_set_transform(_art_pos, 0.0, Vector2(_art_scale, _art_scale))
+	draw_texture(_art, -_art.get_size() * 0.5, _art_tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _gun() -> void:
-	_plinth(28, Color("25354C"), Color("F3C75E"))
-	draw_rect(Rect2(-16, -86, 32, 70), Color("25354C"))
-	draw_rect(Rect2(-12, -80, 24, 58), Color("3E5674"))
-	draw_rect(Rect2(-12, -80, 24, 12), _role)
-	draw_rect(Rect2(-22, -48, 10, 16), Color("25354C"))
-	draw_rect(Rect2(12, -52, 8, 12), Color("1A2636"))
+	_plinth(22, _role)
+	draw_rect(Rect2(-14, -114, 28, 98), NAVY)
+	draw_rect(Rect2(-10, -108, 20, 86), MID)
+	draw_rect(Rect2(-10, -108, 20, 10), _role)
+	draw_rect(Rect2(-20, -52, 8, 14), NAVY)
+	draw_rect(Rect2(12, -56, 8, 12), DARK)
 
 
 func _cannon() -> void:
-	_plinth(32, Color("25354C"), Color("EF765E"))
-	draw_rect(Rect2(-22, -58, 44, 42), Color("25354C"))
-	draw_rect(Rect2(-18, -52, 36, 30), Color("6A3A36"))
-	draw_rect(Rect2(8, -48, 36, 14), _role)
-	draw_circle(Vector2(42, -41), 7.0, Color("F4E8D1"))
-	draw_rect(Rect2(-9, -100, 18, 44), Color("25354C"))
+	_plinth(26, _role, 18)
+	draw_rect(Rect2(-18, -126, 36, 108), NAVY)
+	draw_rect(Rect2(-14, -118, 28, 66), Color("6A3A36"))
+	draw_rect(Rect2(-14, -118, 28, 10), _role)
 
 
 func _frost() -> void:
-	_plinth(24, Color("25354C"), Color("51BFB4"))
+	_plinth(22, _role)
 	draw_colored_polygon(PackedVector2Array([
-		Vector2(0, -108), Vector2(-18, -8), Vector2(18, -8),
-	]), Color("25354C"))
+		Vector2(0, -118), Vector2(-18, -12), Vector2(18, -12),
+	]), NAVY)
 	draw_colored_polygon(PackedVector2Array([
-		Vector2(0, -100), Vector2(-12, -12), Vector2(12, -12),
+		Vector2(0, -108), Vector2(-12, -16), Vector2(12, -16),
 	]), Color("7ED4CE"))
-	draw_line(Vector2(0, -96), Vector2(0, -16), Color("F4E8D1"), 3.0)
+	draw_line(Vector2(0, -104), Vector2(0, -20), CREAM, 3.0)
 
 
 func _tesla() -> void:
-	_plinth(22, Color("25354C"), Color("8879C4"))
-	draw_rect(Rect2(-7, -96, 14, 82), Color("25354C"))
-	draw_rect(Rect2(-5, -92, 7, 74), Color("5C4E86"))
-	draw_line(Vector2(-26, -52), Vector2(26, -52), _role, 5.0)
-	draw_line(Vector2(-20, -74), Vector2(20, -74), Color("C9B7FF"), 5.0)
-	draw_circle(Vector2(-26, -52), 5.0, Color("F4E8D1"))
-	draw_circle(Vector2(26, -52), 5.0, Color("F4E8D1"))
+	_plinth(20, _role, 14)
+	draw_rect(Rect2(-6, -108, 12, 94), NAVY)
+	draw_rect(Rect2(-4, -104, 6, 86), Color("5C4E86"))
+	draw_line(Vector2(-24, -52), Vector2(24, -52), _role, 5.0)
+	draw_line(Vector2(-18, -74), Vector2(18, -74), Color("C9B7FF"), 5.0)
+	draw_circle(Vector2(-24, -52), 4.0, CREAM)
+	draw_circle(Vector2(24, -52), 4.0, CREAM)
 
 
 func _flame() -> void:
-	_plinth(30, Color("25354C"), Color("E0703A"))
-	draw_circle(Vector2(-8, -22), 18.0, Color("25354C"))
-	draw_circle(Vector2(8, -40), 20.0, Color("8A4030"))
-	draw_circle(Vector2(8, -40), 13.0, _role)
-	draw_circle(Vector2(0, -78), 16.0, Color("25354C"))
-	draw_circle(Vector2(0, -78), 10.0, Color("C45A32"))
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(12, -86), Vector2(44, -74), Vector2(12, -62),
-	]), Color("F3C75E"))
+	_plinth(24, _role)
+	# One tank. The end caps overlap the shaft and the plinth, so it is not a stack of separate bubbles.
+	draw_rect(Rect2(-16, -130, 32, 114), NAVY)
+	draw_circle(Vector2(0, -130), 16.0, NAVY)
+	draw_circle(Vector2(0, -22), 16.0, NAVY)
+	draw_rect(Rect2(-10, -122, 20, 94), Color("8A4030"))
+	draw_circle(Vector2(0, -122), 10.0, Color("8A4030"))
+	draw_circle(Vector2(0, -30), 10.0, _role)
 
 
-func _plinth(half: float, body: Color, trim: Color) -> void:
-	draw_rect(Rect2(-half, FOOT - 18, half * 2.0, 18), body)
-	draw_rect(Rect2(-half + 4, FOOT - 14, half * 2.0 - 8, 6), trim)
-	draw_rect(Rect2(-half + 4, FOOT - 6, half * 2.0 - 8, 4), Color("1A2636"))
+func _plinth(half: float, trim: Color, height: float = 16.0) -> void:
+	draw_rect(Rect2(-half, -height, half * 2.0, height), NAVY)
+	draw_rect(Rect2(-half + 4, -height + 4, half * 2.0 - 8, 5), trim)
+	draw_rect(Rect2(-half + 3, -5, half * 2.0 - 6, 4), DARK)
 
 
 func _ellipse(center: Vector2, rx: float, ry: float) -> PackedVector2Array:
@@ -122,21 +180,6 @@ func _ellipse(center: Vector2, rx: float, ry: float) -> PackedVector2Array:
 		var a := TAU * float(i) / 14.0
 		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
 	return pts
-
-
-func _mount(kind: String) -> Vector3:
-	# x = scale, y = sprite x, z = sprite y. The weapon sits on the shaft.
-	match kind:
-		"cannon":
-			return Vector3(1.45, 8, -112)
-		"frost":
-			return Vector3(0.95, 0, -108)
-		"tesla":
-			return Vector3(0.85, 0, -112)
-		"flamethrower":
-			return Vector3(1.4, 6, -102)
-		_:
-			return Vector3(0.78, 10, -96)
 
 
 func _role_color(kind: String) -> Color:

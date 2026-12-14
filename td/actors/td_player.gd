@@ -40,14 +40,16 @@ func _build_visual() -> void:
 		shadow.scale = Vector2(1.4, 0.7)
 		shadow.modulate = Color(0.08, 0.1, 0.16, 0.55)
 		shadow.z_index = -2
+		shadow.show_behind_parent = true
 		add_child(shadow)
 	if ResourceLoader.exists(RING):
 		var ring := Sprite2D.new()
 		ring.texture = load(RING)
-		ring.scale = Vector2(0.34, 0.34)
-		ring.position = Vector2(0, 6)
+		ring.scale = Vector2(0.22, 0.12)
+		ring.position = Vector2(0, 4)
 		ring.modulate = TdSession.SLOT_COLORS[slot % TdSession.SLOT_COLORS.size()]
 		ring.z_index = -1
+		ring.show_behind_parent = true
 		add_child(ring)
 	_visual = Node2D.new()
 	_visual.name = "Visual"
@@ -69,9 +71,9 @@ func _build_visual() -> void:
 	if data.gun_texture != "" and ResourceLoader.exists(data.gun_texture):
 		_gun = Sprite2D.new()
 		_gun.texture = load(data.gun_texture)
-		_gun.position = Vector2(16, -26)
+		_gun.position = Vector2(20, -30)
 		_gun.scale = Vector2(data.gun_scale, data.gun_scale)
-		_gun.z_index = 3
+		_gun.z_index = 4
 		_gun.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		add_child(_gun)
 
@@ -152,7 +154,9 @@ func _aim_gun() -> void:
 	if aim.length_squared() < 0.01:
 		aim = Vector2(_facing, 0.0)
 	_gun.rotation = aim.angle()
-	_gun.position = Vector2(16.0 * (_facing if _facing != 0.0 else 1.0), -22.0)
+	var side := 1.0 if cos(_gun.rotation) >= 0.0 else -1.0
+	_gun.flip_v = side < 0.0
+	_gun.position = Vector2(20.0 * side, -30.0)
 
 
 func is_local() -> bool:

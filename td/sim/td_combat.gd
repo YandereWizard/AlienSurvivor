@@ -51,7 +51,9 @@ static func _player_shots(session: TdSession, delta: float) -> void:
 			continue
 		st["shot_cd"] = who.shot_interval
 		var aim := session.enemy_world_pos(target)
-		_launch(session, FX_ZAP, origin, aim, who.shot_speed, {
+		var side := 1.0 if aim.x >= origin.x else -1.0
+		var muzzle := origin + Vector2(18.0 * side, -28.0)
+		_launch(session, FX_ZAP, muzzle, aim, who.shot_speed, {
 			"op": "hit",
 			"eid": target,
 			"dmg": who.shot_damage,
@@ -76,7 +78,23 @@ static func _tower_shots(session: TdSession, delta: float) -> void:
 		tower["cd"] = interval
 		var aim := session.enemy_world_pos(target)
 		var dmg := TdRules.damage_of(data, int(tower["rank"]))
-		_fire_tower(session, data, origin, target, aim, dmg)
+		_fire_tower(session, data, _muzzle(origin, String(data.id)), target, aim, dmg)
+
+
+static func _muzzle(origin: Vector2, id: String) -> Vector2:
+	var lift := 110.0
+	match id:
+		"cannon":
+			lift = 118.0
+		"flamethrower":
+			lift = 122.0
+		"tesla":
+			lift = 118.0
+		"frost":
+			lift = 88.0
+		_:
+			lift = 110.0
+	return origin + Vector2(0, -lift)
 
 
 static func _fire_tower(session: TdSession, data: TdTowerDef, origin: Vector2, target: int, aim: Vector2, dmg: float) -> void:

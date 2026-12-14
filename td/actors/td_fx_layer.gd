@@ -61,9 +61,11 @@ func _paint(item: Dictionary) -> void:
 	var life := maxf(float(item.get("life", 0.2)), 0.05)
 	var scale := float(item.get("scale", 1.0))
 	match kind:
-		TdCombat.FX_ZAP, TdCombat.FX_BOLT:
-			_streak(a, b, Color("F3C75E") if kind == TdCombat.FX_BOLT else Color("F4E8D1"), 6.0)
-			_sprite_along(_bolt, a, b, 3.6)
+		TdCombat.FX_ZAP:
+			_zap_bolt(a, b)
+		TdCombat.FX_BOLT:
+			_streak(a, b, Color("F3C75E"), 5.0)
+			_sprite_along(_bolt, a, b, 1.8)
 		TdCombat.FX_SHELL:
 			_sprite_along(_shell, a, b, 1.2)
 		TdCombat.FX_BLAST:
@@ -83,6 +85,24 @@ func _paint(item: Dictionary) -> void:
 		TdCombat.FX_FLAME:
 			_flame_cone(a, b)
 			_stamp(_flame, b, 1.8, Color("FFB089"), 0.85)
+
+
+func _zap_bolt(a: Vector2, b: Vector2) -> void:
+	# A real projectile from the muzzle to the bubble. The head rides the
+	# shot; it is not a blob parked on Pebble.
+	var dir := b - a
+	if dir.length_squared() < 9.0:
+		dir = Vector2.UP * 12.0
+	var n := dir.normalized()
+	var head := a
+	var tail := a - n * minf(dir.length(), 36.0)
+	draw_line(tail, head, Color("F3C75E"), 7.0)
+	draw_line(tail, head, Color("FFF6D0"), 3.0)
+	if _bolt:
+		draw_set_transform(head, n.angle(), Vector2(2.4, 2.4))
+		draw_texture(_bolt, -_bolt.get_size() * 0.5, Color("FFE7A0"))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_circle(head, 4.0, Color("FFF6D0"))
 
 
 func _streak(a: Vector2, b: Vector2, color: Color, width: float) -> void:

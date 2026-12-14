@@ -17,7 +17,7 @@ func _run(match: TdMatch) -> void:
 	var dir := TdNet.gallery_dir
 	shop.placing = &"machine_gun"
 	shop.freeze_preview = true
-	shop.preview = Vector2(160, 460)
+	shop.preview = Vector2(170, 510)
 	await _frames(3)
 	await _shot(dir, "td_place_valid.png")
 	shop.preview = Vector2(290, 350)
@@ -26,15 +26,18 @@ func _run(match: TdMatch) -> void:
 	shop.placing = &""
 	shop.freeze_preview = false
 	var spots := {
-		&"machine_gun": Vector2(160, 460),
-		&"cannon": Vector2(500, 560),
-		&"frost": Vector2(620, 590),
-		&"tesla": Vector2(740, 540),
-		&"flamethrower": Vector2(1020, 170),
+		&"machine_gun": Vector2(170, 510),
+		&"cannon": Vector2(502, 575),
+		&"frost": Vector2(645, 575),
+		&"tesla": Vector2(788, 575),
+		&"flamethrower": Vector2(1025, 165),
 	}
 	for id in spots.keys():
 		session.ask_build(id, spots[id])
 	await _frames(2)
+	shop.selected = -1
+	_silence(session)
+	await _shot(dir, "td_towers_overview.png")
 	var mg := _tower_named(session, &"machine_gun")
 	shop.selected = mg
 	_silence(session)
@@ -59,6 +62,15 @@ func _run(match: TdMatch) -> void:
 		if tid < 0:
 			continue
 		session.towers[tid]["cd"] = 0.0
+		# The west pad's center is just outside machine-gun range. Stretch
+		# that one shot so the centered tower can still be pictured firing.
+		var reach_saved := -1.0
+		var reach_data: TdTowerDef = null
+		if job[0] == &"machine_gun":
+			reach_data = TdCatalog.tower(&"machine_gun")
+			if reach_data:
+				reach_saved = reach_data.range_px
+				reach_data.range_px = 340.0
 		var eid := session.spawn_enemy(&"juice_lemon", int(job[2]), float(job[3]), 0.0)
 		_boost(session, eid)
 		if job[0] == &"tesla":
@@ -66,6 +78,8 @@ func _run(match: TdMatch) -> void:
 			_boost(session, extra)
 		await _wait_fx(session, int(job[1]), 1.6)
 		await _shot(dir, "td_fire_%s.png" % String(job[0]))
+		if reach_data and reach_saved > 0.0:
+			reach_data.range_px = reach_saved
 	session.clear_field()
 	_silence(session)
 	var grape := session.spawn_enemy(&"juice_grape", 2, 0.48, 0.0)
@@ -74,18 +88,36 @@ func _run(match: TdMatch) -> void:
 	await _shot(dir, "td_split.png")
 	session.clear_field()
 	_silence(session)
-	var lemon := session.spawn_enemy(&"juice_lemon", 2, 0.62, 0.0)
+	shop.selected = -1
+	var lemon := session.spawn_enemy(&"juice_lemon", 2, 0.55, 0.0)
 	if session.enemies.has(lemon):
 		session.enemies[lemon]["hp"] = 400.0
 	var shooter: int = session.players.keys()[0]
 	var aim := session.enemy_world_pos(lemon)
-	session.players[shooter]["pos"] = aim + Vector2(0, 56)
+	# Far enough that the suit, the gun, and the bolt each have their own space.
+	session.players[shooter]["pos"] = aim + Vector2(0, 130)
 	session.players[shooter]["hp"] = 40.0
 	session.players[shooter]["shot_cd"] = 0.0
 	await _wait_fx(session, TdCombat.FX_ZAP, 1.5)
+	session.players[shooter]["shot_cd"] = 999.0
+	_hold_zap(session)
 	await _shot(dir, "td_player_zap.png")
 	print("TD_GALLERY DONE")
 	get_tree().quit(0)
+
+
+func _hold_zap(session: TdSession) -> void:
+	for bolt in session.bolts:
+		if int(bolt.get("kind", 0)) != TdCombat.FX_ZAP:
+			continue
+		var a := Vector2(float(bolt["x"]), float(bolt["y"]))
+		var b := Vector2(float(bolt["tx"]), float(bolt["ty"]))
+		var mid := a.lerp(b, 0.55)
+		bolt["x"] = mid.x
+		bolt["y"] = mid.y
+		bolt["speed"] = 0.0
+		bolt["life"] = 4.0
+	TdCombat.tick(session, 0.0)
 
 
 func _tower_named(session: TdSession, id: StringName) -> int:
