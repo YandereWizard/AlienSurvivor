@@ -2,7 +2,8 @@ class_name CompanionHost
 extends Node2D
 ## Spawns one companion per extra weapon. Main stays on Pebble.
 
-const RING_R := 80.0
+## ~1.3× Pebble's on-screen helmet width (~57px at ART_SCALE 0.5).
+const RING_R := 75.0
 const RING_SPIN := 0.87 ## ~50 deg/s clockwise while Pebble moves
 const RING_EASE := 5.0
 

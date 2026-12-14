@@ -56,6 +56,7 @@ func _go() -> void:
 	await _capture("companions_triangle")
 	await _capture("companions_three_divisions")
 	await _capture("companions_with_pebble")
+	await _capture("mini_pebbles_idle")
 	if Game.player:
 		var host := Game.player.get_node_or_null("CompanionHost")
 		if host and host.has_method("play_use"):
@@ -67,6 +68,7 @@ func _go() -> void:
 	Input.action_press("move_right")
 	await _frames(16)
 	await _capture("companions_walk")
+	await _capture("mini_pebbles_moving")
 	Input.action_release("move_right")
 	print("COMPANION SHOT DONE")
 	get_tree().quit(0)
