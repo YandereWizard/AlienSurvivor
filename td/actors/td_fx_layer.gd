@@ -49,8 +49,40 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if session == null:
 		return
+	_draw_surges()
+	for zone in session.zones:
+		var at := Vector2(float(zone.get("x", 0.0)), float(zone.get("y", 0.0)))
+		var radius := float(zone.get("r", 28.0))
+		match int(zone.get("kind", 0)):
+			2:
+				draw_colored_polygon(_crack(at), Color(0.45, 0.16, 0.08, 0.8))
+			4:
+				draw_circle(at, radius, Color(1.0, 0.72, 0.2, 0.45))
+				draw_arc(at, radius, 0, TAU, 24, Color("F3C75E"), 3.0)
+			_:
+				draw_circle(at, radius * 0.7, Color(0.85, 0.28, 0.1, 0.35))
 	for item in session.fx:
 		_paint(item)
+
+
+func _draw_surges() -> void:
+	for id in session.players.keys():
+		var st: Dictionary = session.players[id]
+		if String(st.get("weapon", "")) != "zapper":
+			continue
+		if float(st.get("ability_t", 0.0)) <= 0.0 or float(st.get("hp", 1.0)) <= 0.0:
+			continue
+		var at: Vector2 = st["pos"]
+		draw_arc(at, TdFight.SURGE_RADIUS, 0, TAU, 48, Color(0.95, 0.78, 0.28, 0.95), 5.0)
+		draw_arc(at, TdFight.SURGE_RADIUS - 10.0, 0, TAU, 40, Color("FFF1A8"), 2.0)
+		draw_circle(at, 14.0, Color(0.95, 0.78, 0.28, 0.35))
+
+
+func _crack(at: Vector2) -> PackedVector2Array:
+	return PackedVector2Array([
+		at + Vector2(-34, -6), at + Vector2(-8, 4), at + Vector2(6, -8),
+		at + Vector2(36, 6), at + Vector2(10, 12), at + Vector2(-28, 8),
+	])
 
 
 func _paint(item: Dictionary) -> void:
@@ -85,6 +117,24 @@ func _paint(item: Dictionary) -> void:
 		TdCombat.FX_FLAME:
 			_flame_cone(a, b)
 			_stamp(_flame, b, 1.8, Color("FFB089"), 0.85)
+		TdCombat.FX_BEAM:
+			draw_line(a, b, Color(0.55, 1.0, 0.45, 0.35), 28.0 * scale)
+			draw_line(a, b, Color("D8FFB0"), 6.0)
+		TdCombat.FX_NOVA:
+			draw_arc(a, 28.0 + age * 80.0, 0, TAU, 32, Color("F3C75E"), 4.0)
+		TdCombat.FX_SURGE:
+			draw_arc(a, 20.0 + age * 140.0, 0, TAU, 32, Color(0.95, 0.78, 0.28, 0.8 * (1.0 - age / life)), 5.0)
+		TdCombat.FX_LANCE:
+			draw_line(a, b, Color("7EE7FF"), 8.0)
+			draw_line(a, b, Color("F4E8D1"), 3.0)
+		TdCombat.FX_HEAL:
+			draw_line(a, b, Color(0.2, 0.85, 0.75, 0.35), 14.0)
+			draw_line(a, b, Color("A8FFF0"), 4.0)
+			draw_circle(b, 16.0, Color(0.32, 0.9, 0.8, 0.45))
+			draw_arc(b, 22.0, 0, TAU, 20, Color("51BFB4"), 3.0)
+		TdCombat.FX_GOLD:
+			_streak(a, b, Color("FFF1A8"), 7.0)
+			draw_circle(a, 5.0, Color("F3C75E"))
 
 
 func _zap_bolt(a: Vector2, b: Vector2) -> void:

@@ -19,6 +19,7 @@ func _ready() -> void:
 func _run() -> void:
 	_check_menu()
 	_check_catalog()
+	_check_rules()
 	if not _errors.is_empty():
 		_finish()
 		return
@@ -172,6 +173,8 @@ func _check_combat() -> bool:
 		return float(_host_session.enemies[clear_id]["hp"]) < 400.0 and is_equal_approx(float(_host_session.enemies[block_id]["hp"]), 400.0) and _client_session.enemies.has(clear_id) and float(_client_session.enemies[clear_id]["hp"]) < 400.0
 	, 1.5, "tower respects line of sight"):
 		return false
+	if not await _check_progress():
+		return false
 	if not await _check_wallets():
 		return false
 	_host_session.clear_field()
@@ -186,6 +189,153 @@ func _check_combat() -> bool:
 	, 2.0, "core zero is a shared defeat"):
 		return false
 	return true
+
+
+func _check_rules() -> void:
+	_expect(TdProgress.can_buy([0, 0, 0], 0) == "", "a fresh tower can open a path")
+	_expect(TdProgress.can_buy([2, 2, 0], 2) == "locked", "the third path stays locked")
+	_expect(TdProgress.layout_legal([3, 2, 0]) and TdProgress.layout_legal([2, 3, 0]) and TdProgress.layout_legal([2, 2, 0]), "3-2 and 2-2 fit the cap")
+	_expect(not TdProgress.layout_legal([3, 3, 0]) and not TdProgress.layout_legal([2, 2, 1]) and not TdProgress.layout_legal([1, 1, 1]), "3-3 and a third path are illegal")
+	_expect(TdProgress.can_buy([3, 2, 0], 0) == "max" and TdProgress.can_buy([3, 2, 0], 1) == "locked", "the first T3 fixes the other path at T2")
+	_expect(TdProgress.can_buy([2, 2, 0], 0) == "", "either open path can still reach T3")
+	_expect(not TdProgress.evo_ready("machine_gun", [3, 0, 0], 7, 0) and TdProgress.evo_ready("machine_gun", [3, 0, 0], 8, 0), "Hailstorm needs Rate of Fire T3 and level 8")
+	_expect(TdProgress.evo_ready("machine_gun", [0, 2, 2], 1, 1) and not TdProgress.evo_ready("machine_gun", [3, 2, 0], 8, 1), "Skewer needs Armor Piercing T2 and Recon T2")
+	_expect(TdProgress.evo_ready("cannon", [2, 0, 2], 1, 1) and TdProgress.evo_ready("frost", [0, 2, 2], 1, 1), "cross evolutions unlock at T2+T2")
+	_expect(TdProgress.evo_ready("tesla", [3, 0, 0], 8, 0) and TdProgress.evo_ready("flamethrower", [0, 3, 0], 8, 0), "Tesla and flame finales follow their T3 path")
+	_expect(TdProgress.scrap_cost(0) == 30 and TdProgress.scrap_cost(1) == 70 and TdProgress.scrap_cost(2) == 140, "weapon tiers cost 30, 70, 140 Scrap")
+	_expect(TdProgress.evo_gold_cost(TdProgress.evo_spec("cannon", 0)) == 3000, "finale evolution costs 3000 gold")
+	_expect(TdProgress.ability("zapper")["cd"] == 30.0 and TdProgress.ability("disintegrator")["cd"] == 45.0 and TdProgress.ability("probe")["cd"] == 60.0, "ability cooldowns are 30, 45, and 60")
+	var twin := TdProgress.mods_for("tower", "machine_gun", [2, 0, 0])
+	_expect(int(twin.get("volley", 1)) == 2 and float(twin.get("rate", 1.0)) > 1.2, "twin feed fires two shots and hot barrels speed the gun up")
+	var rail := TdProgress.mods_for("tower", "machine_gun", [0, 3, 0])
+	_expect(int(rail.get("pierce", 0)) == 5 and TdProgress.flag(rail, "rail"), "rail coil pierces")
+	var swarm := TdProgress.mods_for("weapon", "probe", [3, 0, 0])
+	_expect(int(swarm.get("drones", 1)) == 5 and TdProgress.flag(swarm, "ram"), "hive cloud is five ramming drones")
+
+
+func _check_progress() -> bool:
+	_host_session.gold = 8000
+	_host_session.clear_field()
+	for id in _host_session.towers.keys():
+		_host_session.ask_sell(int(id))
+	_host_session.ask_build(&"machine_gun", Vector2(170, 510))
+	if not await _wait_until(func() -> bool:
+		return _host_session.towers.size() == 1 and _client_session.towers.size() == 1
+	, 2.0, "progress tower replicated"):
+		return false
+	var tid := int(_host_session.towers.keys()[0])
+	for _i in 3:
+		_client_session.ask_upgrade(tid, 0)
+	for _i in 2:
+		_client_session.ask_upgrade(tid, 1)
+	if not await _wait_until(func() -> bool:
+		if not _host_session.towers.has(tid) or not _client_session.towers.has(tid):
+			return false
+		var host_paths: Array = _host_session.towers[tid]["paths"]
+		var client_paths: Array = _client_session.towers[tid]["paths"]
+		return int(host_paths[0]) == 3 and int(host_paths[1]) == 2 and int(client_paths[0]) == 3 and int(client_paths[1]) == 2
+	, 2.0, "path tiers replicated to 3 and 2"):
+		return false
+	var locked_gold := _host_session.gold
+	_client_session.ask_upgrade(tid, 2)
+	_client_session.ask_upgrade(tid, 1)
+	await _seconds(0.4)
+	var after: Array = _host_session.towers[tid]["paths"]
+	var seen: Array = _client_session.towers[tid]["paths"]
+	_expect(int(after[2]) == 0 and int(after[1]) == 2 and _host_session.gold == locked_gold, "locked path and capped path spend nothing")
+	_expect(int(seen[2]) == 0 and int(seen[1]) == 2, "client sees the locked cap")
+	_host_session.towers[tid]["level"] = 8
+	_client_session.ask_evolve(tid, 0)
+	if not await _wait_until(func() -> bool:
+		if not _host_session.towers.has(tid) or not _client_session.towers.has(tid):
+			return false
+		return int(_host_session.towers[tid].get("evo", -1)) == 0 and int(_client_session.towers[tid].get("evo", -1)) == 0 and _host_session.gold == locked_gold - 3000
+	, 2.0, "finale evolution replicated"):
+		return false
+	_host_session.ask_build(&"cannon", Vector2(502, 575))
+	if not await _wait_until(func() -> bool:
+		return _host_session.towers.size() == 2
+	, 2.0, "cannon built"):
+		return false
+	var cannon := -1
+	for id in _host_session.towers.keys():
+		if String(_host_session.towers[id]["def_id"]) == "cannon":
+			cannon = int(id)
+	for _i in 2:
+		_client_session.ask_upgrade(cannon, 0)
+		_client_session.ask_upgrade(cannon, 2)
+	if not await _wait_until(func() -> bool:
+		if not _host_session.towers.has(cannon):
+			return false
+		var paths: Array = _host_session.towers[cannon]["paths"]
+		return int(paths[0]) == 2 and int(paths[2]) == 2
+	, 2.0, "cannon cross paths"):
+		return false
+	_client_session.ask_evolve(cannon, 1)
+	if not await _wait_until(func() -> bool:
+		if not _host_session.towers.has(cannon) or not _client_session.towers.has(cannon):
+			return false
+		return int(_host_session.towers[cannon].get("evo", -1)) == 1 and int(_client_session.towers[cannon].get("evo", -1)) == 1
+	, 2.0, "cross evolution replicated"):
+		return false
+	var buyer := _client_root.get_multiplayer().get_unique_id()
+	_host_session.players[buyer]["scrap"] = 100
+	if not await _wait_until(func() -> bool:
+		return int(_client_session.players[buyer]["scrap"]) == 100
+	, 2.0, "scrap wallet visible to the buyer"):
+		return false
+	_client_session.ask_weapon_upgrade(0)
+	if not await _wait_until(func() -> bool:
+		var host_paths: Array = TdProgress.paths_of(_host_session.players[buyer])
+		var client_paths: Array = TdProgress.paths_of(_client_session.players[buyer])
+		return int(_host_session.players[buyer]["scrap"]) == 70 and int(_client_session.players[buyer]["scrap"]) == 70 and int(host_paths[0]) == 1 and int(client_paths[0]) == 1
+	, 2.0, "scrap spend and weapon tier replicated"):
+		return false
+	var broke: int = int(_host_session.players[buyer]["scrap"])
+	_host_session.players[buyer]["scrap"] = 10
+	await _seconds(0.25)
+	_client_session.ask_weapon_upgrade(0)
+	await _seconds(0.4)
+	_expect(int(_host_session.players[buyer]["scrap"]) == 10, "a tier the player cannot afford spends nothing")
+	_host_session.players[buyer]["scrap"] = broke
+	_client_session.ask_ability()
+	if not await _wait_until(func() -> bool:
+		var host_cd := float(_host_session.players[buyer].get("ability_cd", 0.0))
+		var client_cd := float(_client_session.players[buyer].get("ability_cd", 0.0))
+		return host_cd > 25.0 and client_cd > 25.0 and absf(host_cd - client_cd) < 1.5 and float(_host_session.players[buyer].get("ability_t", 0.0)) > 0.0
+	, 2.0, "ability cooldown synced"):
+		return false
+	_client_session.ask_ability()
+	await _seconds(0.3)
+	var cd_after := float(_host_session.players[buyer].get("ability_cd", 0.0))
+	_expect(cd_after > 20.0, "a second press does not reset the cooldown")
+	_host_session.ask_build(&"frost", Vector2(700, 575))
+	if not await _wait_until(func() -> bool:
+		return _tower_named(_host_session, "frost") >= 0
+	, 2.0, "frost tower placed"):
+		return false
+	var frost := _tower_named(_host_session, "frost")
+	var chilled := _host_session.spawn_enemy(&"juice_lemon", 2, 0.7, 0.0)
+	var xp_before := float(_host_session.towers[frost].get("xp_earned", 0.0))
+	TdFight.slow(_host_session, chilled, 0.4, 1.2, frost, true, false)
+	_expect(float(_host_session.towers[frost].get("xp_earned", 0.0)) > xp_before, "frost gains XP for slowing")
+	_expect(float(_host_session.enemies[chilled].get("slow_until", 0.0)) > _host_session.match_time, "the slow is on the enemy")
+	var grape := _host_session.spawn_enemy(&"juice_grape", 2, 0.5, 0.0)
+	_host_session.enemies[grape]["hp"] = 4.0
+	TdCombat.hurt(_host_session, grape, 20.0, buyer, 0, {"no_split": true})
+	var kids := 0
+	for id in _host_session.enemies.keys():
+		if String(_host_session.enemies[id]["def_id"]) == "juice_lemon" and int(id) != chilled:
+			kids += 1
+	_expect(not _host_session.enemies.has(grape) and kids == 0, "a no-split hit erases a bubble without children")
+	return true
+
+
+func _tower_named(session: TdSession, id: String) -> int:
+	for tid in session.towers.keys():
+		if String(session.towers[tid]["def_id"]) == id:
+			return int(tid)
+	return -1
 
 
 func _check_wallets() -> bool:

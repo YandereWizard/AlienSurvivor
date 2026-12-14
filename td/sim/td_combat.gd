@@ -10,15 +10,23 @@ const FX_FROST := 4
 const FX_ARC := 5
 const FX_FLAME := 6
 const FX_ZAP := 7
+const FX_BEAM := 8
+const FX_NOVA := 9
+const FX_SURGE := 10
+const FX_LANCE := 11
+const FX_HEAL := 12
+const FX_GOLD := 13
+const FX_CAP := 32
 
 
 static func tick(session: TdSession, delta: float) -> void:
-	_burns(session, delta)
-	_touch(session, delta)
-	_player_shots(session, delta)
-	_tower_shots(session, delta)
+	TdFight.tick(session, delta)
 	_projectiles(session, delta)
 	_rebuild_fx(session, delta)
+
+
+static func hurt(session: TdSession, id: int, amount: float, killer: int = 0, tower_id: int = 0, flags: Dictionary = {}) -> void:
+	_hurt(session, id, amount, killer, tower_id, flags)
 
 
 static func _burns(session: TdSession, delta: float) -> void:
@@ -166,6 +174,11 @@ static func _projectiles(session: TdSession, delta: float) -> void:
 	var keep: Array[Dictionary] = []
 	for bolt in session.bolts:
 		var shot: Dictionary = bolt
+		var payload: Dictionary = shot["payload"]
+		if bool(payload.get("home", false)) and session.enemies.has(int(payload.get("eid", -1))):
+			var chase := session.enemy_world_pos(int(payload["eid"]))
+			shot["tx"] = chase.x
+			shot["ty"] = chase.y
 		var pos := Vector2(float(shot["x"]), float(shot["y"]))
 		var dest := Vector2(float(shot["tx"]), float(shot["ty"]))
 		var speed := float(shot["speed"])
@@ -173,6 +186,8 @@ static func _projectiles(session: TdSession, delta: float) -> void:
 		shot["x"] = pos.x
 		shot["y"] = pos.y
 		shot["age"] = float(shot["age"]) + delta
+		if int(payload.get("pierce", 0)) > 0 and _graze(session, shot, pos):
+			continue
 		if pos.distance_to(dest) <= maxf(8.0, speed * delta) or float(shot["age"]) >= float(shot["life"]):
 			_impact(session, shot, dest)
 		else:
@@ -183,26 +198,144 @@ static func _projectiles(session: TdSession, delta: float) -> void:
 static func _impact(session: TdSession, shot: Dictionary, dest: Vector2) -> void:
 	var payload: Dictionary = shot["payload"]
 	var op := String(payload.get("op", ""))
-	if op == "hit":
-		_hurt(session, int(payload["eid"]), float(payload["dmg"]), int(payload.get("owner", 0)))
+	var flags := {
+		"from_tower": bool(payload.get("from_tower", false)),
+		"crack": bool(payload.get("crack", false)),
+	}
+	var tower_id := int(payload.get("tower", 0))
+	var owner := int(payload.get("owner", 0))
+	if op == "hit" or op == "bolt":
+		var eid := int(payload.get("eid", -1))
+		var already: Array = payload.get("hit", [])
+		if eid >= 0 and not (eid in already):
+			_hurt(session, eid, float(payload["dmg"]), owner, tower_id, flags)
 		_puff(session, FX_BLAST, dest, 1.1)
 	elif op == "splash":
 		var radius := float(payload["radius"])
-		var caught: Array[int] = []
-		for id in session.enemies.keys():
-			if session.enemy_world_pos(int(id)).distance_to(dest) <= radius:
-				caught.append(int(id))
-		for eid in caught:
-			_hurt(session, eid, float(payload["dmg"]))
-		_puff(session, FX_BLAST, dest, 1.6)
+		var dmg := float(payload["dmg"])
+		_splash(session, dest, radius, dmg, owner, tower_id, flags)
+		if int(payload.get("cluster", 0)) >= 4:
+			for i in 4:
+				var spot := dest + Vector2.from_angle(float(i) * TAU / 4.0 + 0.4) * radius * 0.55
+				_splash(session, spot, radius * 0.45, dmg * 0.4, owner, tower_id, flags)
+		if bool(payload.get("seismic", false)):
+			_splash(session, dest, radius * 1.45, dmg * 0.55, owner, tower_id, flags)
+		if bool(payload.get("meteor", false)):
+			session.zones.append({
+				"kind": 1,
+				"path": -1,
+				"p": 0.0,
+				"half": 0.0,
+				"until": session.match_time + 3.5,
+				"dps": dmg * 0.35,
+				"slow": 1.0,
+				"tower": tower_id,
+				"x": dest.x,
+				"y": dest.y,
+				"r": radius * 0.7,
+			})
+		if bool(payload.get("fissure", false)):
+			TdFight.lay_fissure(session, int(payload.get("path", 0)), float(payload.get("progress", 0.0)), dmg * 0.4, tower_id)
+		_puff(session, FX_BLAST, dest, 1.8 if bool(payload.get("meteor", false)) else 1.5)
 
 
-static func _hurt(session: TdSession, id: int, amount: float, killer: int = 0) -> void:
+static func _graze(session: TdSession, shot: Dictionary, pos: Vector2) -> bool:
+	var payload: Dictionary = shot["payload"]
+	var hit: Array = payload.get("hit", [])
+	for id in session.enemies.keys():
+		var eid := int(id)
+		if eid in hit:
+			continue
+		if pos.distance_to(session.enemy_world_pos(eid)) > 20.0:
+			continue
+		hit.append(eid)
+		payload["hit"] = hit
+		var flags := {
+			"from_tower": bool(payload.get("from_tower", false)),
+			"crack": bool(payload.get("crack", false)),
+		}
+		_hurt(session, eid, float(payload.get("dmg", 0.0)), int(payload.get("owner", 0)), int(payload.get("tower", 0)), flags)
+		var left := int(payload.get("pierce", 0))
+		if left <= 0:
+			return true
+		payload["pierce"] = left - 1
+		return false
+	return false
+
+
+static func _splash(session: TdSession, dest: Vector2, radius: float, dmg: float, owner: int, tower_id: int, flags: Dictionary) -> void:
+	var caught: Array[int] = []
+	for id in session.enemies.keys():
+		if session.enemy_world_pos(int(id)).distance_to(dest) <= radius:
+			caught.append(int(id))
+	for eid in caught:
+		_hurt(session, eid, dmg, owner, tower_id, flags)
+	_puff(session, FX_BLAST, dest, 1.15)
+
+
+static func _hurt(session: TdSession, id: int, amount: float, killer: int = 0, tower_id: int = 0, flags: Dictionary = {}) -> void:
 	if amount <= 0.0 or not session.enemies.has(id):
 		return
 	var st: Dictionary = session.enemies[id]
-	st["hp"] = float(st["hp"]) - amount
+	var data := TdCatalog.enemy(st["def_id"])
+	var dealt := amount
+	if not bool(flags.get("ignore_armor", false)) and data:
+		var armor := data.armor
+		if float(st.get("crack_until", 0.0)) > session.match_time:
+			armor = 0.0
+		dealt *= 1.0 - clampf(armor, 0.0, 0.8)
+	if bool(flags.get("from_tower", false)) or tower_id > 0:
+		var bonus := 1.0
+		if float(st.get("brittle_until", 0.0)) > session.match_time:
+			bonus *= 1.15
+		if float(st.get("mark_until", 0.0)) > session.match_time:
+			bonus *= 1.25
+		if float(st.get("exposed_until", 0.0)) > session.match_time:
+			bonus *= 1.25
+		dealt *= bonus
+	if bool(flags.get("cap_pct", 0.0)) and data and (data.elite or data.max_hp >= 500.0):
+		dealt = minf(dealt, data.max_hp * float(flags["cap_pct"]))
+	if bool(flags.get("crack", false)):
+		st["crack_until"] = session.match_time + 4.0
+	if bool(flags.get("no_split", false)):
+		st["no_split"] = true
+	if bool(flags.get("cinder", false)):
+		st["cinder"] = true
+	if bool(flags.get("furnace", false)):
+		st["furnace"] = true
+	if bool(flags.get("mark", false)):
+		st["mark_until"] = session.match_time + 4.0
+	if bool(flags.get("expose", false)):
+		st["exposed_until"] = session.match_time + 5.0
+	st["hp"] = float(st["hp"]) - dealt
+	if tower_id > 0 and dealt > 0.0 and session.towers.has(tower_id):
+		var per := 1.0
+		if session.balance:
+			per = session.balance.tower_xp_per_damage
+		var at: Vector2 = session.towers[tower_id]["pos"]
+		session.grant_tower_xp(tower_id, dealt * per * TdFight.xp_mul_at(session, at))
+	if bool(flags.get("execute", false)) and data and float(st["hp"]) > 0.0 and float(st["hp"]) <= data.max_hp * 0.2:
+		st["hp"] = 0.0
+		st["no_split"] = true
+		st["scrap_mul"] = float(flags.get("scrap_mul", 1.0))
 	if float(st["hp"]) <= 0.0:
+		if bool(st.get("glass", false)) and not bool(flags.get("no_chain", false)):
+			st["glass"] = false
+			var at := session.enemy_world_pos(id)
+			for other in session.enemies.keys():
+				var oid := int(other)
+				if oid == id:
+					continue
+				if session.enemy_world_pos(oid).distance_to(at) <= 70.0:
+					hurt(session, oid, maxf(dealt, 8.0) * 0.55, killer, tower_id, {"from_tower": true, "no_chain": true})
+					session.enemies[oid]["freeze_until"] = session.match_time + 0.45
+		if bool(st.get("cinder", false)):
+			TdFight.cinder_pop(session, id)
+		if tower_id > 0 and session.towers.has(tower_id):
+			var kill_xp := 12.0
+			if session.balance:
+				kill_xp = session.balance.tower_xp_per_kill
+			session.grant_tower_xp(tower_id, kill_xp * TdFight.xp_mul_at(session, session.towers[tower_id]["pos"]))
 		session.kill_enemy(id, killer)
 
 
@@ -360,6 +493,6 @@ static func _rebuild_fx(session: TdSession, delta: float) -> void:
 			kept.append(puff)
 			live.append(puff)
 	session.impacts = kept
-	while live.size() > 24:
+	while live.size() > FX_CAP:
 		live.pop_front()
 	session.fx = live

@@ -11,6 +11,7 @@ speed = 78.0
 core_damage = 8.0
 gold = 5
 xp = 4
+armor = 0.2
 frames_folder = "res://art/characters/farmer"
 frame_stem = "run"
 frame_count = 6

@@ -48,15 +48,17 @@ func _layout() -> void:
 	size = view
 	if _panel == null or _box == null:
 		return
+	var strip := TdWeaponBar.STRIP_H
 	_panel.position = Vector2(view.x - PANEL_W, 0)
-	_panel.size = Vector2(PANEL_W, view.y)
+	_panel.size = Vector2(PANEL_W, maxf(view.y - strip, 320.0))
 	_box.position = Vector2(12, 12)
-	_box.size = Vector2(PANEL_W - 24, view.y - 24)
+	_box.size = Vector2(PANEL_W - 24, maxf(view.y - strip - 24.0, 280.0))
 
 
 func _build() -> void:
 	var panel := Panel.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.clip_contents = true
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.12, 0.16, 0.22, 0.94)
 	style.border_color = Color("51BFB4")
@@ -69,7 +71,7 @@ func _build() -> void:
 	add_child(panel)
 	_panel = panel
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 4)
 	panel.add_child(box)
 	_box = box
 	_gold = _label("GOLD  0", 22, Color("F3C75E"))
@@ -77,7 +79,7 @@ func _build() -> void:
 	var sub := _label("Shared  ·  any player can build", 13, Color("AFCEDB"))
 	box.add_child(sub)
 	_rows = VBoxContainer.new()
-	_rows.add_theme_constant_override("separation", 6)
+	_rows.add_theme_constant_override("separation", 3)
 	box.add_child(_rows)
 	for data in TdCatalog.towers():
 		_rows.add_child(_row(data))
@@ -85,7 +87,7 @@ func _build() -> void:
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_hint)
 	_detail = VBoxContainer.new()
-	_detail.add_theme_constant_override("separation", 6)
+	_detail.add_theme_constant_override("separation", 2)
 	box.add_child(_detail)
 
 
@@ -94,7 +96,7 @@ func _row(data: TdTowerDef) -> Button:
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.expand_icon = true
 	UiStyle.polish_button(button)
-	button.custom_minimum_size = Vector2(PANEL_W - 28, 44)
+	button.custom_minimum_size = Vector2(PANEL_W - 28, 28)
 	button.add_theme_font_size_override("font_size", 13)
 	_disabled_style(button)
 	if data.visual_path != "" and ResourceLoader.exists(data.visual_path):
@@ -127,10 +129,12 @@ func _process(_delta: float) -> void:
 		var data := TdCatalog.tower(placing)
 		var radius := data.footprint if data else 20.0
 		preview_valid = data != null and session.gold >= data.cost and not broke and TdRules.placement_error(session.layout, session.lane_curves(), session.towers, preview, radius) == ""
+		_hint.visible = true
 		_hint.text = "Teal pad, clear of the lane." if preview_valid else "Can't build there."
 	elif selected >= 0 and session.towers.has(selected):
-		_hint.text = "Selected tower. Anyone can change it."
+		_hint.visible = false
 	else:
+		_hint.visible = true
 		_hint.text = "Pick a tower, then click a teal pad."
 	_refresh_detail(broke)
 
@@ -139,7 +143,8 @@ func _refresh_detail(broke: bool) -> void:
 	var key := "%s|%s|%s|%s" % [selected, session.gold, session.paused, session.defeated]
 	if selected >= 0 and session.towers.has(selected):
 		var picked: Dictionary = session.towers[selected]
-		key += "|%s|%s|%s" % [picked["rank"], picked["priority"], picked["invested"]]
+		var tiers := TdProgress.paths_of(picked)
+		key += "|%s|%s|%s|%s|%s|%s" % [tiers, picked.get("level", 1), picked.get("evo", -1), picked["priority"], picked.get("xp", 0), session.team_xp]
 	if key == _detail_key:
 		return
 	_detail_key = key
@@ -152,14 +157,57 @@ func _refresh_detail(broke: bool) -> void:
 	var data := TdCatalog.tower(st["def_id"])
 	if data == null:
 		return
-	var rank := int(st["rank"])
-	var dmg := int(round(TdRules.damage_of(data, rank)))
+	var tiers := TdProgress.paths_of(st)
+	var level := int(st.get("level", 1))
 	var title := _label(data.display_name, 15, Color("F4E8D1"))
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_detail.add_child(title)
-	var stats := _label("Rank %d   ·   %d damage" % [rank + 1, dmg], 13, Color("AFCEDB"))
-	stats.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var need := TdProgress.xp_to_next(level)
+	var stats := _label("Lv %d   ·   %d/%d XP" % [level, int(st.get("xp", 0.0)), need], 13, Color("AFCEDB"))
 	_detail.add_child(stats)
+	var evo := int(st.get("evo", -1))
+	if evo >= 0:
+		var spec := TdProgress.evo_spec(String(data.id), evo)
+		var evolved := _label(String(spec.get("name", "Evolved")), 13, Color("F3C75E"))
+		_detail.add_child(evolved)
+	_detail.add_child(_label("One path to T3, one to T2.", 12, Color("8879C4")))
+	for path in 3:
+		var have := int(tiers[path])
+		var row := _label("%s  %s" % [TdProgress.path_name("tower", String(data.id), path), _pips(have)], 13, Color("F4E8D1"))
+		_detail.add_child(row)
+		var buy := Button.new()
+		var block := TdProgress.can_buy(tiers, path)
+		if block == "max":
+			buy.text = "MAX"
+			buy.disabled = true
+		elif block == "locked":
+			buy.text = "LOCKED"
+			buy.disabled = true
+		else:
+			var cost := TdRules.upgrade_cost(data, have)
+			var nm := TdProgress.tier_name("tower", String(data.id), path, have + 1)
+			buy.text = "%s  %dg" % [nm, cost]
+			buy.disabled = broke or session.gold < cost
+		_style_small(buy)
+		buy.pressed.connect(_buy_path.bind(path))
+		_detail.add_child(buy)
+	if evo < 0:
+		for which in 2:
+			var spec := TdProgress.evo_spec(String(data.id), which)
+			if spec.is_empty():
+				continue
+			var ready := TdProgress.evo_ready(String(data.id), tiers, level, which)
+			var evolve := Button.new()
+			var cost := TdProgress.evo_gold_cost(spec)
+			if ready:
+				evolve.text = "EVOLVE  %s%s" % [spec["name"], ("  %dg" % cost) if cost > 0 else ""]
+				evolve.disabled = broke or session.gold < cost
+			else:
+				evolve.text = TdProgress.evo_need_text(String(data.id), which)
+				evolve.disabled = true
+			_style_small(evolve)
+			evolve.pressed.connect(_evolve.bind(which))
+			_detail.add_child(evolve)
 	var aim := Button.new()
 	var pname: String = TdRules.PRIORITY_NAMES[int(st["priority"]) % TdRules.PRIORITY_NAMES.size()]
 	aim.text = "TARGET  %s" % pname
@@ -167,18 +215,6 @@ func _refresh_detail(broke: bool) -> void:
 	aim.disabled = broke
 	aim.pressed.connect(_cycle_target)
 	_detail.add_child(aim)
-	var up := Button.new()
-	if rank >= _max_rank():
-		up.text = "MAX RANK"
-		up.disabled = true
-	else:
-		var cost := TdRules.upgrade_cost(data, rank)
-		var next := int(round(TdRules.damage_of(data, rank + 1)))
-		up.text = "UPGRADE  %dg  →  %d" % [cost, next]
-		up.disabled = broke or session.gold < cost
-	_style_small(up)
-	up.pressed.connect(_upgrade)
-	_detail.add_child(up)
 	var sell := Button.new()
 	sell.text = "SELL  +%dg" % TdRules.sell_refund(int(st["invested"]))
 	_style_small(sell)
@@ -246,8 +282,25 @@ func _cycle_target() -> void:
 	session.ask_priority(selected, (current + 1) % TdRules.PRIORITY_NAMES.size())
 
 
-func _upgrade() -> void:
-	session.ask_upgrade(selected)
+func _buy_path(path: int) -> void:
+	if not session.towers.has(selected):
+		return
+	session.ask_upgrade(selected, path)
+	AudioMgr.play_ui()
+
+
+func _evolve(which: int) -> void:
+	if not session.towers.has(selected):
+		return
+	session.ask_evolve(selected, which)
+	AudioMgr.play_ui()
+
+
+func _pips(have: int) -> String:
+	var text := ""
+	for i in 3:
+		text += "●" if i < have else "○"
+	return text
 
 
 func _sell() -> void:
@@ -264,15 +317,15 @@ func _max_rank() -> int:
 
 func _style_small(button: Button) -> void:
 	UiStyle.polish_button(button)
-	button.custom_minimum_size = Vector2(PANEL_W - 28, 36)
-	button.add_theme_font_size_override("font_size", 13)
+	button.custom_minimum_size = Vector2(PANEL_W - 28, 22)
+	button.add_theme_font_size_override("font_size", 12)
 	_disabled_style(button)
 
 
 func _disabled_style(button: Button) -> void:
 	var faded := StyleBoxFlat.new()
-	faded.bg_color = Color("AFCEDB")
-	faded.border_color = Color("25354C")
+	faded.bg_color = Color(0.28, 0.31, 0.36, 1)
+	faded.border_color = Color(0.45, 0.48, 0.52)
 	faded.border_width_left = 3
 	faded.border_width_top = 3
 	faded.border_width_right = 3
@@ -282,7 +335,8 @@ func _disabled_style(button: Button) -> void:
 	faded.corner_radius_bottom_left = 8
 	faded.corner_radius_bottom_right = 8
 	button.add_theme_stylebox_override("disabled", faded)
-	button.add_theme_color_override("font_disabled_color", Color("25354C"))
+	button.add_theme_color_override("font_disabled_color", Color(0.72, 0.74, 0.78))
+	button.modulate = Color(0.72, 0.74, 0.78) if button.disabled else Color.WHITE
 
 
 func _label(text: String, size: int, color: Color) -> Label:

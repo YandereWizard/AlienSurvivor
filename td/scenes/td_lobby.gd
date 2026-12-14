@@ -16,6 +16,8 @@ var _shot_done: bool = false
 var _auto_start: bool = false
 var _solo: bool = false
 var _started: bool = false
+var _weapon: String = "zapper"
+var _weapon_buttons: Array[Button] = []
 
 
 func _ready() -> void:
@@ -60,7 +62,7 @@ func _build() -> void:
 	_add_label("Co-op lobby  ·  2–4 players  ·  %s" % TdNet.make_transport().display_name(), Vector2(146, 156), 620, 28, Color("AFCEDB"))
 	var panel := Panel.new()
 	panel.position = Vector2(720, 150)
-	panel.size = Vector2(500, 500)
+	panel.size = Vector2(500, 530)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.12, 0.16, 0.22, 0.92)
 	style.border_color = Color("51BFB4")
@@ -85,11 +87,12 @@ func _build() -> void:
 	_host_btn = _button("HOST", Vector2(744, 304), _on_host)
 	_join_btn = _button("JOIN", Vector2(744, 360), _on_join)
 	_count = _add_label("0 / 4 players", Vector2(744, 416), 452, 22, Color("F3C75E"), 28)
-	_roster = _add_label("Everyone plays Pebble-9 for now.", Vector2(744, 448), 452, 18, Color("AFCEDB"), 80)
+	_roster = _add_label("Everyone plays Pebble-9. Same weapon is fine.", Vector2(744, 448), 452, 16, Color("AFCEDB"), 36)
 	_roster.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_start = _button("START RUN", Vector2(744, 540), _on_start)
+	_add_weapon_row()
+	_start = _button("START RUN", Vector2(744, 552), _on_start)
 	_start.disabled = true
-	var back := _button("BACK", Vector2(744, 596), _on_back)
+	var back := _button("BACK", Vector2(744, 608), _on_back)
 	back.modulate = Color(0.85, 0.9, 0.95)
 	_add_label("Start alone to walk the test map. Co-op needs 2–4.", Vector2(120, 668), 580, 20, Color("AFCEDB"), 36)
 
@@ -156,6 +159,10 @@ func _parse_args() -> void:
 			TdNet.build_demo = true
 		elif arg.begins_with("--td-gallery="):
 			TdNet.gallery_dir = arg.trim_prefix("--td-gallery=")
+		elif arg.begins_with("--td-showcase="):
+			TdNet.showcase_dir = arg.trim_prefix("--td-showcase=")
+		elif arg == "--td-upgrade-demo":
+			TdNet.upgrade_demo = true
 		i += 1
 
 
@@ -177,6 +184,7 @@ func _on_host() -> void:
 	if err != OK:
 		_status.text = "Could not host on port %d." % TdNet.port()
 		return
+	TdNet.weapon_picks[multiplayer.get_unique_id()] = _chosen_weapon()
 	_hosting = true
 	_start.disabled = false
 	_host_btn.disabled = true
@@ -231,6 +239,7 @@ func _on_peer(_id: int) -> void:
 func _on_joined() -> void:
 	_status.text = "Connected. Waiting for the host to start."
 	_start.disabled = true
+	pick_weapon.rpc_id(1, _chosen_weapon())
 
 
 func _on_failed() -> void:
@@ -247,12 +256,74 @@ func _on_lost() -> void:
 func _publish_roster() -> void:
 	if not multiplayer.is_server():
 		return
-	var lines: PackedStringArray = ["Pebble-9   ·   host"]
-	var n := 2
-	for _peer in multiplayer.get_peers():
-		lines.append("Pebble-9   ·   player %d" % n)
-		n += 1
+	var lines: PackedStringArray = []
+	lines.append("Pebble-9   ·   %s   ·   host" % _weapon_label(TdNet.weapon_for(multiplayer.get_unique_id())))
+	for peer in multiplayer.get_peers():
+		lines.append("Pebble-9   ·   %s" % _weapon_label(TdNet.weapon_for(int(peer))))
 	show_roster.rpc(lines)
+
+
+func _add_weapon_row() -> void:
+	var ids := ["zapper", "disintegrator", "probe"]
+	var labels := ["ZAPPER", "DISINTEGRATOR", "PROBE"]
+	for i in ids.size():
+		var button := Button.new()
+		button.text = labels[i]
+		button.position = Vector2(744 + i * 152, 492)
+		button.custom_minimum_size = Vector2(146, 44)
+		button.size = Vector2(146, 44)
+		UiStyle.polish_button(button)
+		button.add_theme_font_size_override("font_size", 12)
+		button.set_meta("weapon_id", ids[i])
+		button.pressed.connect(_on_weapon.bind(ids[i]))
+		add_child(button)
+		_weapon_buttons.append(button)
+	_tint_weapons()
+
+
+func _on_weapon(id: String) -> void:
+	_weapon = id
+	_tint_weapons()
+	AudioMgr.play_ui()
+	if not TdSession.peer_connected(self):
+		return
+	if multiplayer.is_server():
+		TdNet.weapon_picks[multiplayer.get_unique_id()] = id
+		_publish_roster()
+	else:
+		pick_weapon.rpc_id(1, id)
+
+
+func _chosen_weapon() -> String:
+	return _weapon if _weapon != "" else "zapper"
+
+
+func _weapon_label(id: StringName) -> String:
+	match String(id):
+		"disintegrator":
+			return "Disintegrator"
+		"probe":
+			return "Probe Launcher"
+		_:
+			return "Zapper"
+
+
+func _tint_weapons() -> void:
+	for button in _weapon_buttons:
+		if String(button.get_meta("weapon_id", "")) == _weapon:
+			button.modulate = Color("F3C75E")
+		else:
+			button.modulate = Color.WHITE
+
+
+@rpc("any_peer", "reliable")
+func pick_weapon(id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	if not TdProgress.has_weapon(id):
+		id = "zapper"
+	TdNet.weapon_picks[multiplayer.get_remote_sender_id()] = id
+	_publish_roster()
 
 
 @rpc("authority", "call_local", "reliable")

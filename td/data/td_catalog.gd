@@ -161,6 +161,8 @@ static func validate() -> PackedStringArray:
 		errors.append("spawns")
 	if playable_characters().size() != 1 or character(&"pebble") == null:
 		errors.append("characters")
+	for problem in TdProgress.validate():
+		errors.append(problem)
 	if towers().size() != 5 or tower(&"machine_gun") == null or tower(&"flamethrower") == null:
 		errors.append("towers")
 	var grape := enemy(&"juice_grape")

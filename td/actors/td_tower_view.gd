@@ -13,6 +13,9 @@ var _art: Texture2D
 var _art_scale: float = 1.0
 var _art_pos: Vector2 = Vector2.ZERO
 var _art_tint: Color = Color.WHITE
+var _sheet: Texture2D
+var _sheet_key: String = ""
+var _sheet_scale: float = 1.0
 
 const NAVY := Color("25354C")
 const CREAM := Color("F4E8D1")
@@ -80,13 +83,49 @@ func _process(_delta: float) -> void:
 	if _session == null or not _session.towers.has(tower_id):
 		return
 	position = _session.towers[tower_id]["pos"]
+	_sync_sheet()
 	queue_redraw()
+
+
+func _sync_sheet() -> void:
+	var st: Dictionary = _session.towers[tower_id]
+	var tiers := TdProgress.paths_of(st)
+	var evo := int(st.get("evo", -1))
+	var key := "%s|%s|%s" % [_kind, tiers, evo]
+	if key == _sheet_key:
+		return
+	_sheet_key = key
+	_sheet = null
+	var path := ""
+	if evo >= 0:
+		path = "res://art/td/towers/%s_evo%d.png" % [_kind, evo]
+	else:
+		var focus := 0
+		var best := -1
+		for i in 3:
+			if int(tiers[i]) > best:
+				best = int(tiers[i])
+				focus = i
+		if best > 0:
+			path = "res://art/td/towers/%s_p%d_t%d.png" % [_kind, focus, best]
+		else:
+			path = "res://art/td/towers/%s_base.png" % _kind
+	if path != "" and ResourceLoader.exists(path):
+		_sheet = load(path)
+		if _sheet:
+			var target := 148.0
+			_sheet_scale = target / maxf(_sheet.get_height(), 1.0)
+			if _sheet.get_width() * _sheet_scale > 210.0:
+				_sheet_scale = 210.0 / _sheet.get_width()
 
 
 func _draw() -> void:
 	# One shadow, centered on the footprint. The plinth bottom is y = 0,
 	# the same point the pad click and the placement ghost use.
 	draw_colored_polygon(_ellipse(Vector2(0, 4), 24, 7), Color(0.08, 0.1, 0.14, 0.42))
+	if _sheet:
+		_paint_sheet()
+		return
 	match _kind:
 		"cannon":
 			_cannon()
@@ -110,6 +149,38 @@ func _draw() -> void:
 			draw_rect(Rect2(-12, -110, 24, 5), _role)
 		_:
 			pass
+
+
+func _paint_sheet() -> void:
+	var w := _sheet.get_width() * _sheet_scale
+	var h := _sheet.get_height() * _sheet_scale
+	# Bottom of the plinth sits on the pad. Linear, because the sheets are painted.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	draw_set_transform(Vector2(-w * 0.5, -h), 0.0, Vector2(_sheet_scale, _sheet_scale))
+	draw_texture(_sheet, Vector2.ZERO)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var tiers := TdProgress.paths_of(_session.towers[tower_id])
+	var second := -1
+	var best := -1
+	var focus := 0
+	for i in 3:
+		if int(tiers[i]) > best:
+			best = int(tiers[i])
+			focus = i
+	for i in 3:
+		if i == focus or int(tiers[i]) <= 0:
+			continue
+		second = i
+	if second >= 0:
+		var col := Color("51BFB4")
+		if second == 1:
+			col = Color("F3C75E")
+		elif second == 2:
+			col = Color("EF765E")
+		draw_circle(Vector2(w * 0.28, -10), 5.0, col)
+		if int(tiers[second]) >= 2:
+			draw_circle(Vector2(w * 0.28 + 12, -10), 5.0, col)
 
 
 func _paint_art() -> void:
