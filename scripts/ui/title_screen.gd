@@ -456,8 +456,8 @@ func _build_skin_picker() -> void:
 		old.queue_free()
 	var root := Control.new()
 	root.name = "SkinPicker"
-	root.position = Vector2(28, 364)
-	root.size = Vector2(340, 308)
+	root.position = Vector2(28, 340)
+	root.size = Vector2(340, 334)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	var panel := Panel.new()
@@ -480,21 +480,25 @@ func _build_skin_picker() -> void:
 	root.add_child(caption)
 	var holder := SubViewportContainer.new()
 	holder.name = "Preview"
-	holder.position = Vector2(86, 28)
-	holder.size = Vector2(168, 168)
-	holder.stretch = true
+	# 1:1 with the 192 canvas. A stretched viewport softens the pixels.
+	holder.position = Vector2(74, 18)
+	holder.size = Vector2(192, 200)
+	holder.stretch = false
+	holder.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(holder)
 	var vp := SubViewport.new()
 	vp.name = "View"
-	vp.size = Vector2i(192, 208)
+	vp.size = Vector2i(192, 200)
 	vp.transparent_bg = true
 	vp.disable_3d = true
+	vp.snap_2d_transforms_to_pixel = true
+	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	holder.add_child(vp)
 	var actor := Node2D.new()
 	actor.name = "Actor"
-	actor.position = Vector2(96, 196)
+	actor.position = Vector2(96, 194)
 	vp.add_child(actor)
 	var body := AnimatedSprite2D.new()
 	body.name = "Body"
@@ -510,7 +514,7 @@ func _build_skin_picker() -> void:
 	actor.add_child(glass)
 	var name_lab := Label.new()
 	name_lab.name = "SkinName"
-	name_lab.position = Vector2(16, 198)
+	name_lab.position = Vector2(16, 220)
 	name_lab.size = Vector2(308, 28)
 	name_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lab.add_theme_font_size_override("font_size", 22)
@@ -520,7 +524,7 @@ func _build_skin_picker() -> void:
 	root.add_child(name_lab)
 	var blurb := Label.new()
 	blurb.name = "SkinBlurb"
-	blurb.position = Vector2(16, 226)
+	blurb.position = Vector2(16, 246)
 	blurb.size = Vector2(308, 32)
 	blurb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -536,7 +540,7 @@ func _build_skin_picker() -> void:
 		var card := Button.new()
 		card.name = "Skin_%s" % String(data.id)
 		card.text = data.display_name
-		card.position = Vector2(x, 260)
+		card.position = Vector2(x, 282)
 		card.custom_minimum_size = Vector2(card_w, 40)
 		card.size = Vector2(card_w, 40)
 		card.focus_mode = Control.FOCUS_ALL

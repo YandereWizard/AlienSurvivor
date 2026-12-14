@@ -22,6 +22,8 @@ var reward_seed: int = 0
 var juice_capture: String = ""
 ## Directory for the feet-sort check. Empty during normal play.
 var sort_probe: String = ""
+## Directory for the open-ground skin captures. Empty during normal play.
+var skin_show: String = ""
 var weapon_picks: Dictionary = {}
 ## Peer id -> skin id. The host collects these before the match starts.
 var skin_picks: Dictionary = {}
@@ -163,6 +165,7 @@ func leave_to_title() -> void:
 	reward_seed = 0
 	juice_capture = ""
 	sort_probe = ""
+	skin_show = ""
 	queue_host = false
 	queue_join = false
 	close()

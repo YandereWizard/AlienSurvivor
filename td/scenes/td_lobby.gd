@@ -232,6 +232,8 @@ func _parse_args() -> void:
 			TdNet.apply_map(arg.trim_prefix("--td-map="))
 		elif arg.begins_with("--td-skin="):
 			TdNet.skin_override = arg.trim_prefix("--td-skin=")
+		elif arg.begins_with("--td-skin-show="):
+			TdNet.skin_show = arg.trim_prefix("--td-skin-show=")
 		elif arg == "--td-solo":
 			_solo = true
 		elif arg == "--td-autostart":

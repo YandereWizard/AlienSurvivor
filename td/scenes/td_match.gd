@@ -83,6 +83,11 @@ func _ready() -> void:
 		var cap: Node = script.new() as Node
 		cap.name = "JuiceCapture"
 		add_child(cap)
+	if TdNet.skin_show != "":
+		var show_script: GDScript = load("res://tools/td_skin_show.gd") as GDScript
+		var show: Node = show_script.new() as Node
+		show.name = "SkinShow"
+		add_child(show)
 	if TdNet.sort_probe != "":
 		var probe_script: GDScript = load("res://tools/td_sort_probe.gd") as GDScript
 		var probe: Node = probe_script.new() as Node
