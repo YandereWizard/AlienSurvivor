@@ -343,6 +343,7 @@ static func _hurt(session: TdSession, id: int, amount: float, killer: int = 0, t
 			per = session.balance.tower_xp_per_damage
 		var at: Vector2 = session.towers[tower_id]["pos"]
 		session.grant_tower_xp(tower_id, dealt * per * TdFight.xp_mul_at(session, at))
+		session.note_owner_xp(tower_id, "damage", dealt)
 	if bool(flags.get("execute", false)) and data and data.ability != &"boss" and float(st["hp"]) > 0.0 and float(st["hp"]) <= session.enemy_hp_cap(st) * 0.2:
 		st["hp"] = 0.0
 		st["no_split"] = true
@@ -365,6 +366,7 @@ static func _hurt(session: TdSession, id: int, amount: float, killer: int = 0, t
 			if session.balance:
 				kill_xp = session.balance.tower_xp_per_kill
 			session.grant_tower_xp(tower_id, kill_xp * TdFight.xp_mul_at(session, session.towers[tower_id]["pos"]))
+			session.note_owner_xp(tower_id, "kill", 1.0)
 		session.kill_enemy(id, killer)
 
 

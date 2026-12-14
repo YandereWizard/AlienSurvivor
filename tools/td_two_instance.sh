@@ -7,6 +7,11 @@ GODOT="${GODOT_BIN:-godot}"
 if [[ ! -x "$(command -v "$GODOT" || true)" && -x /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 ]]; then
   GODOT="/tmp/godot/Godot_v4.7.2-stable_linux.x86_64"
 fi
+"$GODOT" --headless --path "$ROOT" --import >/tmp/td_import.log 2>&1 || {
+  echo "TD_TWO_INSTANCE import failed"
+  cat /tmp/td_import.log
+  exit 1
+}
 HOST_LOG="$(mktemp)"
 CLIENT_LOG="$(mktemp)"
 rm -f /tmp/td_host.txt /tmp/td_client.txt /tmp/td_host.png /tmp/td_client.png
@@ -91,4 +96,89 @@ if errs:
     raise SystemExit(1)
 print("TD_TWO_INSTANCE PASS")
 print("core", host["core"], "players", host["players"])
+PY
+
+echo "---- draft and tower cap ----"
+sleep 0.4
+DC_HOST="$(mktemp)"
+DC_CLIENT="$(mktemp)"
+rm -f /tmp/td_dc_host.txt /tmp/td_dc_client.txt
+"$GODOT" --path "$ROOT" --position 40,40 --resolution 1280x720 \
+  res://td/scenes/lobby.tscn -- --td-host --td-autostart --td-draft-cap \
+  --td-report=/tmp/td_dc_host.txt --td-quit \
+  >"$DC_HOST" 2>&1 &
+DC_HOST_PID=$!
+sleep 0.6
+"$GODOT" --path "$ROOT" --position 80,80 --resolution 1280x720 \
+  res://td/scenes/lobby.tscn -- --td-address=127.0.0.1 --td-join --td-draft-cap \
+  --td-report=/tmp/td_dc_client.txt --td-quit \
+  >"$DC_CLIENT" 2>&1 &
+DC_CLIENT_PID=$!
+set +e
+wait "$DC_HOST_PID"
+DC_HOST_RC=$?
+wait "$DC_CLIENT_PID"
+DC_CLIENT_RC=$?
+set -e
+echo "---- draft host log ----"
+cat "$DC_HOST"
+echo "---- draft client log ----"
+cat "$DC_CLIENT"
+if [[ $DC_HOST_RC -ne 0 || $DC_CLIENT_RC -ne 0 ]]; then
+  echo "TD_DRAFT_CAP FAIL exit host=$DC_HOST_RC client=$DC_CLIENT_RC"
+  exit 1
+fi
+python3 - << 'PY'
+from pathlib import Path
+def load(path):
+    owners = {}
+    drafts = {}
+    owned = {}
+    towers = None
+    for line in Path(path).read_text().splitlines():
+        if line.startswith("towers="):
+            towers = int(line.split("=", 1)[1])
+        elif line.startswith("owner="):
+            tid_s, peer_s = line.split()
+            owners[int(tid_s.split("=", 1)[1])] = int(peer_s)
+        elif line.startswith("draft="):
+            bits = {}
+            for part in line.split():
+                k, v = part.split("=", 1)
+                bits[k] = int(v)
+            drafts[bits["draft"]] = bits
+        elif line.startswith("owned="):
+            peer_s, count_s, cap_s = line.split()
+            owned[int(peer_s.split("=", 1)[1])] = (int(count_s), int(cap_s.split("=", 1)[1]))
+    return towers, owners, drafts, owned
+host = load("/tmp/td_dc_host.txt")
+client = load("/tmp/td_dc_client.txt")
+errs = []
+if host[0] != client[0] or host[0] != 6:
+    errs.append(f"tower count {host[0]} vs {client[0]} (want 6)")
+if host[1] != client[1]:
+    errs.append(f"owners {host[1]} vs {client[1]}")
+if host[2] != client[2]:
+    errs.append(f"drafts {host[2]} vs {client[2]}")
+if host[3] != client[3]:
+    errs.append(f"owned {host[3]} vs {client[3]}")
+counts = {}
+for peer in host[1].values():
+    counts[peer] = counts.get(peer, 0) + 1
+if sorted(counts.values()) != [3, 3]:
+    errs.append(f"per-player towers {counts}")
+for peer, row in host[2].items():
+    if row["gap"] < 2 or row["gap"] > 6:
+        errs.append(f"gap {row['gap']} for {peer}")
+    if row["queue"] > 1:
+        errs.append(f"queue {row['queue']} for {peer}")
+if not any(row["queue"] == 0 and row["lv"] > 1 for row in host[2].values()):
+    errs.append(f"no resolved draft {host[2]}")
+if errs:
+    print("TD_DRAFT_CAP FAIL")
+    for e in errs:
+        print(" -", e)
+    raise SystemExit(1)
+print("TD_DRAFT_CAP PASS")
+print("towers", host[0], "drafts", host[2], "owned", host[3])
 PY

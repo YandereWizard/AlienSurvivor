@@ -13,8 +13,10 @@ var preview_valid: bool = false
 var freeze_preview: bool = false
 
 var _gold: Label
+var _you: Label
 var _rows: VBoxContainer
 var _detail: VBoxContainer
+var _scroll: ScrollContainer
 var _hint: Label
 var _panel: Panel
 var _box: VBoxContainer
@@ -76,8 +78,8 @@ func _build() -> void:
 	_box = box
 	_gold = _label("GOLD  0", 22, Color("F3C75E"))
 	box.add_child(_gold)
-	var sub := _label("Shared  ·  any player can build", 13, Color("AFCEDB"))
-	box.add_child(sub)
+	_you = _label("You  Lv 1", 13, Color("AFCEDB"))
+	box.add_child(_you)
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 3)
 	box.add_child(_rows)
@@ -86,9 +88,15 @@ func _build() -> void:
 	_hint = _label("Click a pad. Right click cancels.", 13, Color("AFCEDB"))
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_hint)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.custom_minimum_size = Vector2(PANEL_W - 28, 160)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(_scroll)
 	_detail = VBoxContainer.new()
 	_detail.add_theme_constant_override("separation", 2)
-	box.add_child(_detail)
+	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_detail)
 
 
 func _row(data: TdTowerDef) -> Button:
@@ -112,41 +120,75 @@ func _process(_delta: float) -> void:
 	if session == null:
 		return
 	_gold.text = "GOLD  %d" % session.gold
+	_you.text = _you_text()
 	var broke := session.defeated or session.paused or session.reward_open
+	var me := _local_peer()
+	var cap_msg := ""
+	if me > 0 and session.towers_owned(me) >= session.tower_cap(me):
+		cap_msg = "Tower cap reached (%d/%d)." % [session.towers_owned(me), session.tower_cap(me)]
+		placing = &""
+		freeze_preview = false
 	for id in _buttons.keys():
 		var data := TdCatalog.tower(id)
 		var button: Button = _buttons[id]
-		var afford := data != null and session.gold >= data.cost and not broke
-		button.disabled = not afford and placing != id
-		button.text = "%s  %dg" % [data.display_name if data else id, data.cost if data else 0]
-		if placing == id:
+		var known := me <= 0 or session.licensed(me, String(id))
+		var afford := data != null and known and session.gold >= data.cost and not broke and cap_msg == ""
+		button.disabled = cap_msg != "" or (not afford and placing != id) or not known
+		if not known:
+			button.text = "%s  Draft" % (data.display_name if data else id)
+		else:
+			button.text = "%s  %dg" % [data.display_name if data else id, data.cost if data else 0]
+		if cap_msg != "":
+			button.modulate = Color(0.55, 0.58, 0.62)
+		elif placing == id:
 			button.modulate = Color("F3C75E")
 		elif afford:
 			button.modulate = Color.WHITE
 		else:
 			button.modulate = Color(0.72, 0.74, 0.78)
+	var inspecting := selected >= 0 and session.towers.has(selected)
+	_rows.visible = not inspecting
 	if placing != &"" and not freeze_preview and battlefield:
 		preview = battlefield.get_global_mouse_position()
-	if placing != &"":
+	if cap_msg != "":
+		_hint.visible = true
+		_hint.text = cap_msg
+	elif placing != &"":
 		var data := TdCatalog.tower(placing)
 		var radius := data.footprint if data else 20.0
-		preview_valid = data != null and session.gold >= data.cost and not broke and TdRules.placement_error(session.layout, session.lane_curves(), session.towers, preview, radius) == ""
+		var legal := data != null and session.gold >= data.cost and not broke and TdRules.placement_error(session.layout, session.lane_curves(), session.towers, preview, radius) == ""
+		var blocked := ""
+		if me > 0 and data:
+			blocked = session.place_block(me, String(data.id))
+		preview_valid = legal and blocked == ""
 		_hint.visible = true
-		_hint.text = "Teal pad, clear of the lane." if preview_valid else "Can't build there."
-	elif selected >= 0 and session.towers.has(selected):
+		if blocked != "":
+			_hint.text = blocked
+		elif preview_valid:
+			_hint.text = "Teal pad, clear of the lane."
+		else:
+			_hint.text = "Can't build there."
+	elif inspecting:
 		_hint.visible = false
 	else:
 		_hint.visible = true
-		_hint.text = "Pick a tower, then click a teal pad."
+		if session.build_note != "" and session.build_note_peer == me:
+			_hint.text = session.build_note
+		else:
+			_hint.text = "Pick a tower, then click a teal pad."
 	_refresh_detail(broke)
 
 
 func _refresh_detail(broke: bool) -> void:
-	var key := "%s|%s|%s|%s" % [selected, session.gold, session.paused, session.defeated]
+	var me := _local_peer()
+	var key := "%s|%s|%s|%s|%s" % [selected, session.gold, session.paused, session.defeated, session.build_note]
+	if me > 0 and session.players.has(me):
+		var who: Dictionary = session.players[me]
+		key += "|f%d|%s" % [int(who.get("free_tiers", 0)), who.get("licenses", [])]
 	if selected >= 0 and session.towers.has(selected):
 		var picked: Dictionary = session.towers[selected]
 		var tiers := TdProgress.paths_of(picked)
-		key += "|%s|%s|%s|%s|%s|%s" % [tiers, picked.get("level", 1), picked.get("evo", -1), picked["priority"], picked.get("xp", 0), session.team_xp]
+		key += "|%s|%s|%s|%s|%s|%s|%s" % [tiers, picked.get("level", 1), picked.get("evo", -1), picked["priority"], picked.get("xp", 0), picked.get("owner", 0), session.team_xp]
 	if key == _detail_key:
 		return
 	_detail_key = key
@@ -159,53 +201,76 @@ func _refresh_detail(broke: bool) -> void:
 	var data := TdCatalog.tower(st["def_id"])
 	if data == null:
 		return
+	var back := Button.new()
+	back.text = "BACK TO SHOP"
+	_style_small(back)
+	back.pressed.connect(func() -> void:
+		selected = -1
+		AudioMgr.play_ui()
+	)
+	_detail.add_child(back)
 	var tiers := TdProgress.paths_of(st)
 	var level := int(st.get("level", 1))
-	var title := _label(data.display_name, 15, Color("F4E8D1"))
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var title := _label(data.display_name, 16, Color("F4E8D1"))
 	_detail.add_child(title)
+	var bonus := _level_bonus(level)
 	var need := TdProgress.xp_to_next(level)
-	var stats := _label("Lv %d   ·   %d/%d XP" % [level, int(st.get("xp", 0.0)), need], 13, Color("AFCEDB"))
-	_detail.add_child(stats)
+	_detail.add_child(_label("Lv %d   %s   %d/%d XP" % [level, bonus, int(st.get("xp", 0.0)), need], 12, Color("AFCEDB")))
 	var evo := int(st.get("evo", -1))
 	if evo >= 0:
 		var spec := TdProgress.evo_spec(String(data.id), evo)
-		var evolved := _label(String(spec.get("name", "Evolved")), 13, Color("F3C75E"))
-		_detail.add_child(evolved)
-	_detail.add_child(_label("One path to T3, one to T2.", 12, Color("8879C4")))
+		_detail.add_child(_label(String(spec.get("name", "Evolved")), 13, Color("F3C75E")))
+	_detail.add_child(_label("One path to T3, one other to T2.", 12, Color("8879C4")))
+	var mine := me > 0 and int(st.get("owner", 0)) == me
+	var free := mine and me > 0 and session.players.has(me) and int(session.players[me].get("free_tiers", 0)) > 0
 	for path in 3:
 		var have := int(tiers[path])
-		var row := _label("%s  %s" % [TdProgress.path_name("tower", String(data.id), path), _pips(have)], 13, Color("F4E8D1"))
-		_detail.add_child(row)
+		_detail.add_child(_label("%s  %s" % [TdProgress.path_name("tower", String(data.id), path), _pips(have)], 13, Color("F4E8D1")))
+		var reason := TdProgress.block_reason(tiers, path)
 		var buy := Button.new()
-		var block := TdProgress.can_buy(tiers, path)
-		if block == "max":
-			buy.text = "MAX"
-			buy.disabled = true
-		elif block == "locked":
-			buy.text = "LOCKED"
+		if reason != "":
+			_detail.add_child(_label(reason, 12, Color("EF765E")))
+			buy.text = "LOCKED" if reason != "Path is at T3" else "MAX"
 			buy.disabled = true
 		else:
-			var cost := TdRules.upgrade_cost(data, have)
+			for line in TdProgress.upgrade_lines(data, tiers, path, level):
+				_detail.add_child(_label(line, 12, Color("F3C75E")))
 			var nm := TdProgress.tier_name("tower", String(data.id), path, have + 1)
-			buy.text = "%s  %dg" % [nm, cost]
-			buy.disabled = broke or session.gold < cost
+			if free:
+				buy.text = "FREE  %s" % nm
+				buy.disabled = broke
+				buy.pressed.connect(_free_path.bind(path))
+			else:
+				var cost := TdRules.upgrade_cost(data, have)
+				buy.text = "%s  %dg" % [nm, cost]
+				buy.disabled = broke or session.gold < cost
+				buy.pressed.connect(_buy_path.bind(path))
 		_style_small(buy)
-		buy.pressed.connect(_buy_path.bind(path))
+		if not free or reason != "":
+			if reason != "" and not buy.pressed.is_connected(_buy_path):
+				pass
 		_detail.add_child(buy)
 	if evo < 0:
 		for which in 2:
 			var spec := TdProgress.evo_spec(String(data.id), which)
 			if spec.is_empty():
 				continue
-			var ready := TdProgress.evo_ready(String(data.id), tiers, level, which)
+			_detail.add_child(_label(String(spec.get("name", "Evolve")), 13, Color("F4E8D1")))
+			var ready := true
+			for row in TdProgress.evo_checks(String(data.id), tiers, level, session.gold, which):
+				var met := bool(row.get("met", false))
+				if not met:
+					ready = false
+				var mark := "Met" if met else "Need"
+				var col := Color("AFCEDB") if met else Color("EF765E")
+				_detail.add_child(_label("%s  %s" % [mark, String(row.get("text", ""))], 12, col))
 			var evolve := Button.new()
 			var cost := TdProgress.evo_gold_cost(spec)
 			if ready:
-				evolve.text = "EVOLVE  %s%s" % [spec["name"], ("  %dg" % cost) if cost > 0 else ""]
+				evolve.text = "EVOLVE  %dg" % cost if cost > 0 else "EVOLVE"
 				evolve.disabled = broke or session.gold < cost
 			else:
-				evolve.text = TdProgress.evo_need_text(String(data.id), which)
+				evolve.text = "NOT YET"
 				evolve.disabled = true
 			_style_small(evolve)
 			evolve.pressed.connect(_evolve.bind(which))
@@ -227,6 +292,13 @@ func _refresh_detail(broke: bool) -> void:
 
 func _on_row(id: StringName) -> void:
 	if session == null or session.defeated or session.reward_open:
+		return
+	var me := _local_peer()
+	if me > 0 and session.towers_owned(me) >= session.tower_cap(me):
+		AudioMgr.play_ui()
+		return
+	if me > 0 and not session.licensed(me, String(id)):
+		AudioMgr.play_ui()
 		return
 	AudioMgr.play_ui()
 	selected = -1
@@ -290,6 +362,52 @@ func _buy_path(path: int) -> void:
 		return
 	session.ask_upgrade(selected, path)
 	AudioMgr.play_ui()
+
+
+func _free_path(path: int) -> void:
+	if not session.towers.has(selected):
+		return
+	session.ask_free_upgrade(selected, path)
+	AudioMgr.play_ui()
+
+
+func _local_peer() -> int:
+	if session == null or not TdSession.peer_connected(session):
+		return 0
+	return multiplayer.get_unique_id()
+
+
+func _you_text() -> String:
+	var me := _local_peer()
+	if me <= 0 or not session.players.has(me):
+		return "Shared gold"
+	var st: Dictionary = session.players[me]
+	var level := int(st.get("plevel", 1))
+	var xp := int(st.get("pxp", 0.0))
+	var need := TdProgress.player_xp_to_next(level)
+	var owned := session.towers_owned(me)
+	var cap := session.tower_cap(me)
+	var queue: Array = st.get("draft_queue", [])
+	var extra := ""
+	if not queue.is_empty():
+		extra = " · Draft"
+	elif int(st.get("free_tiers", 0)) > 0:
+		extra = " · Free tier"
+	else:
+		var left := maxi(int(st.get("draft_gap", 0)) - int(st.get("draft_toward", 0)), 0)
+		if left > 0:
+			extra = " · in %d" % left
+	return "Lv %d  %d/%d · %d/%d%s" % [level, xp, need, owned, cap, extra]
+
+
+func _level_bonus(level: int) -> String:
+	var dmg := int(round((TdRules.level_damage_mul(level) - 1.0) * 100.0))
+	var rate := int(round((TdRules.level_rate_mul(level) - 1.0) * 100.0))
+	if dmg != 0 and rate != 0:
+		return "+%d%% dmg  +%d%% rate" % [dmg, rate]
+	if rate != 0:
+		return "+%d%% fire rate" % rate
+	return "+%d%% damage" % dmg
 
 
 func _evolve(which: int) -> void:

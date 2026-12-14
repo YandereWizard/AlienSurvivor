@@ -8,6 +8,7 @@ var shop: TdShop
 
 var _core_label: Label
 var _scrap_label: Label
+var _towers_label: Label
 var _banner_label: Label
 var _role_label: Label
 var _seen_wipe: int = 0
@@ -30,6 +31,12 @@ var _built_demo: bool = false
 var _build_shot_t: float = 0.0
 var _lane_arranged: bool = false
 var _lane_hold: float = 0.0
+var _dc_t: float = 0.0
+var _dc_phase: int = 0
+var _dc_hold: float = 0.0
+var _ui_phase: int = 0
+var _ui_t: float = 0.0
+var _ui_busy: bool = false
 var _boss_name: Label
 var _boss_track: ColorRect
 var _boss_fill: ColorRect
@@ -67,6 +74,10 @@ func _ready() -> void:
 	shop.name = "Shop"
 	$HUD.add_child(shop)
 	shop.setup(session, battlefield, $World)
+	var draft := TdDraftPanel.new()
+	draft.name = "Draft"
+	$HUD.add_child(draft)
+	draft.setup(session, shop)
 	var weapons := TdWeaponBar.new()
 	weapons.name = "Weapons"
 	$HUD.add_child(weapons)
@@ -150,9 +161,13 @@ func _build_hud() -> void:
 	_core_label = _label(hud, Vector2(16, 12), 420, "CORE")
 	_core_label.add_theme_font_size_override("font_size", 22)
 	_core_label.add_theme_color_override("font_color", Color("F3C75E"))
-	_scrap_label = _label(hud, Vector2(16, 40), 280, "SCRAP  0")
+	_scrap_label = _label(hud, Vector2(16, 40), 200, "SCRAP  0")
 	_scrap_label.add_theme_font_size_override("font_size", 18)
 	_scrap_label.add_theme_color_override("font_color", Color("AFCEDB"))
+	# Left of the ability ring at x=348. Scrap stays on this row and stays short.
+	_towers_label = _label(hud, Vector2(168, 40), 160, "Towers: 0/3")
+	_towers_label.add_theme_font_size_override("font_size", 18)
+	_towers_label.add_theme_color_override("font_color", Color("AFCEDB"))
 	_banner_label = _label(hud, Vector2(200, 40), 520, "")
 	_banner_label.add_theme_color_override("font_color", Color("F3C75E"))
 	_role_label = _label(hud, Vector2(420, 12), 560, "")
@@ -344,6 +359,8 @@ func _process(delta: float) -> void:
 	_build_demo(delta)
 	_upgrade_demo(delta)
 	_lane_demo(delta)
+	_draft_cap_demo(delta)
+	_ui_shot(delta)
 	_reward_demo(delta)
 	_map_shot(delta)
 
@@ -379,6 +396,7 @@ func _refresh_hud() -> void:
 	if TdSession.peer_connected(self) and session.players.has(multiplayer.get_unique_id()):
 		scrap = int(session.players[multiplayer.get_unique_id()].get("scrap", 0))
 	_scrap_label.text = "SCRAP  %d" % scrap
+	_refresh_towers()
 	var role := "OFFLINE"
 	var phase_name := ""
 	if TdSession.peer_connected(self):
@@ -414,6 +432,25 @@ func _refresh_hud() -> void:
 		var who := "P%d" % _slot_of(session.paused_by)
 		_pause_label.text = "PAUSED  ·  %s" % who
 	_defeat_label.text = ""
+
+
+func _refresh_towers() -> void:
+	if _towers_label == null:
+		return
+	var me := 0
+	if TdSession.peer_connected(self):
+		me = multiplayer.get_unique_id()
+	var owned := 0
+	var cap := 3
+	if session.balance:
+		cap = session.balance.max_towers_per_player
+	if me > 0:
+		owned = session.towers_owned(me)
+		cap = session.tower_cap(me)
+	var full := owned >= cap
+	_towers_label.text = "Towers: %d/%d" % [owned, cap]
+	var alert := full or (session.build_note != "" and session.build_note_peer == me)
+	_towers_label.add_theme_color_override("font_color", Color("EF765E") if alert else Color("AFCEDB"))
 
 
 func _hint_text() -> String:
@@ -741,6 +778,187 @@ func _lane_demo(delta: float) -> void:
 	_maybe_quit()
 
 
+func _draft_cap_demo(delta: float) -> void:
+	if not TdNet.draft_cap or not session.spawned or not TdSession.peer_connected(self):
+		return
+	_dc_t += delta
+	var host := multiplayer.is_server()
+	var me := multiplayer.get_unique_id()
+	if host and _dc_phase == 0 and _dc_t >= 0.45:
+		session.gold = 8000
+		session.clear_field()
+		session.ask_build(&"machine_gun", Vector2(160, 500))
+		session.ask_build(&"cannon", Vector2(500, 560))
+		session.ask_build(&"frost", Vector2(740, 560))
+		var before := session.towers.size()
+		session.ask_build(&"tesla", Vector2(1040, 190))
+		if session.towers.size() != before:
+			print("TD_DRAFT_CAP host fourth tower was accepted")
+		for id in session.players.keys():
+			var guard := 0
+			while guard < 8:
+				var queued: Variant = session.players[id].get("draft_queue", [])
+				if queued is Array and not (queued as Array).is_empty():
+					break
+				var level := int(session.players[id].get("plevel", 1))
+				session.grant_player_xp(int(id), float(TdProgress.player_xp_to_next(level)) + 1.0)
+				guard += 1
+		_dc_phase = 1
+	if not host and _dc_phase == 0:
+		var queue: Array = []
+		if session.players.has(me):
+			var raw: Variant = session.players[me].get("draft_queue", [])
+			if raw is Array:
+				queue = raw
+		if session.towers.size() >= 3 and not queue.is_empty():
+			session.ask_build(&"machine_gun", Vector2(200, 450))
+			session.ask_build(&"cannon", Vector2(640, 620))
+			session.ask_build(&"frost", Vector2(1000, 190))
+			session.ask_build(&"tesla", Vector2(800, 620))
+			session.ask_draft_pick(0)
+			_dc_phase = 1
+	var ready := false
+	if host and _dc_phase == 1:
+		var other := -1
+		for id in session.players.keys():
+			if int(id) != me:
+				other = int(id)
+		if other > 0 and session.towers_owned(me) == 3 and session.towers_owned(other) == 3:
+			var oq: Array = session.players[other].get("draft_queue", [])
+			if oq.is_empty():
+				ready = true
+	elif not host and _dc_phase == 1 and session.towers_owned(me) == 3:
+		var mine: Array = session.players[me].get("draft_queue", [])
+		if mine.is_empty():
+			ready = true
+	if ready:
+		_dc_hold += delta
+	if _dc_t > 14.0 and not _reported:
+		print("TD_DRAFT_CAP TIMEOUT phase=%d towers=%d" % [_dc_phase, session.towers.size()])
+		get_tree().quit(1)
+		return
+	var hold := 0.7 if host else 0.15
+	if ready and _dc_hold >= hold and not _reported:
+		_reported = true
+		_write_report()
+		_maybe_quit()
+
+
+func _ui_shot(delta: float) -> void:
+	if TdNet.ui_shot_dir == "" or not session.spawned or not TdSession.peer_connected(self) or not multiplayer.is_server():
+		return
+	if _ui_busy:
+		return
+	session.enemies.clear()
+	session._spawn_queue.clear()
+	_ui_t += delta
+	var me := multiplayer.get_unique_id()
+	if _ui_phase == 0:
+		if _ui_t < 0.35:
+			return
+		session.gold = 8000
+		session.clear_field()
+		session.ask_build(&"machine_gun", Vector2(170, 510))
+		session.ask_build(&"cannon", Vector2(520, 575))
+		session.ask_build(&"frost", Vector2(760, 575))
+		_ui_phase = 1
+		_ui_t = 0.0
+		return
+	if session.towers.size() < 3:
+		return
+	if _ui_busy:
+		return
+	if _ui_phase == 1:
+		var mg := _tower_named("machine_gun")
+		if session.towers.has(mg):
+			session.towers[mg]["paths"] = [3, 1, 0]
+			session.towers[mg]["rank"] = 4
+			session.towers[mg]["level"] = 5
+		var cannon := _tower_named("cannon")
+		if session.towers.has(cannon):
+			session.towers[cannon]["level"] = 4
+		var frost := _tower_named("frost")
+		if session.towers.has(frost):
+			session.towers[frost]["level"] = 2
+			session.towers[frost]["rank"] = 1
+			session.towers[frost]["paths"] = [1, 0, 0]
+		if session.players.has(me):
+			var lic: Array = session.players[me].get("licenses", [])
+			lic.erase("flamethrower")
+			session.players[me]["licenses"] = lic
+			session.players[me]["draft_queue"] = [[
+				{"kind": "place", "id": "unlock", "tower": "flamethrower", "title": "Unlock Flamethrower", "text": "You may place Flamethrowers for the rest of this run. Gold still buys the pad.", "amount": 1},
+				{"kind": "upgrade", "id": "tier", "tower": "", "title": "Free Tier", "text": "Add one upgrade tier to a tower you own. The path cap still applies.", "amount": 1},
+				{"kind": "perk", "id": "frost_slow", "tower": "frost", "title": "Deeper Frost", "text": "Your Frost towers slow 10% harder for the rest of the run.", "amount": 0.1},
+			]]
+			session.players[me]["plevel"] = 4
+			session.players[me]["pxp"] = 40
+		var draft := $HUD.get_node_or_null("Draft") as TdDraftPanel
+		if draft:
+			draft.present()
+		if shop:
+			shop.selected = -1
+			shop.placing = &""
+		_ui_phase = 2
+		_ui_t = 0.0
+		return
+	if _ui_busy:
+		return
+	if _ui_phase == 2 and _ui_t >= 0.5:
+		_ui_busy = true
+		await _save_viewport(TdNet.ui_shot_dir.path_join("draft_panel.png"))
+		_ui_busy = false
+		_ui_phase = 3
+		_ui_t = 0.0
+		return
+	if _ui_phase == 3:
+		var draft := $HUD.get_node_or_null("Draft") as TdDraftPanel
+		if draft:
+			draft.hide_panel()
+		if shop:
+			shop.selected = _tower_named("machine_gun")
+			shop.placing = &""
+		if _ui_t >= 0.45:
+			_ui_busy = true
+			await _save_viewport(TdNet.ui_shot_dir.path_join("upgrade_panel.png"))
+			_ui_busy = false
+			_ui_phase = 4
+			_ui_t = 0.0
+		return
+	if _ui_phase == 4:
+		if shop:
+			shop.selected = -1
+			shop.placing = &""
+		if _ui_t >= 0.4:
+			_ui_busy = true
+			await _save_viewport(TdNet.ui_shot_dir.path_join("rank_badges.png"))
+			_ui_busy = false
+			_ui_phase = 5
+			_ui_t = 0.0
+		return
+	if _ui_phase == 5:
+		if shop:
+			shop.selected = -1
+			shop.placing = &""
+			shop.freeze_preview = false
+		if _ui_t >= 0.45:
+			_ui_busy = true
+			await _save_viewport(TdNet.ui_shot_dir.path_join("tower_cap.png"))
+			_ui_busy = false
+			_ui_phase = 6
+			_ui_t = 0.0
+		return
+	if _ui_phase == 6 and _ui_t >= 0.2:
+		get_tree().quit(0)
+
+
+func _tower_named(id: String) -> int:
+	for tid in session.towers.keys():
+		if String(session.towers[tid]["def_id"]) == id:
+			return int(tid)
+	return -1
+
+
 func _run_text() -> String:
 	var parts: PackedStringArray = []
 	for id in session.run.team_ids:
@@ -905,6 +1123,15 @@ func _write_report() -> void:
 		var tiers := TdProgress.paths_of(tower)
 		lines.append("tower=%s x=%.2f y=%.2f" % [String(tower["def_id"]), tpos.x, tpos.y])
 		lines.append("tpath=%d %d,%d,%d evo=%d" % [int(id), int(tiers[0]), int(tiers[1]), int(tiers[2]), int(tower.get("evo", -1))])
+		lines.append("owner=%d %d" % [int(id), int(tower.get("owner", 0))])
+	for id in ids:
+		var st: Dictionary = session.players[id]
+		var queue: Array = st.get("draft_queue", [])
+		lines.append("draft=%d gap=%d toward=%d queue=%d bonus=%d free=%d lv=%d" % [
+			int(id), int(st.get("draft_gap", 0)), int(st.get("draft_toward", 0)), queue.size(),
+			int(st.get("cap_bonus", 0)), int(st.get("free_tiers", 0)), int(st.get("plevel", 1)),
+		])
+		lines.append("owned=%d %d cap=%d" % [int(id), session.towers_owned(int(id)), session.tower_cap(int(id))])
 	var foe_ids: Array = session.enemies.keys()
 	foe_ids.sort()
 	lines.append("foes=%d" % foe_ids.size())

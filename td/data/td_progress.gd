@@ -48,9 +48,9 @@ const TOWERS := {
 			]},
 		],
 		"evos": [
-			{"id": "hailstorm", "name": "Hailstorm Maelstrom", "kind": "finale", "path": 0, "gold": 3000, "level": 8,
+			{"id": "hailstorm", "name": "Hailstorm Maelstrom", "kind": "finale", "path": 0, "gold": 1500, "level": 8,
 				"text": "Continuous spray, and a bullet nova across every lane every few seconds."},
-			{"id": "skewer", "name": "Skewer Lance", "kind": "cross", "path": 1, "path_b": 2, "gold": 0, "level": 0,
+			{"id": "skewer", "name": "Skewer Lance", "kind": "cross", "path": 1, "path_b": 2, "gold": 600, "level": 0,
 				"text": "One homing lance every 2s. It skewers a lane and marks targets for +25% damage."},
 		],
 	},
@@ -73,9 +73,9 @@ const TOWERS := {
 			]},
 		],
 		"evos": [
-			{"id": "earthsplitter", "name": "Earthsplitter", "kind": "finale", "path": 0, "gold": 3000, "level": 8,
+			{"id": "earthsplitter", "name": "Earthsplitter", "kind": "finale", "path": 0, "gold": 1500, "level": 8,
 				"text": "Shells rip a fissure along the lane. It burns, slows, and bubbles that die in it do not split."},
-			{"id": "mothership", "name": "Mothership Barrage", "kind": "cross", "path": 0, "path_b": 2, "gold": 0, "level": 0,
+			{"id": "mothership", "name": "Mothership Barrage", "kind": "cross", "path": 0, "path_b": 2, "gold": 675, "level": 0,
 				"text": "Every 15s an orbital volley hits the densest cluster on the map."},
 		],
 	},
@@ -98,9 +98,9 @@ const TOWERS := {
 			]},
 		],
 		"evos": [
-			{"id": "monolith", "name": "Absolute Zero Monolith", "kind": "finale", "path": 0, "gold": 3000, "level": 8,
+			{"id": "monolith", "name": "Absolute Zero Monolith", "kind": "finale", "path": 0, "gold": 1500, "level": 8,
 				"text": "Every 12s the whole field freezes. Shattering a block hits its neighbors."},
-			{"id": "aurora", "name": "Aurora Beacon", "kind": "cross", "path": 1, "path_b": 2, "gold": 0, "level": 0,
+			{"id": "aurora", "name": "Aurora Beacon", "kind": "cross", "path": 1, "path_b": 2, "gold": 750, "level": 0,
 				"text": "Towers in the aurora shoot 20% faster, enemies slow, and the core heals 1% a second."},
 		],
 	},
@@ -123,9 +123,9 @@ const TOWERS := {
 			]},
 		],
 		"evos": [
-			{"id": "tempest", "name": "Tempest Engine", "kind": "finale", "path": 0, "gold": 3000, "level": 8,
+			{"id": "tempest", "name": "Tempest Engine", "kind": "finale", "path": 0, "gold": 1500, "level": 8,
 				"text": "A storm over the lane. It strikes on its own, and each strike chains."},
-			{"id": "plasma", "name": "Plasma Eye", "kind": "cross", "path": 1, "path_b": 2, "gold": 0, "level": 0,
+			{"id": "plasma", "name": "Plasma Eye", "kind": "cross", "path": 1, "path_b": 2, "gold": 825, "level": 0,
 				"text": "A plasma eye follows the front of the wave and burns everything under it."},
 		],
 	},
@@ -148,9 +148,9 @@ const TOWERS := {
 			]},
 		],
 		"evos": [
-			{"id": "wyrm", "name": "Wyrm Furnace", "kind": "finale", "path": 1, "gold": 3000, "level": 8,
+			{"id": "wyrm", "name": "Wyrm Furnace", "kind": "finale", "path": 1, "gold": 1500, "level": 8,
 				"text": "A sheet of flame along the lane. Burning enemies are stuck in place."},
-			{"id": "sun", "name": "Mini-Sun Lobber", "kind": "cross", "path": 0, "path_b": 2, "gold": 0, "level": 0,
+			{"id": "sun", "name": "Mini-Sun Lobber", "kind": "cross", "path": 0, "path_b": 2, "gold": 900, "level": 0,
 				"text": "Every 10s a mini-sun hovers on the path for 6s and flares onto other lanes."},
 		],
 	},
@@ -333,6 +333,30 @@ static func can_buy(tiers: Array, path: int) -> String:
 	return ""
 
 
+## Why can_buy is not "". Empty when the next tier is legal.
+static func block_reason(tiers: Array, path: int) -> String:
+	var code := can_buy(tiers, path)
+	if code == "":
+		return ""
+	if code == "max":
+		return "Path is at T3"
+	if path < 0 or path > 2 or tiers.size() < 3:
+		return "Path is locked"
+	var cur := int(tiers[path])
+	var open := 0
+	var deep := 0
+	for i in 3:
+		if int(tiers[i]) > 0:
+			open += 1
+		if int(tiers[i]) >= 3:
+			deep += 1
+	if cur <= 0 and open >= 2:
+		return "Only two paths can be opened"
+	if deep >= 1 and cur + 1 >= 3:
+		return "Only one path can reach T3"
+	return "Path is locked"
+
+
 static func scrap_cost(have: int) -> int:
 	if have < 0 or have >= SCRAP_COST.size():
 		return 0
@@ -349,12 +373,33 @@ static func evo_level_need(spec: Dictionary) -> int:
 
 
 static func evo_gold_cost(spec: Dictionary) -> int:
-	if String(spec.get("kind", "")) != "finale":
-		return int(spec.get("gold", 0))
 	var bal := TdCatalog.balance()
+	if String(spec.get("kind", "")) != "finale":
+		if bal and bal.evo_cross_gold.size() > 0:
+			var idx := _evo_tower_index(spec)
+			if idx >= 0 and idx < bal.evo_cross_gold.size():
+				var tuned := int(bal.evo_cross_gold[idx])
+				if tuned > 0:
+					return tuned
+			var first := int(bal.evo_cross_gold[0])
+			if first > 0:
+				return first
+		var listed := int(spec.get("gold", 0))
+		return listed if listed > 0 else 750
 	if bal and bal.evo_gold > 0:
 		return int(bal.evo_gold)
-	return int(spec.get("gold", 3000))
+	return int(spec.get("gold", 1500))
+
+
+static func _evo_tower_index(spec: Dictionary) -> int:
+	var want := String(spec.get("id", ""))
+	if want == "":
+		return -1
+	for id in TOWERS.keys():
+		for evo in TOWERS[id]["evos"]:
+			if String(evo.get("id", "")) == want:
+				return TdCatalog.tower_index(StringName(String(id)))
+	return -1
 
 
 static func evo_ready(id: String, tiers: Array, level: int, index: int) -> bool:
@@ -378,7 +423,96 @@ static func evo_need_text(id: String, index: int) -> String:
 		return "%s T3 · level %d · %dg" % [pname, evo_level_need(spec), evo_gold_cost(spec)]
 	var an := String(paths[int(spec["path"])]["name"])
 	var bn := String(paths[int(spec["path_b"])]["name"])
+	var cost := evo_gold_cost(spec)
+	if cost > 0:
+		return "%s T2 + %s T2 · %dg" % [an, bn, cost]
 	return "%s T2 + %s T2" % [an, bn]
+
+
+## One row per requirement. met is true when that row is already satisfied.
+static func evo_checks(id: String, tiers: Array, level: int, gold: int, index: int) -> Array:
+	var spec := evo_spec(id, index)
+	var out: Array = []
+	if spec.is_empty() or not TOWERS.has(id):
+		return out
+	var paths: Array = TOWERS[id]["paths"]
+	if String(spec.get("kind", "")) == "finale":
+		var p := int(spec["path"])
+		var pname := String(paths[p]["name"])
+		out.append({"text": "%s T3" % pname, "met": int(tiers[p]) >= 3})
+		var need := evo_level_need(spec)
+		out.append({"text": "Level %d (now %d)" % [need, level], "met": level >= need})
+	else:
+		var a := int(spec["path"])
+		var b := int(spec["path_b"])
+		out.append({"text": "%s T2 (now T%d)" % [String(paths[a]["name"]), int(tiers[a])], "met": int(tiers[a]) >= 2})
+		out.append({"text": "%s T2 (now T%d)" % [String(paths[b]["name"]), int(tiers[b])], "met": int(tiers[b]) >= 2})
+	var cost := evo_gold_cost(spec)
+	if cost > 0:
+		out.append({"text": "%dg (have %dg)" % [cost, gold], "met": gold >= cost})
+	return out
+
+
+## Combat numbers for the next tier on this path. Level scaling is on both sides.
+static func upgrade_lines(data: TdTowerDef, tiers: Array, path: int, level: int) -> PackedStringArray:
+	var lines: Array[String] = []
+	if data == null or path < 0 or path > 2:
+		return PackedStringArray(lines)
+	var id := String(data.id)
+	var cur := mods_for("tower", id, tiers)
+	var nxt_tiers: Array = [int(tiers[0]), int(tiers[1]), int(tiers[2])]
+	nxt_tiers[path] = int(tiers[path]) + 1
+	var nxt := mods_for("tower", id, nxt_tiers)
+	var dmg_l := TdRules.level_damage_mul(level)
+	var rate_l := TdRules.level_rate_mul(level)
+	_pair(lines, "Damage", data.damage * float(cur.get("damage", 1.0)) * dmg_l, data.damage * float(nxt.get("damage", 1.0)) * dmg_l)
+	_pair(lines, "Fire rate", data.fire_rate * float(cur.get("rate", 1.0)) * rate_l, data.fire_rate * float(nxt.get("rate", 1.0)) * rate_l)
+	_pair(lines, "Range", data.range_px * float(cur.get("range", 1.0)), data.range_px * float(nxt.get("range", 1.0)))
+	if data.splash_radius > 0.0:
+		_pair(lines, "Splash", data.splash_radius * float(cur.get("splash", 1.0)), data.splash_radius * float(nxt.get("splash", 1.0)))
+	if data.dot_dps > 0.0:
+		_pair(lines, "Burn", data.dot_dps * float(cur.get("burn", 1.0)) * dmg_l, data.dot_dps * float(nxt.get("burn", 1.0)) * dmg_l)
+	if data.slow_factor < 0.999 or not is_equal_approx(float(cur.get("slow", 1.0)), float(nxt.get("slow", 1.0))):
+		var before := data.slow_factor * float(cur.get("slow", 1.0))
+		var after := data.slow_factor * float(nxt.get("slow", 1.0))
+		_pair(lines, "Slow", (1.0 - before) * 100.0, (1.0 - after) * 100.0, "%")
+	_pair_int(lines, "Volley", int(cur.get("volley", 1)), int(nxt.get("volley", 1)))
+	_pair_int(lines, "Pierce", int(cur.get("pierce", 0)), int(nxt.get("pierce", 0)))
+	_pair_int(lines, "Jumps", data.chain_jumps + int(cur.get("jumps", 0)), data.chain_jumps + int(nxt.get("jumps", 0)))
+	if lines.is_empty():
+		var spec := tier_spec("tower", id, path, int(tiers[path]) + 1)
+		var blurb := String(spec.get("text", ""))
+		if blurb != "":
+			lines.append(blurb)
+	return PackedStringArray(lines)
+
+
+static func _pair(lines: Array[String], label: String, before: float, after: float, suffix: String = "") -> void:
+	if is_equal_approx(before, after):
+		return
+	lines.append("%s  %s%s  ->  %s%s" % [label, _num(before), suffix, _num(after), suffix])
+
+
+static func _pair_int(lines: Array[String], label: String, before: int, after: int) -> void:
+	if before == after:
+		return
+	lines.append("%s  %d  ->  %d" % [label, before, after])
+
+
+static func _num(n: float) -> String:
+	if is_equal_approx(n, round(n)):
+		return str(int(round(n)))
+	return "%.1f" % n
+
+
+static func player_xp_to_next(level: int) -> int:
+	var base := 80
+	var step := 45
+	var bal := TdCatalog.balance()
+	if bal:
+		base = int(bal.player_xp_level_base)
+		step = int(bal.player_xp_level_step)
+	return base + step * maxi(level, 1)
 
 
 static func xp_to_next(level: int) -> int:

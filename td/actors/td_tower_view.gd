@@ -151,7 +151,36 @@ func _draw() -> void:
 				draw_rect(Rect2(-12, -110, 24, 5), _role)
 			_:
 				pass
+	_level_badge()
 	_lock_mark()
+
+
+func _level_badge() -> void:
+	if _session == null or not _session.towers.has(tower_id):
+		return
+	var st: Dictionary = _session.towers[tower_id]
+	var level := int(st.get("level", 1))
+	var rank := int(st.get("rank", 0))
+	# On the plinth. World units shrink with the camera, so the digit is drawn large.
+	var at := Vector2(0, -36)
+	var owner := int(st.get("owner", 0))
+	var slot := 0
+	if _session.players.has(owner):
+		slot = int(_session.players[owner].get("slot", 0))
+	var ring: Color = TdSession.SLOT_COLORS[slot % TdSession.SLOT_COLORS.size()]
+	if rank > 0:
+		ring = Color("F3C75E")
+	draw_circle(at, 20.0, NAVY)
+	draw_arc(at, 18.0, 0, TAU, 24, ring, 4.0)
+	var font := ThemeDB.fallback_font
+	if font == null:
+		return
+	var text := str(level)
+	var font_size := 26
+	var size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var origin := at + Vector2(-size.x * 0.5, size.y * 0.32)
+	draw_string(font, origin + Vector2(1.0, 0.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, CREAM)
+	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, CREAM)
 
 
 func _lock_mark() -> void:

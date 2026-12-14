@@ -194,6 +194,21 @@ if ! grep -q "JUICE_BUBBLE PASS" "$JB_LOG"; then
   echo "JUICE_BUBBLE FAIL (missing PASS line)"
   exit 1
 fi
+echo "Tower drafts, cap, and evolution prices..."
+DRAFT_LOG="$(mktemp)"
+set +e
+"$GODOT" --headless --path "$ROOT" res://tools/td_draft_test.tscn >"$DRAFT_LOG" 2>&1
+DRAFT_RC=$?
+set -e
+cat "$DRAFT_LOG"
+if [[ $DRAFT_RC -ne 0 ]] || grep -E "SCRIPT ERROR|Parse Error|freed object" "$DRAFT_LOG"; then
+  echo "TD_DRAFT FAIL (godot errors or non-zero exit)"
+  exit 1
+fi
+if ! grep -q "TD_DRAFT PASS" "$DRAFT_LOG"; then
+  echo "TD_DRAFT FAIL (missing PASS line)"
+  exit 1
+fi
 echo "Tower defense sync (host + client in one process)..."
 TD_LOG="$(mktemp)"
 set +e
