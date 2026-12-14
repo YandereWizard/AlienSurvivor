@@ -15,6 +15,7 @@ var _session: TdSession
 var _visual: Node2D
 var _body: AnimatedSprite2D
 var _gun: Sprite2D
+var _gun_key: String = ""
 var _last_pos: Vector2 = Vector2.ZERO
 var _facing: float = 1.0
 var _shot_range: float = 210.0
@@ -91,6 +92,24 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2(-18, -64), Vector2(36.0 * ratio, 5)), Color("EF765E") if ratio < 0.4 else Color("51BFB4"))
 	var tag := "DOWN" if hp <= 0.0 else "P%d" % [slot + 1]
 	draw_string(ThemeDB.fallback_font, Vector2(-16, -72), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("EF765E") if hp <= 0.0 else color)
+	_draw_drones()
+	_draw_mate_ring(hp <= 0.0)
+
+
+func _draw_drones() -> void:
+	if _session == null or not _session.players.has(peer_id):
+		return
+	var st: Dictionary = _session.players[peer_id]
+	if String(st.get("weapon", "")) != "probe":
+		return
+	var mods := TdProgress.mods_for("weapon", "probe", TdProgress.paths_of(st))
+	var count := maxi(int(mods.get("drones", 1)), 1)
+	for i in count:
+		var ang := _session.match_time * 2.4 + float(i) * TAU / float(count)
+		var at := Vector2(cos(ang), sin(ang) * 0.72) * 48.0
+		draw_circle(at, 6.0, Color("5C4E86"))
+		draw_circle(at, 3.0, Color("C9B6FF"))
+		draw_line(Vector2(0, -20), at, Color(0.55, 0.48, 0.78, 0.45), 1.5)
 
 
 func _add_overlay(path: String, canvas: Vector2, anchor: Vector2, z: int) -> void:
@@ -132,6 +151,7 @@ func _process(_delta: float) -> void:
 	if _visual:
 		_visual.scale.x = absf(_visual.scale.x) * (_facing if _facing != 0.0 else 1.0)
 		_visual.modulate = Color(0.45, 0.48, 0.52) if downed else Color.WHITE
+	_sync_gun()
 	if _gun:
 		_gun.visible = not downed
 	if not downed:
@@ -140,17 +160,78 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+func _sync_gun() -> void:
+	if _gun == null or _session == null or not _session.players.has(peer_id):
+		return
+	var st: Dictionary = _session.players[peer_id]
+	var weapon := String(st.get("weapon", "zapper"))
+	var tiers := TdProgress.paths_of(st)
+	var key := "%s|%s" % [weapon, tiers]
+	if key == _gun_key:
+		return
+	_gun_key = key
+	var focus := 0
+	var best := 0
+	for i in 3:
+		if int(tiers[i]) > best:
+			best = int(tiers[i])
+			focus = i
+	var path := ""
+	if best > 0:
+		path = "res://art/td/weapons/%s_p%d_t%d.png" % [weapon, focus, best]
+	if path == "" or not ResourceLoader.exists(path):
+		match weapon:
+			"disintegrator":
+				path = "res://art/weapons/held/disintegrator.png"
+			"probe":
+				path = "res://art/weapons/probe/drone.png"
+			_:
+				path = "res://art/weapons/zapper/zapper.png"
+	if not ResourceLoader.exists(path):
+		return
+	_gun.texture = load(path)
+	var tex := _gun.texture
+	var longest := maxf(tex.get_width(), tex.get_height())
+	var target := 96.0
+	if path.ends_with("zapper.png"):
+		target = 150.0
+	elif path.ends_with("disintegrator.png") or path.ends_with("drone.png"):
+		target = 78.0
+	var scale := target / maxf(longest, 1.0)
+	_gun.scale = Vector2(scale, scale)
+	# Grip sits toward the lower left of the painted guns. Pull that point onto the hand.
+	if path.begins_with("res://art/td/"):
+		_gun.offset = Vector2(tex.get_width() * 0.22, -tex.get_height() * 0.16)
+	else:
+		_gun.offset = Vector2.ZERO
+	_gun.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if path.begins_with("res://art/td/") else CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+func _draw_mate_ring(downed: bool) -> void:
+	if _session == null or not _session.players.has(peer_id):
+		return
+	var st: Dictionary = _session.players[peer_id]
+	var weapon := String(st.get("weapon", "zapper"))
+	var ab := TdProgress.ability(weapon)
+	var mods := TdProgress.mods_for("weapon", weapon, TdProgress.paths_of(st))
+	var cd_max := float(ab["cd"]) * float(mods.get("cd", 1.0))
+	var cd := float(st.get("ability_cd", 0.0))
+	var center := Vector2(22, -78)
+	var col := Color(0.45, 0.48, 0.52) if downed else Color("F3C75E")
+	draw_arc(center, 8.0, 0, TAU, 16, Color(0.08, 0.1, 0.14, 0.8), 2.0, true)
+	if downed:
+		return
+	if cd <= 0.0:
+		draw_arc(center, 8.0, 0, TAU, 16, col, 2.5, true)
+	elif cd_max > 0.0:
+		var span := TAU * clampf(1.0 - cd / cd_max, 0.0, 1.0)
+		draw_arc(center, 8.0, -PI * 0.5, -PI * 0.5 + span, 16, col, 2.5, true)
+
+
 func _aim_gun() -> void:
 	if _gun == null or _session == null:
 		return
-	var aim := Vector2(_facing, 0.0)
-	var best := _shot_range
-	for id in _session.enemies.keys():
-		var at := _session.enemy_world_pos(int(id))
-		var dist := global_position.distance_to(at)
-		if dist <= best:
-			best = dist
-			aim = at - global_position
+	var aim: Vector2 = _session.players[peer_id].get("aim", Vector2(_facing, 0.0))
 	if aim.length_squared() < 0.01:
 		aim = Vector2(_facing, 0.0)
 	_gun.rotation = aim.angle()

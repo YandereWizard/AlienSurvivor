@@ -18,6 +18,8 @@ var _pause_label: Label
 var _defeat_label: Label
 var _script_t: float = 0.0
 var _shot_saved: bool = false
+var _upgrade_asked: bool = false
+var _upgrade_hold: float = 0.0
 var _shot_done: bool = false
 var _reported: bool = false
 var _rushed: bool = false
@@ -47,11 +49,20 @@ func _ready() -> void:
 	shop.name = "Shop"
 	$HUD.add_child(shop)
 	shop.setup(session, battlefield, $World)
+	var weapons := TdWeaponBar.new()
+	weapons.name = "Weapons"
+	$HUD.add_child(weapons)
+	weapons.setup(session)
 	if TdNet.gallery_dir != "":
 		var gallery := TdGallery.new()
 		gallery.name = "Gallery"
 		add_child(gallery)
 		gallery.start(self)
+	if TdNet.showcase_dir != "":
+		var showcase := preload("res://td/scenes/td_showcase.gd").new()
+		showcase.name = "Showcase"
+		add_child(showcase)
+		showcase.start(self)
 	if not multiplayer.peer_disconnected.is_connected(_on_peer_left):
 		multiplayer.peer_disconnected.connect(_on_peer_left)
 
@@ -88,7 +99,7 @@ func _build_hud() -> void:
 	_banner_label.add_theme_color_override("font_color", Color("F3C75E"))
 	_role_label = _label(hud, Vector2(420, 12), 560, "")
 	_role_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hint_label = _label(hud, Vector2(16, 680), 780, "WASD / stick  ·  Shop on the right  ·  Esc pauses everyone")
+	_hint_label = _label(hud, Vector2(16, 680), 780, "WASD / stick  ·  F or RB ability  ·  Esc pauses everyone")
 	_hint_label.add_theme_color_override("font_color", Color("AFCEDB"))
 	_defeat_label = _label(hud, Vector2(360, 80), 560, "")
 	_defeat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -169,6 +180,7 @@ func _process(delta: float) -> void:
 	_refresh_hud()
 	_scripted(delta)
 	_build_demo(delta)
+	_upgrade_demo(delta)
 	_map_shot(delta)
 
 
@@ -255,6 +267,11 @@ func _sync_actors() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("td_ability"):
+		if not session.defeated and not session.paused:
+			session.ask_ability()
+		get_viewport().set_input_as_handled()
+		return
 	if not event.is_action_pressed("pause"):
 		return
 	if session.defeated:
@@ -330,8 +347,44 @@ func _build_demo(delta: float) -> void:
 	_maybe_quit()
 
 
+func _upgrade_demo(delta: float) -> void:
+	if not TdNet.upgrade_demo or not session.spawned or _shot_saved:
+		return
+	var host := TdSession.peer_connected(self) and multiplayer.is_server()
+	if host and session.gold < 5000:
+		session.gold = 8000
+	if host and session.towers.is_empty():
+		session.clear_field()
+		session.ask_build(&"machine_gun", Vector2(170, 510))
+		return
+	if session.towers.is_empty():
+		return
+	var tid := int(session.towers.keys()[0])
+	if shop:
+		shop.selected = tid
+	if not host and not _upgrade_asked:
+		_upgrade_asked = true
+		for _i in 3:
+			session.ask_upgrade(tid, 0)
+		for _i in 2:
+			session.ask_upgrade(tid, 1)
+	var paths := TdProgress.paths_of(session.towers[tid])
+	if int(paths[0]) != 3 or int(paths[1]) != 2:
+		return
+	_upgrade_hold += delta
+	var hold := 0.85 if host else 0.4
+	if _upgrade_hold < hold:
+		return
+	_shot_saved = true
+	if TdNet.shot_path != "":
+		_save_viewport(TdNet.shot_path)
+	_reported = true
+	_write_report()
+	_maybe_quit()
+
+
 func _map_shot(delta: float) -> void:
-	if TdNet.gallery_dir != "" or TdNet.build_demo:
+	if TdNet.gallery_dir != "" or TdNet.showcase_dir != "" or TdNet.build_demo or TdNet.upgrade_demo:
 		return
 	if TdNet.scripted or TdNet.shot_path == "" or _shot_saved:
 		return
@@ -371,7 +424,9 @@ func _write_report() -> void:
 	for id in tower_ids:
 		var tower: Dictionary = session.towers[id]
 		var tpos: Vector2 = tower["pos"]
+		var tiers := TdProgress.paths_of(tower)
 		lines.append("tower=%s x=%.2f y=%.2f" % [String(tower["def_id"]), tpos.x, tpos.y])
+		lines.append("tpath=%d %d,%d,%d evo=%d" % [int(id), int(tiers[0]), int(tiers[1]), int(tiers[2]), int(tower.get("evo", -1))])
 	var foe_ids: Array = session.enemies.keys()
 	foe_ids.sort()
 	lines.append("foes=%d" % foe_ids.size())

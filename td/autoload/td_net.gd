@@ -12,6 +12,9 @@ var report_path: String = ""
 var quit_after_report: bool = false
 var build_demo: bool = false
 var gallery_dir: String = ""
+var showcase_dir: String = ""
+var upgrade_demo: bool = false
+var weapon_picks: Dictionary = {}
 ## In-process tests set this so a disconnect does not change the scene.
 var suppress_scene_changes: bool = false
 
@@ -33,6 +36,14 @@ func port() -> int:
 	if data == null:
 		return 24590
 	return int(data.net_port)
+
+
+func weapon_for(peer: int) -> StringName:
+	var picked: Variant = weapon_picks.get(peer, "zapper")
+	var name := String(picked)
+	if not TdProgress.has_weapon(name):
+		return &"zapper"
+	return StringName(name)
 
 
 func max_players() -> int:
@@ -96,6 +107,8 @@ func leave_to_title() -> void:
 	quit_after_report = false
 	build_demo = false
 	gallery_dir = ""
+	showcase_dir = ""
+	upgrade_demo = false
 	close()
 	if suppress_scene_changes:
 		_leaving = false

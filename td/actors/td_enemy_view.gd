@@ -57,7 +57,10 @@ func _process(_delta: float) -> void:
 		_visual.scale.x = absf(_visual.scale.x) * _facing
 		var slowed := bool(st.get("slowed", false)) or float(st.get("slow_until", 0.0)) > _session.match_time
 		var burning := bool(st.get("burning", false)) or float(st.get("burn_until", 0.0)) > _session.match_time
-		if burning:
+		var frozen := bool(st.get("frozen", false)) or float(st.get("freeze_until", 0.0)) > _session.match_time
+		if frozen:
+			_visual.modulate = Color(0.72, 0.94, 1.0)
+		elif burning:
 			_visual.modulate = Color("FFB089")
 		elif slowed:
 			_visual.modulate = Color("B7F3FF")
