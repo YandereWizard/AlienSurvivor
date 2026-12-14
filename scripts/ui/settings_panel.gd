@@ -6,10 +6,13 @@ extends Control
 @onready var master_s: HSlider = $VBox/Master/Slider
 @onready var music_s: HSlider = $VBox/Music/Slider
 @onready var sfx_s: HSlider = $VBox/Sfx/Slider
+@onready var ui_s: HSlider = $VBox/Ui/Slider
 @onready var numbers: CheckButton = $VBox/DamageNumbers
+@onready var shake: CheckButton = $VBox/ScreenShake
 @onready var master_v: Label = $VBox/Master/Value
 @onready var music_v: Label = $VBox/Music/Value
 @onready var sfx_v: Label = $VBox/Sfx/Value
+@onready var ui_v: Label = $VBox/Ui/Value
 
 
 func _ready() -> void:
@@ -20,7 +23,10 @@ func _ready() -> void:
 	music_s.value_changed.connect(_on_music)
 	sfx_s.value_changed.connect(_on_sfx)
 	sfx_s.drag_ended.connect(_on_sfx_released)
+	ui_s.value_changed.connect(_on_ui)
+	ui_s.drag_ended.connect(_on_ui_released)
 	numbers.toggled.connect(_on_numbers)
+	shake.toggled.connect(_on_shake)
 	_wire_focus()
 
 
@@ -32,10 +38,13 @@ func _sync_from_game() -> void:
 	master_s.set_value_no_signal(Game.master_volume)
 	music_s.set_value_no_signal(Game.music_volume)
 	sfx_s.set_value_no_signal(Game.sfx_volume)
+	ui_s.set_value_no_signal(Game.ui_volume)
 	numbers.set_pressed_no_signal(Game.damage_numbers)
+	shake.set_pressed_no_signal(Game.screen_shake)
 	_pct(master_v, master_s.value)
 	_pct(music_v, music_s.value)
 	_pct(sfx_v, sfx_s.value)
+	_pct(ui_v, ui_s.value)
 
 
 func _on_master(v: float) -> void:
@@ -63,10 +72,27 @@ func _on_sfx_released(_changed: bool) -> void:
 	AudioMgr.play(&"ui_click", 0.02, -2.0)
 
 
+func _on_ui(v: float) -> void:
+	Game.ui_volume = v
+	Game.apply_volumes()
+	Game.save_settings()
+	_pct(ui_v, v)
+
+
+func _on_ui_released(_changed: bool) -> void:
+	AudioMgr.play_ui()
+
+
 func _on_numbers(on: bool) -> void:
 	Game.damage_numbers = on
 	Tuning.data.damage_numbers = on
 	Game.save_settings()
+
+
+func _on_shake(on: bool) -> void:
+	Game.screen_shake = on
+	Game.save_settings()
+	AudioMgr.play_ui()
 
 
 func _pct(lab: Label, v: float) -> void:
@@ -75,15 +101,20 @@ func _pct(lab: Label, v: float) -> void:
 
 
 func _wire_focus() -> void:
-	for s in [master_s, music_s, sfx_s]:
+	for s in [master_s, music_s, sfx_s, ui_s]:
 		s.focus_mode = Control.FOCUS_ALL
 	numbers.focus_mode = Control.FOCUS_ALL
+	shake.focus_mode = Control.FOCUS_ALL
 	master_s.focus_neighbor_bottom = music_s.get_path()
 	music_s.focus_neighbor_top = master_s.get_path()
 	music_s.focus_neighbor_bottom = sfx_s.get_path()
 	sfx_s.focus_neighbor_top = music_s.get_path()
-	sfx_s.focus_neighbor_bottom = numbers.get_path()
-	numbers.focus_neighbor_top = sfx_s.get_path()
+	sfx_s.focus_neighbor_bottom = ui_s.get_path()
+	ui_s.focus_neighbor_top = sfx_s.get_path()
+	ui_s.focus_neighbor_bottom = numbers.get_path()
+	numbers.focus_neighbor_top = ui_s.get_path()
+	numbers.focus_neighbor_bottom = shake.get_path()
+	shake.focus_neighbor_top = numbers.get_path()
 
 
 func _style() -> void:
@@ -107,15 +138,16 @@ func _style() -> void:
 	var nsb := StyleBoxFlat.new()
 	nsb.bg_color = Color(0, 0, 0, 0)
 	nsb.set_content_margin_all(4)
-	numbers.add_theme_stylebox_override("normal", nsb)
-	numbers.add_theme_stylebox_override("pressed", nsb)
-	numbers.add_theme_stylebox_override("hover", nsb)
-	numbers.add_theme_stylebox_override("focus", nsb)
-	numbers.add_theme_color_override("font_color", Color("AFCEDB"))
-	numbers.add_theme_color_override("font_pressed_color", Color("F4E8D1"))
-	numbers.add_theme_color_override("font_hover_color", Color("8CE8FF"))
-	numbers.custom_minimum_size = Vector2(0, 28)
-	for s in [master_s, music_s, sfx_s]:
+	for toggle in [numbers, shake]:
+		toggle.add_theme_stylebox_override("normal", nsb)
+		toggle.add_theme_stylebox_override("pressed", nsb)
+		toggle.add_theme_stylebox_override("hover", nsb)
+		toggle.add_theme_stylebox_override("focus", nsb)
+		toggle.add_theme_color_override("font_color", Color("AFCEDB"))
+		toggle.add_theme_color_override("font_pressed_color", Color("F4E8D1"))
+		toggle.add_theme_color_override("font_hover_color", Color("8CE8FF"))
+		toggle.custom_minimum_size = Vector2(0, 28)
+	for s in [master_s, music_s, sfx_s, ui_s]:
 		s.custom_minimum_size = Vector2(220, 18)
 		var grab := StyleBoxFlat.new()
 		grab.bg_color = Color("51BFB4")

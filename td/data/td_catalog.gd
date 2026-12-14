@@ -4,6 +4,7 @@ extends RefCounted
 ## invent stats.
 
 const BALANCE_PATH := "res://td/data/balance.tres"
+const REWARD_PATH := "res://td/data/rewards.tres"
 const MAP_PATH := "res://td/data/maps/farm_test.tres"
 ## Add a map by dropping a TdMapDef in this list. Order is the menu order.
 const MAP_PATHS: Array[String] = [
@@ -42,6 +43,7 @@ const TOWER_PATHS: Array[String] = [
 ]
 
 static var _balance: TdBalance
+static var _rewards: TdRewardBook
 static var _maps: Dictionary = {}
 static var _characters: Array[TdCharacterDef] = []
 static var _enemies: Array[TdEnemyDef] = []
@@ -51,6 +53,7 @@ static var _wave: TdWaveDef
 
 static func clear_cache() -> void:
 	_balance = null
+	_rewards = null
 	_maps = {}
 	_characters = []
 	_enemies = []
@@ -201,6 +204,25 @@ static func wave() -> TdWaveDef:
 	return _wave
 
 
+static func rewards() -> TdRewardBook:
+	if _rewards == null:
+		_rewards = load(REWARD_PATH) as TdRewardBook
+	return _rewards
+
+
+static func reward(id: StringName) -> TdRewardDef:
+	var book := rewards()
+	if book == null:
+		return null
+	for data in book.team:
+		if data and data.id == id:
+			return data
+	for data in book.personal:
+		if data and data.id == id:
+			return data
+	return null
+
+
 static func wave_for(layout: TdMapDef) -> TdWaveDef:
 	if layout and layout.wave_path != "" and ResourceLoader.exists(layout.wave_path):
 		return load(layout.wave_path) as TdWaveDef
@@ -254,6 +276,8 @@ static func validate() -> PackedStringArray:
 		errors.append(problem)
 	if towers().size() != 5 or tower(&"machine_gun") == null or tower(&"flamethrower") == null:
 		errors.append("towers")
+	for problem in _reward_errors():
+		errors.append(problem)
 	var grape := enemy(&"juice_grape")
 	if grape == null or grape.child_id != &"juice_lemon" or grape.child_count < 2:
 		errors.append("grape split")
@@ -358,3 +382,38 @@ static func _art_ok(data: TdEnemyDef) -> bool:
 	var stem := "%s/%s_0.png" % [data.frames_folder, data.frame_stem]
 	var single := "%s/%s.png" % [data.frames_folder, data.frame_stem]
 	return ResourceLoader.exists(stem) or ResourceLoader.exists(single)
+
+
+static func _reward_errors() -> PackedStringArray:
+	var errors: PackedStringArray = []
+	var book := rewards()
+	if book == null or book.offer_count < 3:
+		errors.append("rewards")
+		return errors
+	if book.team.size() < book.offer_count or book.personal.size() < book.offer_count:
+		errors.append("reward pool")
+	if book.vote_seconds < 5.0 or book.pick_seconds < 5.0:
+		errors.append("reward timer")
+	var seen := {}
+	for data in book.team:
+		_check_reward(data, &"team", TdRewards.STATS_TEAM, seen, errors)
+	for data in book.personal:
+		_check_reward(data, &"self", TdRewards.STATS_SELF, seen, errors)
+	return errors
+
+
+static func _check_reward(data: TdRewardDef, scope: StringName, stats: PackedStringArray, seen: Dictionary, errors: PackedStringArray) -> void:
+	if data == null or String(data.id) == "" or seen.has(data.id):
+		errors.append("reward id")
+		return
+	seen[data.id] = true
+	if data.scope != scope or stats.find(String(data.stat)) < 0:
+		errors.append("reward %s stat" % String(data.id))
+	if data.mode != &"mul" and data.mode != &"add":
+		errors.append("reward %s mode" % String(data.id))
+	if data.mode == &"mul" and data.amount <= 0.0:
+		errors.append("reward %s amount" % String(data.id))
+	if data.display_name == "" or data.blurb == "":
+		errors.append("reward %s text" % String(data.id))
+	if data.icon_path == "" or not ResourceLoader.exists(data.icon_path):
+		errors.append("reward %s icon" % String(data.id))

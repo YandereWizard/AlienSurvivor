@@ -22,8 +22,9 @@ func _draw() -> void:
 		var data := TdCatalog.tower(st["def_id"])
 		if data:
 			var at: Vector2 = st["pos"]
-			draw_arc(at, data.range_px, 0, TAU, 48, Color(0.32, 0.75, 0.71, 0.85), 2.0)
-			_los_lines(at, data.range_px)
+			var reach := data.range_px * shop.session.run.team_mul(&"tower_range")
+			draw_arc(at, reach, 0, TAU, 48, Color(0.32, 0.75, 0.71, 0.85), 2.0)
+			_los_lines(at, reach)
 
 
 func _telegraph() -> void:
@@ -61,7 +62,10 @@ func _ghost(at: Vector2, id: StringName, valid: bool) -> void:
 	draw_arc(at, data.footprint, 0, TAU, 24, tint, 2.5)
 	var ring := tint
 	ring.a = 0.9
-	draw_arc(at, data.range_px, 0, TAU, 48, ring, 2.0)
+	var reach := data.range_px
+	if shop.session:
+		reach *= shop.session.run.team_mul(&"tower_range")
+	draw_arc(at, reach, 0, TAU, 48, ring, 2.0)
 
 
 func _los_lines(origin: Vector2, reach: float) -> void:

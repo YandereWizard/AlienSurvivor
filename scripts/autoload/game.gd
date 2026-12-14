@@ -85,6 +85,8 @@ func upgrade_accent(id: StringName) -> Color:
 var master_volume: float = 0.85
 var sfx_volume: float = 0.9
 var music_volume: float = 0.45
+var ui_volume: float = 0.85
+var screen_shake: bool = true
 var god_mode: bool = false
 var damage_numbers: bool = true
 
@@ -953,6 +955,7 @@ func apply_volumes() -> void:
 	_set_bus("Master", master_volume)
 	_set_bus("SFX", sfx_volume)
 	_set_bus("Music", music_volume)
+	_set_bus("UI", ui_volume)
 
 
 func _set_bus(bus: String, linear: float) -> void:
@@ -971,7 +974,9 @@ func load_settings() -> void:
 	master_volume = float(cfg.get_value("audio", "master", master_volume))
 	sfx_volume = float(cfg.get_value("audio", "sfx", sfx_volume))
 	music_volume = float(cfg.get_value("audio", "music", music_volume))
+	ui_volume = float(cfg.get_value("audio", "ui", ui_volume))
 	damage_numbers = bool(cfg.get_value("game", "damage_numbers", true))
+	screen_shake = bool(cfg.get_value("game", "screen_shake", true))
 
 
 func save_settings() -> void:
@@ -979,5 +984,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "master", master_volume)
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("audio", "music", music_volume)
+	cfg.set_value("audio", "ui", ui_volume)
 	cfg.set_value("game", "damage_numbers", damage_numbers)
+	cfg.set_value("game", "screen_shake", screen_shake)
 	cfg.save(SETTINGS_PATH)

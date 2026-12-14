@@ -13,6 +13,9 @@ var _facing: float = 1.0
 var _crown_h: float = 48.0
 var _art_scale: float = 1.0
 var _boss: bool = false
+var _flash_frames: int = 0
+var _prev_hp: float = -1.0
+var _flash_mat: ShaderMaterial
 
 static var _rise_cache: Dictionary = {}
 
@@ -26,7 +29,8 @@ func setup(id: int, session: TdSession) -> void:
 	if data == null:
 		return
 	_visual = Node2D.new()
-	_visual.scale = Vector2(data.art_scale, data.art_scale)
+	_art_scale = data.art_scale
+	_visual.scale = Vector2(_art_scale, _art_scale)
 	_visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_visual)
 	_body = AnimatedSprite2D.new()
@@ -35,6 +39,10 @@ func setup(id: int, session: TdSession) -> void:
 	})
 	if _body.sprite_frames.has_animation("run"):
 		_body.play("run")
+	var sh: Shader = load("res://shaders/td_hit_flash.gdshader")
+	_flash_mat = ShaderMaterial.new()
+	_flash_mat.shader = sh
+	_body.material = _flash_mat
 	FrameSheets.apply_feet(_body, data.canvas, data.anchor)
 	_visual.add_child(_body)
 	_art_scale = data.art_scale
@@ -59,7 +67,8 @@ func setup(id: int, session: TdSession) -> void:
 		var wide := 3.4 if _boss else 1.7
 		shadow.scale = Vector2(wide, wide * 0.34)
 		shadow.modulate = Color(0.08, 0.1, 0.16, 0.5)
-		shadow.z_index = -1
+		shadow.z_index = 0
+		shadow.show_behind_parent = true
 		add_child(shadow)
 		move_child(shadow, 0)
 
@@ -75,6 +84,15 @@ func _process(_delta: float) -> void:
 	if absf(dir.x) > 0.02:
 		_facing = signf(dir.x)
 	if _visual:
+		var hp := float(st.get("hp", 0.0))
+		if _prev_hp >= 0.0 and hp < _prev_hp - 0.2:
+			_flash_frames = 2
+		_prev_hp = hp
+		var flashing := _flash_frames > 0
+		if _flash_mat:
+			_flash_mat.set_shader_parameter("flash", 1.0 if flashing else 0.0)
+		if flashing:
+			_flash_frames -= 1
 		var data := TdCatalog.enemy(st["def_id"])
 		var pulse := 1.0
 		var bob := 0.0
@@ -91,24 +109,32 @@ func _process(_delta: float) -> void:
 			if push < 0.0 or push > 28.0:
 				push = 0.0
 		_visual.position = Vector2(0.0, bob + push)
+		# Hit flash stays on the shader. A scale punch would read as a blob.
 		var scale := _art_scale * pulse
 		_visual.scale = Vector2(_facing * scale, scale)
-		var slowed := bool(st.get("slowed", false)) or float(st.get("slow_until", 0.0)) > _session.match_time
-		var burning := bool(st.get("burning", false)) or float(st.get("burn_until", 0.0)) > _session.match_time
-		var frozen := bool(st.get("frozen", false)) or float(st.get("freeze_until", 0.0)) > _session.match_time
-		if frozen:
-			_visual.modulate = Color(0.72, 0.94, 1.0)
-		elif burning:
-			_visual.modulate = Color("FFB089")
-		elif slowed:
-			_visual.modulate = Color("B7F3FF")
-		else:
+		if flashing:
 			_visual.modulate = Color.WHITE
+		else:
+			var slowed := bool(st.get("slowed", false)) or float(st.get("slow_until", 0.0)) > _session.match_time
+			var burning := bool(st.get("burning", false)) or float(st.get("burn_until", 0.0)) > _session.match_time
+			var frozen := bool(st.get("frozen", false)) or float(st.get("freeze_until", 0.0)) > _session.match_time
+			var tint := Color.WHITE
+			if frozen:
+				tint = Color(0.72, 0.94, 1.0)
+			elif burning:
+				tint = Color("FFB089")
+			elif slowed:
+				tint = Color("B7F3FF")
+			_visual.modulate = tint
 	if _bars:
 		_bars.queue_redraw()
 	if _marks:
 		_marks.queue_redraw()
 	queue_redraw()
+
+
+func flash_left() -> float:
+	return float(_flash_frames)
 
 
 func _draw() -> void:

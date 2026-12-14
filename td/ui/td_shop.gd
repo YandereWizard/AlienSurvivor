@@ -112,7 +112,7 @@ func _process(_delta: float) -> void:
 	if session == null:
 		return
 	_gold.text = "GOLD  %d" % session.gold
-	var broke := session.defeated or session.paused
+	var broke := session.defeated or session.paused or session.reward_open
 	for id in _buttons.keys():
 		var data := TdCatalog.tower(id)
 		var button: Button = _buttons[id]
@@ -226,7 +226,7 @@ func _refresh_detail(broke: bool) -> void:
 
 
 func _on_row(id: StringName) -> void:
-	if session == null or session.defeated:
+	if session == null or session.defeated or session.reward_open:
 		return
 	AudioMgr.play_ui()
 	selected = -1
@@ -238,7 +238,7 @@ func _on_row(id: StringName) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if session == null or session.defeated:
+	if session == null or session.defeated or session.reward_open:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		var mouse := event as InputEventMouseButton
@@ -280,6 +280,7 @@ func _tower_at(at: Vector2) -> int:
 func _cycle_target() -> void:
 	if not session.towers.has(selected):
 		return
+	AudioMgr.play_ui()
 	var current := int(session.towers[selected]["priority"])
 	session.ask_priority(selected, (current + 1) % TdRules.PRIORITY_NAMES.size())
 
@@ -306,6 +307,7 @@ func _pips(have: int) -> String:
 
 
 func _sell() -> void:
+	AudioMgr.play_ui()
 	session.ask_sell(selected)
 	selected = -1
 

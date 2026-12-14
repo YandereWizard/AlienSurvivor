@@ -1,0 +1,133 @@
+[gd_resource type="Resource" script_class="TdRewardBook" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_reward_book.gd" id="1_book"]
+[ext_resource type="Script" path="res://td/data/td_reward_def.gd" id="2_def"]
+
+[sub_resource type="Resource" id="team_speed"]
+script = ExtResource("2_def")
+id = &"quick_calcs"
+display_name = "Quick Calcs"
+blurb = "Towers fire 15% faster."
+scope = &"team"
+stat = &"attack_speed"
+mode = &"mul"
+amount = 1.15
+icon_path = "res://art/ui/reward_icons/quick_calcs.png"
+accent = Color(0.317647, 0.74902, 0.705882, 1)
+
+[sub_resource type="Resource" id="team_core"]
+script = ExtResource("2_def")
+id = &"core_plating"
+display_name = "Core Plating"
+blurb = "The core's max health rises by 25%."
+scope = &"team"
+stat = &"core_hp"
+mode = &"mul"
+amount = 1.25
+icon_path = "res://art/ui/reward_icons/core_plating.png"
+accent = Color(0.937255, 0.462745, 0.368627, 1)
+
+[sub_resource type="Resource" id="team_gold"]
+script = ExtResource("2_def")
+id = &"supply_drop"
+display_name = "Supply Drop"
+blurb = "Every later map starts with 400 more gold."
+scope = &"team"
+stat = &"next_gold"
+mode = &"add"
+amount = 400.0
+icon_path = "res://art/ui/reward_icons/supply_drop.png"
+accent = Color(0.952941, 0.780392, 0.368627, 1)
+
+[sub_resource type="Resource" id="team_xp"]
+script = ExtResource("2_def")
+id = &"field_notes"
+display_name = "Field Notes"
+blurb = "Towers gain 25% more XP."
+scope = &"team"
+stat = &"tower_xp"
+mode = &"mul"
+amount = 1.25
+icon_path = "res://art/ui/reward_icons/field_notes.png"
+accent = Color(0.533333, 0.47451, 0.768627, 1)
+
+[sub_resource type="Resource" id="team_range"]
+script = ExtResource("2_def")
+id = &"wide_lenses"
+display_name = "Wide Lenses"
+blurb = "Towers reach 12% farther."
+scope = &"team"
+stat = &"tower_range"
+mode = &"mul"
+amount = 1.12
+icon_path = "res://art/ui/reward_icons/wide_lenses.png"
+accent = Color(0.686275, 0.807843, 0.858824, 1)
+
+[sub_resource type="Resource" id="self_speed"]
+script = ExtResource("2_def")
+id = &"swift_boots"
+display_name = "Swift Boots"
+blurb = "Move 15% faster."
+scope = &"self"
+stat = &"move_speed"
+mode = &"mul"
+amount = 1.15
+icon_path = "res://art/ui/reward_icons/swift_boots.png"
+accent = Color(0.317647, 0.74902, 0.705882, 1)
+
+[sub_resource type="Resource" id="self_lightning"]
+script = ExtResource("2_def")
+id = &"charged_coils"
+display_name = "Charged Coils"
+blurb = "Your shots deal 25% more lightning damage."
+scope = &"self"
+stat = &"lightning"
+mode = &"mul"
+amount = 1.25
+icon_path = "res://art/ui/reward_icons/charged_coils.png"
+accent = Color(0.686275, 0.807843, 0.858824, 1)
+
+[sub_resource type="Resource" id="self_weapon"]
+script = ExtResource("2_def")
+id = &"hot_barrel"
+display_name = "Hot Barrel"
+blurb = "Your weapon hits 20% harder."
+scope = &"self"
+stat = &"weapon_damage"
+mode = &"mul"
+amount = 1.2
+icon_path = "res://art/ui/reward_icons/hot_barrel.png"
+accent = Color(0.937255, 0.462745, 0.368627, 1)
+
+[sub_resource type="Resource" id="self_cd"]
+script = ExtResource("2_def")
+id = &"coolant_loop"
+display_name = "Coolant Loop"
+blurb = "Abilities recharge 20% sooner."
+scope = &"self"
+stat = &"ability_cd"
+mode = &"mul"
+amount = 0.8
+icon_path = "res://art/ui/reward_icons/coolant_loop.png"
+accent = Color(0.533333, 0.47451, 0.768627, 1)
+
+[sub_resource type="Resource" id="self_hp"]
+script = ExtResource("2_def")
+id = &"thick_suit"
+display_name = "Thick Suit"
+blurb = "Max health +2."
+scope = &"self"
+stat = &"max_hp"
+mode = &"add"
+amount = 2.0
+icon_path = "res://art/ui/reward_icons/thick_suit.png"
+accent = Color(0.952941, 0.780392, 0.368627, 1)
+
+[resource]
+script = ExtResource("1_book")
+offer_count = 3
+vote_seconds = 20.0
+pick_seconds = 20.0
+summary_seconds = 12.0
+team = Array[TdRewardDef]([SubResource("team_speed"), SubResource("team_core"), SubResource("team_gold"), SubResource("team_xp"), SubResource("team_range")])
+personal = Array[TdRewardDef]([SubResource("self_speed"), SubResource("self_lightning"), SubResource("self_weapon"), SubResource("self_cd"), SubResource("self_hp")])
