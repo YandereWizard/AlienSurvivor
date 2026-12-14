@@ -16,6 +16,8 @@ var showcase_dir: String = ""
 var upgrade_demo: bool = false
 var lane_demo: bool = false
 var draft_cap: bool = false
+## Host pops one grape through its whole split chain. Clients count the pops.
+var pop_chain: bool = false
 var ui_shot_dir: String = ""
 var reward_demo: bool = false
 var reward_shot_dir: String = ""
@@ -163,6 +165,7 @@ func leave_to_title() -> void:
 	upgrade_demo = false
 	lane_demo = false
 	draft_cap = false
+	pop_chain = false
 	ui_shot_dir = ""
 	reward_demo = false
 	reward_shot_dir = ""

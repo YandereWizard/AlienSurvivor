@@ -34,6 +34,12 @@ var _lane_hold: float = 0.0
 var _dc_t: float = 0.0
 var _dc_phase: int = 0
 var _dc_hold: float = 0.0
+var _pc_t: float = 0.0
+var _pc_phase: int = 0
+var _pc_gap: float = 0.0
+var _pc_hold: float = 0.0
+var _pc_reset: bool = false
+var _pc_queue: Array = []
 var _ui_phase: int = 0
 var _ui_t: float = 0.0
 var _ui_busy: bool = false
@@ -360,6 +366,7 @@ func _process(delta: float) -> void:
 	_upgrade_demo(delta)
 	_lane_demo(delta)
 	_draft_cap_demo(delta)
+	_pop_chain_demo(delta)
 	_ui_shot(delta)
 	_reward_demo(delta)
 	_map_shot(delta)
@@ -842,6 +849,86 @@ func _draft_cap_demo(delta: float) -> void:
 		_reported = true
 		_write_report()
 		_maybe_quit()
+
+
+## Pop one grape all the way down to strawberries. Each bubble is heard once.
+func _pop_chain_demo(delta: float) -> void:
+	if not TdNet.pop_chain or not session.spawned or not TdSession.peer_connected(self):
+		return
+	_pc_t += delta
+	if not _pc_reset:
+		TdAudio.reset_limits()
+		_pc_reset = true
+	var host := multiplayer.is_server()
+	if host and _pc_phase == 0:
+		if _pc_t < 0.45:
+			return
+		session.local_set_pause(true)
+		session.clear_field()
+		var born := session.spawn_enemy(&"juice_grape", 0, 0.4, -1.0)
+		if born < 0:
+			print("TD_POP_CHAIN spawn failed")
+			get_tree().quit(1)
+			return
+		_pc_queue.append(born)
+		_pc_phase = 1
+		_pc_gap = 0.0
+		return
+	if not host and _pc_phase == 0:
+		_pc_phase = 1
+	if host and session.paused:
+		# Combat is not ticking, so age the pops here and keep the snapshot small.
+		TdCombat._rebuild_fx(session, delta)
+	if host and _pc_phase == 1:
+		_pc_gap += delta
+		if _pc_gap >= 0.12 and not _pc_queue.is_empty():
+			_pc_gap = 0.0
+			var victim := int(_pc_queue.pop_front())
+			var before := {}
+			for id in session.enemies.keys():
+				before[int(id)] = true
+			session.kill_enemy(victim)
+			for id in session.enemies.keys():
+				if not before.has(int(id)):
+					_pc_queue.append(int(id))
+			TdCombat._rebuild_fx(session, 0.0)
+		if _pc_queue.is_empty():
+			_pc_phase = 2
+			_pc_hold = 0.0
+	if _pc_phase == 2:
+		_pc_hold += delta
+	var heard := TdAudio.heard_ids().size()
+	if not host and _pc_phase == 1 and heard >= 31:
+		_pc_phase = 2
+		_pc_hold = 0.0
+	if _pc_t > 16.0 and not _reported:
+		print("TD_POP_CHAIN TIMEOUT heard=%d queue=%d" % [heard, _pc_queue.size()])
+		get_tree().quit(1)
+		return
+	var hold := 1.15 if host else 0.4
+	if _pc_phase == 2 and _pc_hold >= hold and not _reported:
+		_reported = true
+		_write_pop_report()
+		_maybe_quit()
+
+
+func _write_pop_report() -> void:
+	if TdNet.report_path == "":
+		return
+	var ids: Array = TdAudio.heard_ids()
+	ids.sort()
+	var lines: PackedStringArray = []
+	for id in ids:
+		var bubble := int(id)
+		lines.append("pop=%d %s %d %s" % [bubble, TdAudio.heard_def(bubble), TdAudio.heard_count(bubble), TdAudio.heard_style(bubble)])
+	lines.append("pops=%d" % ids.size())
+	var file := FileAccess.open(TdNet.report_path, FileAccess.WRITE)
+	if file:
+		file.store_string("\n".join(lines) + "\n")
+		file.close()
+	print("TD_POP_CHAIN %s" % TdNet.report_path)
+	for line in lines:
+		print(line)
 
 
 func _ui_shot(delta: float) -> void:

@@ -550,6 +550,7 @@ func kill_enemy(id: int, killer: int = 0) -> void:
 	enemies.erase(id)
 	if data and data.ability == &"boss":
 		TdElites.on_boss_down(self)
+	var splitting := false
 	if data:
 		var bounty := float(data.gold)
 		if balance:
@@ -565,7 +566,8 @@ func kill_enemy(id: int, killer: int = 0) -> void:
 		else:
 			TdFight.scrap_extra(self, 0, at, balance.scrap_per_kill if balance else 2, data)
 		var blocked := bool(st.get("no_split", false)) or TdFight.in_fissure(self, st)
-		if not blocked and data.child_count > 0 and data.child_id != &"":
+		splitting = not blocked and data.child_count > 0 and data.child_id != &""
+		if splitting:
 			var gap := balance.child_spread if balance else 48.0
 			var n := data.child_count
 			var child_speed := -1.0
@@ -584,15 +586,17 @@ func kill_enemy(id: int, killer: int = 0) -> void:
 					born = spawn_enemy(data.child_id, int(st["path"]), float(st["progress"]), child_speed, offset)
 				if bool(st.get("cinder", false)) and born >= 0:
 					TdFight.burn(self, born, 12.0, 1.6, {"cinder": true}, false)
+	# One pop for this bubble, split or final. speed is the bubble id so each
+	# peer can play it once. tx is the catalog index (the position is x/y).
 	impacts.append({
 		"kind": TdCombat.FX_POP,
 		"x": at.x,
 		"y": at.y,
-		"tx": at.x,
+		"tx": float(TdCatalog.enemy_index(data.id) if data else 0),
 		"ty": at.y,
 		"age": 0.0,
-		"life": 0.36,
-		"speed": 0.0,
+		"life": 0.7,
+		"speed": float(id),
 		"scale": TdAudio.pop_scale(data),
 	})
 
