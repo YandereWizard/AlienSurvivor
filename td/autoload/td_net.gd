@@ -15,6 +15,8 @@ var gallery_dir: String = ""
 var showcase_dir: String = ""
 var upgrade_demo: bool = false
 var lane_demo: bool = false
+var draft_cap: bool = false
+var ui_shot_dir: String = ""
 var reward_demo: bool = false
 var reward_shot_dir: String = ""
 var reward_seed: int = 0
@@ -160,6 +162,8 @@ func leave_to_title() -> void:
 	showcase_dir = ""
 	upgrade_demo = false
 	lane_demo = false
+	draft_cap = false
+	ui_shot_dir = ""
 	reward_demo = false
 	reward_shot_dir = ""
 	reward_seed = 0

@@ -232,10 +232,10 @@ func _spend(session: TdSession, count: int) -> void:
 		missing = true
 		if _try_place(session, StringName(id)):
 			return
-	# Hold the purse for the tower that is still missing. Upgrades start once the mix is down.
-	if missing:
+	# Each player can only field the cap. Upgrade once nobody has a free pad.
+	if missing and session.towers.size() < _team_cap(session):
 		return
-	if session.towers.size() < cap:
+	if session.towers.size() < cap and session.towers.size() < _team_cap(session):
 		var limit := 2 if count >= 2 else 1
 		for id in extras:
 			if int(have.get(id, 0)) >= limit:
@@ -253,6 +253,26 @@ func _counts(session: TdSession) -> Dictionary:
 	return have
 
 
+func _team_cap(session: TdSession) -> int:
+	var n := 0
+	for id in session.players.keys():
+		n += session.tower_cap(int(id))
+	return n
+
+
+func _owner_with_room(session: TdSession) -> int:
+	var best := -1
+	var best_n := 999
+	for id in session.players.keys():
+		var owned := session.towers_owned(int(id))
+		if owned >= session.tower_cap(int(id)):
+			continue
+		if owned < best_n:
+			best_n = owned
+			best = int(id)
+	return best
+
+
 func _try_place(session: TdSession, id: StringName) -> bool:
 	var data := TdCatalog.tower(id)
 	if data == null or session.gold < data.cost:
@@ -260,12 +280,15 @@ func _try_place(session: TdSession, id: StringName) -> bool:
 	var index := TdCatalog.tower_index(id)
 	if index < 0:
 		return false
+	var owner := _owner_with_room(session)
+	if owner < 0:
+		return false
 	var support := id == &"frost" or id == &"tesla"
 	var spot := _best_spot(session, data.footprint, data.range_px, support)
 	if spot == Vector2.INF:
 		return false
 	var before := session.gold
-	session._accept_build(index, spot)
+	session._accept_build(index, spot, owner)
 	return session.gold < before
 
 

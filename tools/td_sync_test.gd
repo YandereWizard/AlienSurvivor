@@ -208,7 +208,9 @@ func _check_rules() -> void:
 	_expect(TdProgress.evo_ready("cannon", [2, 0, 2], 1, 1) and TdProgress.evo_ready("frost", [0, 2, 2], 1, 1), "cross evolutions unlock at T2+T2")
 	_expect(TdProgress.evo_ready("tesla", [3, 0, 0], 8, 0) and TdProgress.evo_ready("flamethrower", [0, 3, 0], 8, 0), "Tesla and flame finales follow their T3 path")
 	_expect(TdProgress.scrap_cost(0) == 30 and TdProgress.scrap_cost(1) == 70 and TdProgress.scrap_cost(2) == 140, "weapon tiers cost 30, 70, 140 Scrap")
-	_expect(TdProgress.evo_gold_cost(TdProgress.evo_spec("cannon", 0)) == 3000, "finale evolution costs 3000 gold")
+	_expect(TdProgress.evo_gold_cost(TdProgress.evo_spec("cannon", 0)) == 1500, "finale evolution costs 1500 gold")
+	_expect(TdProgress.evo_gold_cost(TdProgress.evo_spec("machine_gun", 1)) == 600, "machine gun cross evolution costs 600 gold")
+	_expect(TdProgress.evo_gold_cost(TdProgress.evo_spec("flamethrower", 1)) == 900, "flamethrower cross evolution costs 900 gold")
 	_expect(TdProgress.ability("zapper")["cd"] == 30.0 and TdProgress.ability("disintegrator")["cd"] == 45.0 and TdProgress.ability("probe")["cd"] == 60.0, "ability cooldowns are 30, 45, and 60")
 	var twin := TdProgress.mods_for("tower", "machine_gun", [2, 0, 0])
 	_expect(int(twin.get("volley", 1)) == 2 and float(twin.get("rate", 1.0)) > 1.2, "twin feed fires two shots and hot barrels speed the gun up")
@@ -254,7 +256,7 @@ func _check_progress() -> bool:
 	if not await _wait_until(func() -> bool:
 		if not _host_session.towers.has(tid) or not _client_session.towers.has(tid):
 			return false
-		return int(_host_session.towers[tid].get("evo", -1)) == 0 and int(_client_session.towers[tid].get("evo", -1)) == 0 and _host_session.gold == locked_gold - 3000
+		return int(_host_session.towers[tid].get("evo", -1)) == 0 and int(_client_session.towers[tid].get("evo", -1)) == 0 and _host_session.gold == locked_gold - 1500
 	, 2.0, "finale evolution replicated"):
 		return false
 	_host_session.ask_build(&"cannon", Vector2(502, 575))

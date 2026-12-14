@@ -7,4 +7,5 @@ if [[ ! -x "$(command -v "$GODOT" || true)" && -x /tmp/godot/Godot_v4.7.2-stable
   GODOT="/tmp/godot/Godot_v4.7.2-stable_linux.x86_64"
 fi
 echo "Using Godot: $GODOT"
+"$GODOT" --headless --path "$ROOT" --import
 "$GODOT" --headless --path "$ROOT" res://tools/td_balance_harness.tscn

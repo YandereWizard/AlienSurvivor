@@ -262,6 +262,10 @@ func _parse_args() -> void:
 			TdNet.upgrade_demo = true
 		elif arg == "--td-lane-demo":
 			TdNet.lane_demo = true
+		elif arg == "--td-draft-cap":
+			TdNet.draft_cap = true
+		elif arg.begins_with("--td-ui-shot="):
+			TdNet.ui_shot_dir = arg.trim_prefix("--td-ui-shot=")
 		elif arg == "--td-reward-demo":
 			TdNet.reward_demo = true
 		elif arg.begins_with("--td-reward-dir="):

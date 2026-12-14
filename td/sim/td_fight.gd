@@ -454,17 +454,22 @@ static func _towers(session: TdSession, delta: float) -> void:
 		tower["cd"] = float(tower.get("cd", 0.0)) - delta
 		if float(tower["cd"]) > 0.0:
 			continue
+		var owner := int(tower.get("owner", 0))
+		var kind_id := String(data.id)
 		var reach := data.range_px * float(mods.get("range", 1.0)) * session.run.team_mul(&"tower_range")
+		reach *= 1.0 + session.perk_amount(owner, "range", kind_id)
 		if evo == "skewer":
 			reach = maxf(reach, 720.0)
 		var prefer := TdProgress.flag(mods, "juice")
 		var target := _pick(session, tower["pos"], reach, int(tower.get("priority", 0)), prefer)
 		if target < 0:
 			continue
-		var rate := data.fire_rate * float(mods.get("rate", 1.0)) * rate_mul(session, tower)
+		var level_rate := TdRules.level_rate_mul(int(tower.get("level", 1)))
+		level_rate *= 1.0 + session.perk_amount(owner, "rate", kind_id)
+		var rate := data.fire_rate * float(mods.get("rate", 1.0)) * rate_mul(session, tower) * level_rate
 		var interval := 1.0 / maxf(rate, 0.05)
 		if evo == "skewer":
-			interval = 2.0 / maxf(rate_mul(session, tower), 0.25)
+			interval = 2.0 / maxf(rate_mul(session, tower) * level_rate, 0.25)
 		tower["cd"] = interval
 		tower["shots"] = int(tower.get("shots", 0)) + 1
 		if evo == "skewer":
@@ -520,7 +525,7 @@ static func _evo_id(tower: Dictionary, data: TdTowerDef) -> String:
 static func _shoot(session: TdSession, tid: int, tower: Dictionary, data: TdTowerDef, mods: Dictionary, evo: String, target: int) -> void:
 	var origin := _muzzle(tower["pos"], String(data.id), int(tower.get("shots", 0)))
 	var aim := session.enemy_world_pos(target)
-	var dmg := data.damage * float(mods.get("damage", 1.0))
+	var dmg := scaled(session, tower, data.damage * float(mods.get("damage", 1.0)))
 	var kind := TdCombat.FX_BOLT
 	if float(tower.get("surge_until", 0.0)) > session.match_time:
 		kind = TdCombat.FX_GOLD
@@ -638,7 +643,7 @@ static func _flame_shot(session: TdSession, tid: int, data: TdTowerDef, mods: Di
 		victims = _on_path(session, int(session.enemies[target]["path"]), origin, data.range_px * 2.2)
 	if victims.is_empty():
 		victims = [target]
-	var burn_dps := data.dot_dps * float(mods.get("burn", 1.0))
+	var burn_dps := scaled(session, session.towers[tid], data.dot_dps * float(mods.get("burn", 1.0)))
 	for eid in victims:
 		burn(session, eid, burn_dps, data.dot_seconds, mods, false, tid)
 		var hit := dmg
@@ -772,7 +777,7 @@ static func _passive(session: TdSession, tid: int, tower: Dictionary, data: TdTo
 		"hailstorm":
 			if float(tower["special"]) <= 0.0:
 				tower["special"] = 4.0
-				var boom := data.damage * float(mods.get("damage", 1.0)) * 1.4
+				var boom := scaled(session, tower, data.damage * float(mods.get("damage", 1.0)) * 1.4)
 				for eid in session.enemies.keys():
 					TdCombat.hurt(session, int(eid), boom, 0, tid, {"from_tower": true})
 				_puff(session, TdCombat.FX_NOVA, origin, origin, 2.4)
@@ -780,7 +785,7 @@ static func _passive(session: TdSession, tid: int, tower: Dictionary, data: TdTo
 			if float(tower["special"]) <= 0.0:
 				tower["special"] = 12.0
 				for eid in session.enemies.keys():
-					_freeze(session, int(eid), 3.0, true, data.damage, tid)
+					_freeze(session, int(eid), 3.0, true, scaled(session, tower, data.damage), tid)
 					session.enemies[int(eid)]["glass"] = true
 				_puff(session, TdCombat.FX_FROST, origin, origin, 3.0)
 		"tempest":
@@ -792,7 +797,7 @@ static func _passive(session: TdSession, tid: int, tower: Dictionary, data: TdTo
 						pool.append(int(eid))
 				if not pool.is_empty():
 					var pick := int(pool[randi() % pool.size()])
-					_chain(session, tid, tower, data, mods, origin, pick, data.damage * float(mods.get("damage", 1.0)), 1)
+					_chain(session, tid, tower, data, mods, origin, pick, scaled(session, tower, data.damage * float(mods.get("damage", 1.0))), 1)
 		"aurora":
 			session.core_hp = minf(session.core_hp + session.core_max_hp * 0.01 * delta, session.core_max_hp)
 			tower["aura_cd"] = float(tower.get("aura_cd", 0.0)) - delta
@@ -816,7 +821,7 @@ static func _passive(session: TdSession, tid: int, tower: Dictionary, data: TdTo
 
 static func _skewer(session: TdSession, tid: int, tower: Dictionary, data: TdTowerDef, mods: Dictionary, target: int) -> void:
 	var path := int(session.enemies[target]["path"])
-	var dmg := data.damage * float(mods.get("damage", 1.0)) * 3.6
+	var dmg := scaled(session, tower, data.damage * float(mods.get("damage", 1.0)) * 3.6)
 	var far := session.enemy_world_pos(target)
 	for eid in _on_path(session, path, tower["pos"], 4000.0):
 		TdCombat.hurt(session, eid, dmg, 0, tid, {"from_tower": true, "mark": true, "crack": true})
@@ -842,7 +847,8 @@ static func _mothership(session: TdSession, tid: int, data: TdTowerDef, mods: Di
 			have = true
 	if not have:
 		return
-	var dmg := data.damage * float(mods.get("damage", 1.0))
+	var tower: Dictionary = session.towers.get(tid, {})
+	var dmg := scaled(session, tower, data.damage * float(mods.get("damage", 1.0)))
 	var radius := data.splash_radius * float(mods.get("splash", 1.0))
 	for i in 6:
 		var spot := best + Vector2.from_angle(float(i) * TAU / 6.0) * 36.0
@@ -867,7 +873,7 @@ static func _plasma(session: TdSession, tid: int, tower: Dictionary, data: TdTow
 	eye = eye.move_toward(want, 220.0 * delta)
 	tower["eye_x"] = eye.x
 	tower["eye_y"] = eye.y
-	var dmg := data.damage * float(mods.get("damage", 1.0)) * 2.2 * delta
+	var dmg := scaled(session, tower, data.damage * float(mods.get("damage", 1.0)) * 2.2 * delta)
 	for eid in _in_radius(session, eye, 56.0):
 		TdCombat.hurt(session, eid, dmg, 0, tid, {"from_tower": true})
 		burn(session, eid, dmg * 2.0, 0.4, mods, false, tid)
@@ -881,7 +887,7 @@ static func _wyrm(session: TdSession, tid: int, tower: Dictionary, data: TdTower
 	if nearest < 0:
 		return
 	var path := int(session.enemies[nearest]["path"])
-	var dps := data.dot_dps * float(mods.get("burn", 1.0)) * 1.6
+	var dps := scaled(session, tower, data.dot_dps * float(mods.get("burn", 1.0)) * 1.6)
 	for eid in _on_path(session, path, origin, 4000.0):
 		TdCombat.hurt(session, eid, dps * delta, 0, tid, {"from_tower": true})
 		burn(session, eid, dps, 0.4, mods, true, tid)
@@ -894,7 +900,7 @@ static func _mini_sun(session: TdSession, tid: int, tower: Dictionary, data: TdT
 	var target := TdCombat._nearest(session, origin, 900.0)
 	if target < 0:
 		return
-	var dps := data.dot_dps * float(mods.get("burn", 1.0)) * 2.4
+	var dps := scaled(session, tower, data.dot_dps * float(mods.get("burn", 1.0)) * 2.4)
 	_zone_path(session, target, 4, dps, 6.0, tid, false)
 	var path := int(session.enemies[target]["path"])
 	var flares := 0
@@ -906,10 +912,26 @@ static func _mini_sun(session: TdSession, tid: int, tower: Dictionary, data: TdT
 	_puff(session, TdCombat.FX_BLAST, session.enemy_world_pos(target), session.enemy_world_pos(target), 1.8)
 
 
+static func scaled(session: TdSession, tower: Dictionary, amount: float) -> float:
+	if amount == 0.0:
+		return 0.0
+	var level := int(tower.get("level", 1))
+	var mul := TdRules.level_damage_mul(level)
+	var owner := int(tower.get("owner", 0))
+	mul *= 1.0 + session.perk_amount(owner, "damage", String(tower.get("def_id", "")))
+	return amount * mul
+
+
 static func slow(session: TdSession, eid: int, factor: float, seconds: float, tower_id: int, brittle: bool, split_slow: bool) -> void:
 	if not session.enemies.has(eid):
 		return
 	var st: Dictionary = session.enemies[eid]
+	if tower_id > 0 and session.towers.has(tower_id):
+		var tower: Dictionary = session.towers[tower_id]
+		if String(tower.get("def_id", "")) == "frost":
+			var extra := session.perk_amount(int(tower.get("owner", 0)), "frost_slow", "frost")
+			if extra > 0.0:
+				factor = 1.0 - (1.0 - factor) * (1.0 + extra)
 	var mul := clampf(factor, 0.12, 1.0)
 	if float(st.get("slow_until", 0.0)) <= session.match_time or mul < float(st.get("slow_mul", 1.0)):
 		st["slow_mul"] = mul
@@ -925,6 +947,7 @@ static func slow(session: TdSession, eid: int, factor: float, seconds: float, to
 			gain = session.balance.tower_xp_per_slow
 		var at: Vector2 = session.towers[tower_id]["pos"] if session.towers.has(tower_id) else Vector2.ZERO
 		session.grant_tower_xp(tower_id, gain * xp_mul_at(session, at))
+		session.note_owner_xp(tower_id, "slow", 1.0)
 
 
 static func burn(session: TdSession, eid: int, dps: float, seconds: float, mods: Dictionary, wyrm: bool, tower_id: int = 0) -> void:
@@ -988,6 +1011,7 @@ static func _burns(session: TdSession, delta: float) -> void:
 				per = session.balance.tower_xp_per_damage
 			var at: Vector2 = session.towers[tid]["pos"] if session.towers.has(tid) else Vector2.ZERO
 			session.grant_tower_xp(tid, dealt * per * xp_mul_at(session, at))
+			session.note_owner_xp(tid, "damage", dealt)
 		if float(st["hp"]) <= 0.0:
 			doomed.append(int(id))
 	for id in doomed:

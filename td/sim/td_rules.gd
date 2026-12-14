@@ -16,6 +16,23 @@ const PRIORITY_CLOSEST := 3
 const PRIORITY_NAMES: PackedStringArray = ["FIRST", "LAST", "STRONGEST", "CLOSEST"]
 
 
+## Level 1 is the base stat. Each level above that adds tower_level_damage (default 3%).
+static func level_damage_mul(level: int) -> float:
+	var per := 0.03
+	var balance := TdCatalog.balance()
+	if balance:
+		per = balance.tower_level_damage
+	return 1.0 + per * float(maxi(level, 1) - 1)
+
+
+static func level_rate_mul(level: int) -> float:
+	var per := 0.0
+	var balance := TdCatalog.balance()
+	if balance:
+		per = balance.tower_level_rate
+	return 1.0 + per * float(maxi(level, 1) - 1)
+
+
 static func damage_of(data: TdTowerDef, rank: int) -> float:
 	if data == null:
 		return 0.0
