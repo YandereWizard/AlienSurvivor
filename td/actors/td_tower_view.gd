@@ -84,6 +84,8 @@ func _process(_delta: float) -> void:
 		return
 	position = _session.towers[tower_id]["pos"]
 	_sync_sheet()
+	var locked := _session.lock_left > 0.0
+	modulate = Color(0.48, 0.5, 0.56) if locked else Color.WHITE
 	queue_redraw()
 
 
@@ -125,30 +127,44 @@ func _draw() -> void:
 	draw_colored_polygon(_ellipse(Vector2(0, 4), 24, 7), Color(0.08, 0.1, 0.14, 0.42))
 	if _sheet:
 		_paint_sheet()
+	else:
+		match _kind:
+			"cannon":
+				_cannon()
+			"frost":
+				_frost()
+			"tesla":
+				_tesla()
+			"flamethrower":
+				_flame()
+			_:
+				_gun()
+		_paint_art()
+		match _kind:
+			"cannon":
+				draw_rect(Rect2(-18, -126, 36, 16), NAVY)
+			"flamethrower":
+				draw_circle(Vector2(6, -122), 14.0, NAVY)
+				draw_circle(Vector2(10, -122), 8.0, _role)
+			"machine_gun":
+				draw_rect(Rect2(-16, -114, 32, 14), NAVY)
+				draw_rect(Rect2(-12, -110, 24, 5), _role)
+			_:
+				pass
+	_lock_mark()
+
+
+func _lock_mark() -> void:
+	if _session == null or _session.lock_left <= 0.0:
 		return
-	match _kind:
-		"cannon":
-			_cannon()
-		"frost":
-			_frost()
-		"tesla":
-			_tesla()
-		"flamethrower":
-			_flame()
-		_:
-			_gun()
-	_paint_art()
-	match _kind:
-		"cannon":
-			draw_rect(Rect2(-18, -126, 36, 16), NAVY)
-		"flamethrower":
-			draw_circle(Vector2(6, -122), 14.0, NAVY)
-			draw_circle(Vector2(10, -122), 8.0, _role)
-		"machine_gun":
-			draw_rect(Rect2(-16, -114, 32, 14), NAVY)
-			draw_rect(Rect2(-12, -110, 24, 5), _role)
-		_:
-			pass
+	# Parent modulate greys the tower. These colors are bright enough
+	# that the lock still reads gold after that tint.
+	var gold := Color(2.1, 1.7, 0.7)
+	var ink := Color(0.4, 0.5, 0.7)
+	var top := -158.0
+	draw_arc(Vector2(0, top + 8), 11.0, PI, TAU, 14, gold, 4.0)
+	draw_rect(Rect2(-14, top + 6, 28, 20), gold)
+	draw_rect(Rect2(-4, top + 12, 8, 8), ink)
 
 
 func _paint_sheet() -> void:

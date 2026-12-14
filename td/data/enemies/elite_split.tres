@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="TdEnemyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_enemy_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"elite_split"
+display_name = "Split Crown"
+max_hp = 190.0
+speed = 56.0
+core_damage = 12.0
+gold = 26
+xp = 14
+touch_dps = 10.0
+elite = true
+ability = &"split"
+frames_folder = "res://art/characters/td_split"
+frame_stem = "run"
+frame_count = 6
+frame_fps = 10.0
+canvas = Vector2(176, 188)
+anchor = Vector2(88, 179)
+art_scale = 0.98
+child_id = &"pip"
+child_count = 4

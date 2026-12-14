@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="TdEnemyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_enemy_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bruiser"
+display_name = "Melon Bruiser"
+max_hp = 360.0
+speed = 44.0
+core_damage = 16.0
+gold = 16
+xp = 10
+armor = 0.42
+frames_folder = "res://art/characters/td_bruiser"
+frame_stem = "run"
+frame_count = 6
+frame_fps = 8.0
+canvas = Vector2(200, 200)
+anchor = Vector2(100, 191)
+art_scale = 1.05
+child_count = 0

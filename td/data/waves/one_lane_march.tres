@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="TdWaveDef" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="TdWaveDef" load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://td/data/td_wave_def.gd" id="1_wave"]
 [ext_resource type="Script" path="res://td/data/td_spawn_entry.gd" id="2_spawn"]
+[ext_resource type="Script" path="res://td/data/td_wave_mix.gd" id="3_mix"]
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("2_spawn")
@@ -12,26 +13,109 @@ count = 5
 spacing = 0.8
 wave = 0
 
-[sub_resource type="Resource" id="e1"]
-script = ExtResource("2_spawn")
-enemy_id = &"juice_grape"
-path_index = 0
+[sub_resource type="Resource" id="mix_farmers"]
+script = ExtResource("3_mix")
+id = &"farmers"
+tier = 1
+weight = 5
+enemy_id = &"farmer"
+count_min = 4
+count_max = 6
+spacing = 0.7
 delay = 0.25
-count = 7
-spacing = 0.45
-wave = 1
+lane_bias = 0
 
-[sub_resource type="Resource" id="e2"]
-script = ExtResource("2_spawn")
+[sub_resource type="Resource" id="mix_grapes"]
+script = ExtResource("3_mix")
+id = &"grapes"
+tier = 1
+weight = 4
 enemy_id = &"juice_grape"
-path_index = 0
+count_min = 3
+count_max = 5
+spacing = 0.8
+delay = 0.3
+lane_bias = 0
+
+[sub_resource type="Resource" id="mix_runners"]
+script = ExtResource("3_mix")
+id = &"runners"
+tier = 1
+weight = 4
+enemy_id = &"runner"
+count_min = 5
+count_max = 7
+spacing = 0.4
+delay = 0.2
+lane_bias = 1
+
+[sub_resource type="Resource" id="mix_bruisers"]
+script = ExtResource("3_mix")
+id = &"bruisers"
+tier = 2
+weight = 3
+enemy_id = &"bruiser"
+count_min = 2
+count_max = 3
+spacing = 0.8
+delay = 0.35
+lane_bias = 2
+
+[sub_resource type="Resource" id="mix_shield"]
+script = ExtResource("3_mix")
+id = &"shields"
+tier = 3
+weight = 3
+enemy_id = &"elite_shield"
+count_min = 1
+count_max = 1
+spacing = 1.0
 delay = 0.4
-count = 4
-spacing = 0.9
-wave = 2
+lane_bias = 1
+
+[sub_resource type="Resource" id="mix_burst"]
+script = ExtResource("3_mix")
+id = &"bursts"
+tier = 3
+weight = 3
+enemy_id = &"elite_burst"
+count_min = 1
+count_max = 2
+spacing = 0.7
+delay = 0.35
+lane_bias = 1
+
+[sub_resource type="Resource" id="mix_split"]
+script = ExtResource("3_mix")
+id = &"splits"
+tier = 3
+weight = 2
+enemy_id = &"elite_split"
+count_min = 1
+count_max = 1
+spacing = 1.0
+delay = 0.45
+lane_bias = 2
+
+[sub_resource type="Resource" id="mix_aura"]
+script = ExtResource("3_mix")
+id = &"auras"
+tier = 3
+weight = 2
+enemy_id = &"elite_aura"
+count_min = 1
+count_max = 1
+spacing = 1.0
+delay = 0.5
+lane_bias = 0
 
 [resource]
 script = ExtResource("1_wave")
 id = &"one_lane_march"
 display_name = "One-Lane March"
-entries = Array[TdSpawnEntry]([SubResource("e0"), SubResource("e1"), SubResource("e2")])
+entries = Array[TdSpawnEntry]([SubResource("e0")])
+wave_count = 8
+boss_wave = 7
+boss_id = &"king_cluster"
+seeded = true
+mixes = Array[TdWaveMix]([SubResource("mix_farmers"), SubResource("mix_grapes"), SubResource("mix_runners"), SubResource("mix_bruisers"), SubResource("mix_shield"), SubResource("mix_burst"), SubResource("mix_split"), SubResource("mix_aura")])
