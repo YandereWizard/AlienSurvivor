@@ -1,16 +1,23 @@
-# Tower defense sound effects
+# Tower defense bubble pops
 
-Every file in this folder was synthesized for PEBBLE-9 by `tools/gen_td_sfx.py`.
-There are no sampled recordings and no third-party audio.
+The bubble pops (`pop_a_*.wav`, `pop_b_*.wav`, `pop_c_*.wav`) are trimmed, pitch-shifted, and peak-normalized from three CC0 recordings by EZduzziteh.
+
+**Source:** [Pop sounds](https://opengameart.org/content/pop-sounds-0) by EZduzziteh on OpenGameArt.
 
 **License:** [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/)
 
-You can copy, modify, distribute, and use these sounds for any purpose.
+| Style | Game file | Source file in the pack | Character |
+|---|---|---|---|
+| A (default) | `pop_a_0.wav` … `pop_a_3.wav` | `pop2.wav` | bright rising plip |
+| B | `pop_b_0.wav` … `pop_b_3.wav` | `pop4.wav` | rounder, lower bloop |
+| C | `pop_c_0.wav` … `pop_c_3.wav` | `pop1.wav` | snappier pop with a sharper click |
 
-Regenerate them from the repo root:
+The originals are vendored under `tools/cc0_pops/` (`ezduzziteh_pop2_plip.wav`, `ezduzziteh_pop4_bloop.wav`, `ezduzziteh_pop1_snap.wav`). Rebuild the game files with:
 
 ```
 python3 tools/gen_td_sfx.py
 ```
 
-Pops are fruit-pitched bubbles (strawberry highest and lightest, grape lowest and meatiest), with a separate split crack and a heavier elite/boss hit and death. Turrets are machine-gun ticks, cannon thumps, frost crystals, tesla crackle, a flamethrower whoosh loop (start / loop / stop), and the zapper, lance, nova, beam, and probe. Each firing sound has variants plus a richer `_up` layer for a higher tower rank or evolution. Peaks are normalized to about -3 dBFS.
+Each style is the same recording at four nearby pitches. In game, `TdAudio.POP_STYLE` picks the family (`"a"` by default). Bigger fruit plays a little lower, and a split is the same pop, quieter and a little higher.
+
+The other files in this folder (turret shots, impacts, place, upgrade, and the rest) are the original synthesized one-shots from before this pop pass. They are original to PEBBLE-9 and released as CC0 1.0. This pass does not replace them.
