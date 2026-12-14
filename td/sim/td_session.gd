@@ -204,7 +204,7 @@ func _maybe_wipe() -> void:
 		st["input"] = Vector2.ZERO
 		var slot := int(st.get("slot", 0))
 		if points.size() > 0:
-			st["pos"] = points[slot % points.size()]
+			st["pos"] = _keep_on_screen(points[slot % points.size()])
 	wipe_count = (wipe_count + 1) % 256
 
 
@@ -235,10 +235,7 @@ func _sim_players(delta: float) -> void:
 
 
 func _slide(pos: Vector2, step: Vector2, radius: float) -> Vector2:
-	var size := layout.world_size if layout else Vector2(1280, 720)
-	var nxt := pos + step
-	nxt.x = clampf(nxt.x, radius, size.x - radius)
-	nxt.y = clampf(nxt.y, radius, size.y - radius)
+	var nxt := _keep_on_screen(pos + step)
 	if not _blocked(nxt, radius):
 		return nxt
 	var x_only := Vector2(nxt.x, pos.y)
@@ -248,6 +245,29 @@ func _slide(pos: Vector2, step: Vector2, radius: float) -> Vector2:
 	if not _blocked(y_only, radius):
 		return y_only
 	return pos
+
+
+## Feet stay far enough inside the playfield that the body and helmet
+## cannot slide under the screen edge or the shop.
+func _keep_on_screen(pos: Vector2) -> Vector2:
+	var size := layout.world_size if layout else Vector2(1280, 720)
+	var screen := Vector2(1280, 720)
+	var avail_x := maxf(screen.x - TdShop.PANEL_W, 320.0)
+	var zoom_v := minf(avail_x / size.x, screen.y / size.y)
+	var shift := TdShop.PANEL_W / (2.0 * zoom_v)
+	var cam := size * 0.5 + Vector2(shift, 0.0)
+	var half_w := 48.0
+	var head := 96.0
+	var pad := 8.0
+	var left := cam.x + (pad - screen.x * 0.5) / zoom_v + half_w
+	var right := cam.x + (screen.x - TdShop.PANEL_W - pad - screen.x * 0.5) / zoom_v - half_w
+	var top := cam.y + (pad - screen.y * 0.5) / zoom_v + head
+	var bottom := cam.y + (screen.y - pad - screen.y * 0.5) / zoom_v - 12.0
+	left = clampf(left, half_w, size.x * 0.45)
+	right = clampf(right, size.x * 0.55, size.x - half_w)
+	top = clampf(top, 16.0, size.y * 0.45)
+	bottom = clampf(bottom, size.y * 0.55, size.y - 12.0)
+	return Vector2(clampf(pos.x, left, right), clampf(pos.y, top, bottom))
 
 
 func _blocked(point: Vector2, radius: float) -> bool:
@@ -721,7 +741,7 @@ func spawn_players(ids: Array) -> void:
 	var char_id: StringName = pebble.id if pebble else &"pebble"
 	for i in ids.size():
 		var id := int(ids[i])
-		var pos := points[i % maxi(points.size(), 1)] if points.size() else Vector2(200, 200)
+		var pos := _keep_on_screen(points[i % maxi(points.size(), 1)] if points.size() else Vector2(200, 200))
 		var max_hp: float = pebble.max_hp if pebble else 5.0
 		var scrap: int = int(balance.starting_scrap) if balance else 0
 		if layout and layout.start_scrap >= 0:
