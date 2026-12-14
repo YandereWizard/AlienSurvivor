@@ -797,7 +797,8 @@ func _write_report() -> void:
 	lines.append("players=%d" % ids.size())
 	for id in ids:
 		var pos: Vector2 = session.players[id]["pos"]
-		lines.append("id=%d x=%.2f y=%.2f" % [int(id), pos.x, pos.y])
+		var skin := String(session.players[id].get("skin", "pebble"))
+		lines.append("id=%d x=%.2f y=%.2f skin=%s" % [int(id), pos.x, pos.y, skin])
 	lines.append("gold=%d" % session.gold)
 	lines.append("map=%s" % String(session.layout.id if session.layout else ""))
 	lines.append("wave=%d" % session.wave_index)

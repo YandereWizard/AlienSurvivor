@@ -23,6 +23,10 @@ var juice_capture: String = ""
 ## Directory for the feet-sort check. Empty during normal play.
 var sort_probe: String = ""
 var weapon_picks: Dictionary = {}
+## Peer id -> skin id. The host collects these before the match starts.
+var skin_picks: Dictionary = {}
+## Command-line override so two local instances can wear different skins.
+var skin_override: String = ""
 ## Host's map. Clients copy it from the lobby roster and from travel_to_match.
 var map_id: StringName = &"farm_test"
 var queue_host: bool = false
@@ -56,6 +60,32 @@ func apply_map(id: String) -> void:
 	if key == &"" or TdCatalog.map_by_id(key) == null:
 		key = &"farm_test"
 	map_id = key
+
+
+func local_skin() -> StringName:
+	if skin_override.strip_edges() != "":
+		return SkinCatalog.normalize(skin_override)
+	if Game:
+		return SkinCatalog.normalize(String(Game.skin_id))
+	return &"pebble"
+
+
+func skin_for(peer: int) -> StringName:
+	if skin_picks.has(peer):
+		return SkinCatalog.normalize(String(skin_picks[peer]))
+	if multiplayer.multiplayer_peer != null and peer == multiplayer.get_unique_id():
+		return local_skin()
+	return &"pebble"
+
+
+@rpc("any_peer", "reliable")
+func submit_skin(id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender <= 0:
+		return
+	skin_picks[sender] = String(SkinCatalog.normalize(id))
 
 
 func weapon_for(peer: int) -> StringName:

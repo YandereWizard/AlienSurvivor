@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="AlienSkin" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/alien_skin.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pebble"
+display_name = "Pebble-9"
+blurb = "Periwinkle pilot. Ball antennae, round blue eyes."
+frames_folder = "res://art/characters/pebble9"
+portrait = "res://art/characters/pebble9/portrait.png"
+face_cute = "res://art/characters/pebble9/face_cute.png"
+face_mischief = "res://art/characters/pebble9/face_mischief.png"
+face_smug = "res://art/characters/pebble9/face_smug.png"
+face_evil = "res://art/characters/pebble9/face_evil.png"
+glass_texture = "res://art/characters/pebble9/helmet_glass.png"
+aura_texture = "res://art/characters/pebble9/aura.png"
+body_idle_stem = "body_idle"
+body_idle_frames = 4
+body_walk_stem = "body_walk"
+body_walk_frames = 6
+canvas = Vector2(192, 192)
+anchor = Vector2(96, 190)
+art_scale = 0.5
+accent = Color(0.317647, 0.74902, 0.705882, 1)

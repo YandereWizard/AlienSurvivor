@@ -11,13 +11,13 @@ HOST_LOG="$(mktemp)"
 CLIENT_LOG="$(mktemp)"
 rm -f /tmp/td_host.txt /tmp/td_client.txt /tmp/td_host.png /tmp/td_client.png
 "$GODOT" --path "$ROOT" --position 40,40 --resolution 1280x720 \
-  res://td/scenes/lobby.tscn -- --td-host --td-autostart --td-scripted \
+  res://td/scenes/lobby.tscn -- --td-host --td-autostart --td-scripted --td-skin=pebble \
   --td-shot=/tmp/td_host.png --td-report=/tmp/td_host.txt --td-quit \
   >"$HOST_LOG" 2>&1 &
 HOST_PID=$!
 sleep 0.6
 "$GODOT" --path "$ROOT" --position 80,80 --resolution 1280x720 \
-  res://td/scenes/lobby.tscn -- --td-address=127.0.0.1 --td-join --td-scripted \
+  res://td/scenes/lobby.tscn -- --td-address=127.0.0.1 --td-join --td-scripted --td-skin=quill \
   --td-shot=/tmp/td_client.png --td-report=/tmp/td_client.txt --td-quit \
   >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!
@@ -40,6 +40,7 @@ from pathlib import Path
 def load(path):
     data = {}
     players = {}
+    skins = {}
     for line in Path(path).read_text().splitlines():
         if line.startswith("id="):
             parts = line.split()
@@ -47,10 +48,16 @@ def load(path):
             x = float(parts[1].split("=")[1])
             y = float(parts[2].split("=")[1])
             players[pid] = (x, y)
+            skin = ""
+            for part in parts:
+                if part.startswith("skin="):
+                    skin = part.split("=", 1)[1]
+            skins[pid] = skin
         elif "=" in line:
             k, v = line.split("=", 1)
             data[k] = v
     data["players"] = players
+    data["skins"] = skins
     return data
 host = load("/tmp/td_host.txt")
 client = load("/tmp/td_client.txt")
@@ -71,6 +78,11 @@ for pid, pos in host["players"].items():
         continue
     if abs(pos[0] - other[0]) > 3 or abs(pos[1] - other[1]) > 3:
         errs.append(f"player {pid} {pos} vs {other}")
+    if host["skins"].get(pid) != client["skins"].get(pid):
+        errs.append(f"skin {pid} {host['skins'].get(pid)} vs {client['skins'].get(pid)}")
+worn = {s for s in host["skins"].values() if s}
+if worn != {"pebble", "quill"}:
+    errs.append(f"expected pebble and quill, got {host['skins']}")
 if errs:
     print("TD_TWO_INSTANCE FAIL")
     for e in errs:

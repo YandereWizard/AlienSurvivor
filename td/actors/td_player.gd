@@ -19,6 +19,7 @@ var _gun_key: String = ""
 var _last_pos: Vector2 = Vector2.ZERO
 var _facing: float = 1.0
 var _shot_range: float = 210.0
+var _skin_key: String = ""
 
 
 func setup(id: int, player_slot: int, session: TdSession) -> void:
@@ -53,22 +54,7 @@ func _build_visual() -> void:
 		ring.z_index = 0
 		ring.show_behind_parent = true
 		add_child(ring)
-	_visual = Node2D.new()
-	_visual.name = "Visual"
-	_visual.scale = Vector2(data.art_scale, data.art_scale)
-	_visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_child(_visual)
-	_body = AnimatedSprite2D.new()
-	_body.sprite_frames = FrameSheets.from_folder(data.frames_folder, {
-		"idle": [data.body_idle_frames, 6.0, data.body_idle_stem],
-		"walk": [data.body_walk_frames, 12.0, data.body_walk_stem],
-	})
-	_body.play("idle")
-	FrameSheets.apply_feet(_body, data.canvas, data.anchor)
-	_visual.add_child(_body)
-	if data.composite_head:
-		_add_overlay(data.face_texture, data.canvas, data.anchor)
-		_add_overlay(data.glass_texture, data.canvas, data.anchor)
+	_apply_skin(true)
 	_shot_range = data.shot_range
 	if data.gun_texture != "" and ResourceLoader.exists(data.gun_texture):
 		_gun = Sprite2D.new()
@@ -156,6 +142,39 @@ func _draw_heal_pulse() -> void:
 	draw_arc(Vector2(0, -10), wobble, 0, TAU, 20, Color(0.32, 0.85, 0.78, 0.85), 3.0, true)
 
 
+func _apply_skin(force: bool = false) -> void:
+	var id := "pebble"
+	if _session and _session.players.has(peer_id):
+		id = String(_session.players[peer_id].get("skin", "pebble"))
+	if not force and id == _skin_key and _visual != null:
+		return
+	_skin_key = id
+	if _visual != null:
+		_visual.queue_free()
+		_visual = null
+		_body = null
+	var skin := SkinCatalog.get_skin(StringName(id))
+	if skin == null:
+		return
+	_visual = Node2D.new()
+	_visual.name = "Visual"
+	_visual.z_index = 0
+	_visual.scale = Vector2(skin.art_scale, skin.art_scale)
+	_visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(_visual)
+	_body = AnimatedSprite2D.new()
+	_body.z_index = 0
+	_body.sprite_frames = FrameSheets.from_folder(skin.frames_folder, {
+		"idle": [skin.body_idle_frames, 6.0, skin.body_idle_stem],
+		"walk": [skin.body_walk_frames, 12.0, skin.body_walk_stem],
+	})
+	_body.play("idle")
+	FrameSheets.apply_feet(_body, skin.canvas, skin.anchor)
+	_visual.add_child(_body)
+	_add_overlay(skin.face_cute, skin.canvas, skin.anchor)
+	_add_overlay(skin.glass_texture, skin.canvas, skin.anchor)
+
+
 func _add_overlay(path: String, canvas: Vector2, anchor: Vector2) -> void:
 	if path == "" or not ResourceLoader.exists(path):
 		return
@@ -183,6 +202,7 @@ func _physics_process(_delta: float) -> void:
 func _process(_delta: float) -> void:
 	if _session == null or not _session.players.has(peer_id):
 		return
+	_apply_skin()
 	var pos: Vector2 = _session.players[peer_id]["pos"]
 	var delta_pos := pos - _last_pos
 	position = pos

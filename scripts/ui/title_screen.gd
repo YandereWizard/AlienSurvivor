@@ -75,6 +75,7 @@ func _ready() -> void:
 	if not Meta.changed.is_connected(_refresh_meta):
 		Meta.changed.connect(_refresh_meta)
 	_build_main_picker()
+	_build_skin_picker()
 	_apply_menu_visibility()
 	var tw := portrait.create_tween().set_loops()
 	tw.tween_property(portrait, "position:y", portrait.position.y - 8.0, 0.9).set_trans(Tween.TRANS_SINE)
@@ -243,7 +244,7 @@ func open_front() -> void:
 	if front_panel:
 		front_panel.visible = true
 	front_pitch.visible = true
-	portrait.visible = true
+	portrait.visible = false
 	meta_label.visible = false
 	settings.visible = false
 	_apply_menu_visibility()
@@ -268,6 +269,10 @@ func _apply_menu_visibility() -> void:
 	var picker := get_node_or_null("MainWeapon") as Control
 	if picker:
 		picker.visible = legacy_menu.visible
+	var skins := get_node_or_null("SkinPicker") as Control
+	if skins:
+		skins.visible = front_menu.visible
+	portrait.visible = false
 
 
 func _on_host() -> void:
@@ -443,6 +448,206 @@ func _on_settings() -> void:
 func _on_quit() -> void:
 	AudioMgr.play_ui()
 	get_tree().quit()
+
+
+func _build_skin_picker() -> void:
+	var old := get_node_or_null("SkinPicker")
+	if old:
+		old.queue_free()
+	var root := Control.new()
+	root.name = "SkinPicker"
+	root.position = Vector2(28, 392)
+	root.size = Vector2(340, 310)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	var panel := Panel.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.11, 0.16, 0.88)
+	style.border_color = Color("51BFB4")
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(14)
+	panel.add_theme_stylebox_override("panel", style)
+	root.add_child(panel)
+	var caption := Label.new()
+	caption.text = "ALIEN"
+	caption.position = Vector2(16, 8)
+	caption.add_theme_font_size_override("font_size", 13)
+	caption.add_theme_color_override("font_color", Color("AFCEDB"))
+	caption.add_theme_color_override("font_outline_color", Color("25354C"))
+	caption.add_theme_constant_override("outline_size", 3)
+	root.add_child(caption)
+	var holder := SubViewportContainer.new()
+	holder.name = "Preview"
+	holder.position = Vector2(86, 28)
+	holder.size = Vector2(168, 168)
+	holder.stretch = true
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(holder)
+	var vp := SubViewport.new()
+	vp.name = "View"
+	vp.size = Vector2i(192, 200)
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	holder.add_child(vp)
+	var actor := Node2D.new()
+	actor.name = "Actor"
+	actor.position = Vector2(96, 188)
+	vp.add_child(actor)
+	var body := AnimatedSprite2D.new()
+	body.name = "Body"
+	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	actor.add_child(body)
+	var face := Sprite2D.new()
+	face.name = "Face"
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	actor.add_child(face)
+	var glass := Sprite2D.new()
+	glass.name = "Glass"
+	glass.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	actor.add_child(glass)
+	var name_lab := Label.new()
+	name_lab.name = "SkinName"
+	name_lab.position = Vector2(16, 198)
+	name_lab.size = Vector2(308, 28)
+	name_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_lab.add_theme_font_size_override("font_size", 22)
+	name_lab.add_theme_color_override("font_color", Color("F3C75E"))
+	name_lab.add_theme_color_override("font_outline_color", Color("25354C"))
+	name_lab.add_theme_constant_override("outline_size", 4)
+	root.add_child(name_lab)
+	var blurb := Label.new()
+	blurb.name = "SkinBlurb"
+	blurb.position = Vector2(16, 226)
+	blurb.size = Vector2(308, 32)
+	blurb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	blurb.add_theme_font_size_override("font_size", 12)
+	blurb.add_theme_color_override("font_color", Color("AFCEDB"))
+	root.add_child(blurb)
+	var skins := SkinCatalog.all()
+	var x := 16.0
+	var card_w := 148.0
+	if skins.size() > 1:
+		card_w = minf(148.0, (308.0 - 8.0 * float(skins.size() - 1)) / float(skins.size()))
+	for data in skins:
+		var card := Button.new()
+		card.name = "Skin_%s" % String(data.id)
+		card.text = data.display_name
+		card.position = Vector2(x, 260)
+		card.custom_minimum_size = Vector2(card_w, 40)
+		card.size = Vector2(card_w, 40)
+		card.focus_mode = Control.FOCUS_ALL
+		card.add_theme_font_size_override("font_size", 16)
+		card.set_meta("skin_id", String(data.id))
+		var pick := data.id
+		card.pressed.connect(func() -> void:
+			_choose_skin(pick, true)
+		)
+		card.focus_entered.connect(func() -> void:
+			_choose_skin(pick, false)
+		)
+		root.add_child(card)
+		x += card_w + 8.0
+	_wire_skin_focus(root)
+	_refresh_skin_preview()
+
+
+func _wire_skin_focus(root: Control) -> void:
+	var cards: Array[Button] = []
+	for child in root.get_children():
+		if child is Button:
+			cards.append(child)
+	if cards.is_empty():
+		return
+	for i in cards.size():
+		if i > 0:
+			cards[i].focus_neighbor_left = cards[i - 1].get_path()
+		if i + 1 < cards.size():
+			cards[i].focus_neighbor_right = cards[i + 1].get_path()
+		cards[i].focus_neighbor_top = cards[i].get_path()
+		cards[i].focus_neighbor_bottom = host_btn.get_path()
+	cards[0].focus_neighbor_left = cards[0].get_path()
+	cards[cards.size() - 1].focus_neighbor_right = host_btn.get_path()
+	host_btn.focus_neighbor_left = cards[cards.size() - 1].get_path()
+	if map_farm_btn:
+		map_farm_btn.focus_neighbor_left = cards[0].get_path()
+
+
+func choose_skin(id: StringName) -> void:
+	_choose_skin(id, true)
+
+
+func _choose_skin(id: StringName, play_sound: bool) -> void:
+	var next := SkinCatalog.normalize(String(id))
+	if next != Game.skin_id:
+		Game.set_skin(next)
+		_refresh_skin_preview()
+	else:
+		_paint_skin_cards()
+	if play_sound:
+		AudioMgr.play_ui()
+
+
+func _refresh_skin_preview() -> void:
+	var root := get_node_or_null("SkinPicker")
+	if root == null:
+		return
+	var data := SkinCatalog.selected()
+	if data == null:
+		return
+	var name_lab := root.get_node_or_null("SkinName") as Label
+	if name_lab:
+		name_lab.text = data.display_name
+	var blurb := root.get_node_or_null("SkinBlurb") as Label
+	if blurb:
+		blurb.text = data.blurb
+	var actor := root.get_node_or_null("Preview/View/Actor") as Node2D
+	if actor:
+		var body := actor.get_node_or_null("Body") as AnimatedSprite2D
+		var face := actor.get_node_or_null("Face") as Sprite2D
+		var glass := actor.get_node_or_null("Glass") as Sprite2D
+		if body:
+			body.sprite_frames = FrameSheets.from_folder(data.frames_folder, {
+				"idle": [data.body_idle_frames, 6.0, data.body_idle_stem],
+			})
+			body.play("idle")
+			FrameSheets.apply_feet(body, data.canvas, data.anchor)
+		if face and data.face_cute != "" and ResourceLoader.exists(data.face_cute):
+			face.texture = load(data.face_cute)
+			FrameSheets.apply_feet(face, data.canvas, data.anchor)
+		if glass and data.glass_texture != "" and ResourceLoader.exists(data.glass_texture):
+			glass.texture = load(data.glass_texture)
+			FrameSheets.apply_feet(glass, data.canvas, data.anchor)
+	_paint_skin_cards()
+
+
+func _paint_skin_cards() -> void:
+	var root := get_node_or_null("SkinPicker")
+	if root == null:
+		return
+	var current := String(Game.skin_id)
+	for child in root.get_children():
+		var card := child as Button
+		if card == null:
+			continue
+		var on := String(card.get_meta("skin_id", "")) == current
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color("F3C75E") if on else Color("51BFB4")
+		box.border_color = Color("25354C")
+		box.set_border_width_all(3)
+		box.set_corner_radius_all(8)
+		var hover := box.duplicate() as StyleBoxFlat
+		hover.bg_color = Color("FFE08A") if on else Color("7ED9D0")
+		card.add_theme_stylebox_override("normal", box)
+		card.add_theme_stylebox_override("hover", hover)
+		card.add_theme_stylebox_override("pressed", hover)
+		card.add_theme_stylebox_override("focus", hover)
+		card.add_theme_color_override("font_color", Color("25354C"))
+		card.add_theme_color_override("font_focus_color", Color("25354C"))
+		card.add_theme_color_override("font_hover_color", Color("25354C"))
 
 
 func _unhandled_input(event: InputEvent) -> void:

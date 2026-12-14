@@ -519,6 +519,26 @@ func _check_menu() -> void:
 	title.open_front()
 	_expect(title.get_node("Menu").visible and not legacy.visible, "back returns to the front menu")
 	_expect(picker != null and not picker.visible, "weapon picker hides again")
+	var skins := title.get_node_or_null("SkinPicker") as Control
+	_expect(skins != null and skins.visible, "skin picker is on the front menu")
+	var pebble_card := skins.get_node_or_null("Skin_pebble") as Button
+	var quill_card := skins.get_node_or_null("Skin_quill") as Button
+	_expect(pebble_card != null and quill_card != null, "both skins are cards")
+	_expect(host.focus_neighbor_left == quill_card.get_path(), "gamepad left from host reaches the skins")
+	_expect(quill_card.focus_neighbor_left == pebble_card.get_path(), "left and right move between skins")
+	_expect(pebble_card.focus_neighbor_right == quill_card.get_path(), "right moves to the next skin")
+	Game.set_skin(&"pebble")
+	quill_card.grab_focus()
+	_expect(Game.skin_id == &"quill", "focusing a skin card selects it")
+	pebble_card.grab_focus()
+	_expect(Game.skin_id == &"pebble", "focus moves back to Pebble")
+	title.choose_skin(&"quill")
+	_expect(Game.skin_id == &"quill", "clicking a skin card selects it")
+	_expect((skins.get_node("SkinName") as Label).text == "Quill", "picker shows the skin name")
+	title.open_legacy()
+	_expect(not skins.visible, "skin picker hides in classic modes")
+	title.open_front()
+	Game.set_skin(&"pebble")
 	title.queue_free()
 
 

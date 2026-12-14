@@ -89,6 +89,8 @@ var ui_volume: float = 0.85
 var screen_shake: bool = true
 var god_mode: bool = false
 var damage_numbers: bool = true
+## Cosmetic alien. Free to switch; persisted in settings.cfg.
+var skin_id: StringName = &"pebble"
 
 var run_time: float = 0.0
 var kills: int = 0
@@ -977,6 +979,7 @@ func load_settings() -> void:
 	ui_volume = float(cfg.get_value("audio", "ui", ui_volume))
 	damage_numbers = bool(cfg.get_value("game", "damage_numbers", true))
 	screen_shake = bool(cfg.get_value("game", "screen_shake", true))
+	skin_id = SkinCatalog.normalize(String(cfg.get_value("player", "skin", "pebble")))
 
 
 func save_settings() -> void:
@@ -987,4 +990,14 @@ func save_settings() -> void:
 	cfg.set_value("audio", "ui", ui_volume)
 	cfg.set_value("game", "damage_numbers", damage_numbers)
 	cfg.set_value("game", "screen_shake", screen_shake)
+	cfg.set_value("player", "skin", String(skin_id))
 	cfg.save(SETTINGS_PATH)
+
+
+func set_skin(id: StringName) -> void:
+	var next := SkinCatalog.normalize(String(id))
+	if next == skin_id:
+		save_settings()
+		return
+	skin_id = next
+	save_settings()
