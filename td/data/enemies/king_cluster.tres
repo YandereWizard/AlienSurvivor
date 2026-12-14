@@ -29,5 +29,5 @@ frame_count = 6
 frame_fps = 8.0
 canvas = Vector2(240, 256)
 anchor = Vector2(120, 247)
-art_scale = 0.92
+art_scale = 1.22
 child_count = 0

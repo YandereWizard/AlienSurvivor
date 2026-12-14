@@ -84,6 +84,8 @@ func _process(_delta: float) -> void:
 		return
 	position = _session.towers[tower_id]["pos"]
 	_sync_sheet()
+	var locked := _session.lock_left > 0.0
+	modulate = Color(0.48, 0.5, 0.56) if locked else Color.WHITE
 	queue_redraw()
 
 
@@ -155,9 +157,14 @@ func _draw() -> void:
 func _lock_mark() -> void:
 	if _session == null or _session.lock_left <= 0.0:
 		return
-	var col := Color("EF765E")
-	draw_line(Vector2(-16, -28), Vector2(16, -78), col, 5.0)
-	draw_line(Vector2(16, -28), Vector2(-16, -78), col, 5.0)
+	# Parent modulate greys the tower. These colors are bright enough
+	# that the lock still reads gold after that tint.
+	var gold := Color(2.1, 1.7, 0.7)
+	var ink := Color(0.4, 0.5, 0.7)
+	var top := -158.0
+	draw_arc(Vector2(0, top + 8), 11.0, PI, TAU, 14, gold, 4.0)
+	draw_rect(Rect2(-14, top + 6, 28, 20), gold)
+	draw_rect(Rect2(-4, top + 12, 8, 8), ink)
 
 
 func _paint_sheet() -> void:

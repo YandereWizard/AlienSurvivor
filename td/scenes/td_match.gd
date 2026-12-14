@@ -275,7 +275,9 @@ func _refresh_hud() -> void:
 			phase_name = "   ·   PREP"
 	var total := session.wave_count()
 	var wave_name := "   ·   WAVE %d/%d" % [session.wave_index + 1, total]
-	_role_label.text = "%s   ·   %d players%s%s" % [role, session.players.size(), wave_name, phase_name]
+	var headcount := session.players.size()
+	var people := "1 player" if headcount == 1 else "%d players" % headcount
+	_role_label.text = "%s   ·   %s%s%s" % [role, people, wave_name, phase_name]
 	_refresh_boss()
 	_hint_label.text = _hint_text()
 	if session.layout and session.layout.wave_skip:

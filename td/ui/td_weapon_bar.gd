@@ -125,7 +125,8 @@ func _draw() -> void:
 	if not session.players.has(me):
 		return
 	var st: Dictionary = session.players[me]
-	var center := Vector2(188, 52)
+	# Right of "CORE 100/100" so the ring does not sit on that label.
+	var center := Vector2(348, 50)
 	var radius := 18.0
 	var downed := float(st.get("hp", 1.0)) <= 0.0
 	var weapon := String(st.get("weapon", "zapper"))

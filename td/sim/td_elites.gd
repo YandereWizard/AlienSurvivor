@@ -26,8 +26,8 @@ static func flush(session: TdSession) -> void:
 	for job in jobs:
 		var count := int(job["count"])
 		for i in count:
-			var offset := (float(i) - (float(count) - 1.0) * 0.5) * 42.0
-			session.spawn_enemy(job["enemy_id"], int(job["path"]), float(job["progress"]), -1.0, offset)
+			var along := maxf(float(job["progress"]) - float(i) * 0.035, 0.0)
+			session.spawn_enemy(job["enemy_id"], int(job["path"]), along, -1.0, 0.0)
 
 
 static func mitigate(session: TdSession, id: int, amount: float, flags: Dictionary, tower_id: int = 0) -> float:

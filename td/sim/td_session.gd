@@ -488,8 +488,15 @@ func kill_enemy(id: int, killer: int = 0) -> void:
 				var child := TdCatalog.enemy(data.child_id)
 				child_speed = (child.speed if child else 70.0) * 0.55
 			for i in n:
-				var offset := (float(i) - (float(n) - 1.0) * 0.5) * gap
-				var born := spawn_enemy(data.child_id, int(st["path"]), float(st["progress"]), child_speed, offset)
+				# Elite splits and boss minions stay on the curve. Juice
+				# children still step sideways, then walk back onto the lane.
+				var born := -1
+				if data.ability == &"split":
+					var along := maxf(float(st["progress"]) - float(i) * 0.04, 0.0)
+					born = spawn_enemy(data.child_id, int(st["path"]), along, child_speed, 0.0)
+				else:
+					var offset := (float(i) - (float(n) - 1.0) * 0.5) * gap
+					born = spawn_enemy(data.child_id, int(st["path"]), float(st["progress"]), child_speed, offset)
 				if bool(st.get("cinder", false)) and born >= 0:
 					TdFight.burn(self, born, 12.0, 1.6, {"cinder": true}, false)
 	impacts.append({
@@ -986,6 +993,8 @@ func _spawn_debug_boss() -> void:
 	if boss_id == &"":
 		boss_id = &"king_cluster"
 	clear_field()
+	if _march.boss_wave >= 0:
+		wave_index = _march.boss_wave
 	spawn_enemy(boss_id, 0, 0.16, -1.0)
 
 
