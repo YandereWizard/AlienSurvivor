@@ -75,6 +75,11 @@ func _ready() -> void:
 		var cap: Node = script.new() as Node
 		cap.name = "JuiceCapture"
 		add_child(cap)
+	if TdNet.sort_probe != "":
+		var probe_script: GDScript = load("res://tools/td_sort_probe.gd") as GDScript
+		var probe: Node = probe_script.new() as Node
+		probe.name = "SortProbe"
+		add_child(probe)
 	if not multiplayer.peer_disconnected.is_connected(_on_peer_left):
 		multiplayer.peer_disconnected.connect(_on_peer_left)
 
@@ -83,6 +88,7 @@ func _lift_props() -> void:
 	# Props share the actor list so a player in front of a barn or tower
 	# draws over it, and a player behind draws under it.
 	var actors := $World/Actors as Node2D
+	actors.y_sort_enabled = true
 	var props: Array[Node] = []
 	for child in battlefield.get_children():
 		if bool(child.get_meta("ysort_prop", false)):

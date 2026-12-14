@@ -29,6 +29,9 @@ var _prev_gold := -1
 var _prev_wave := -1
 var _prev_players: Dictionary = {}
 var _prev_towers: Dictionary = {}
+## Expiry times of big pops still on screen. Later ones shrink so a stack
+## of grapes cannot cover a tower.
+var _big_until: Array[float] = []
 var _drops: Array = []
 var _flashes: Array = []
 var _trauma := 0.0
@@ -293,8 +296,7 @@ func _prune_held() -> void:
 		_held.erase(key)
 
 
-## Ring radius is about 0.75–1.0 of the sprite height, so the ring's
-## diameter lands at 1.5× the enemy on a small pop and just under 2× on a tank.
+## Outer ring radius. Diameter stays between 1.5× and just under 2× the sprite.
 func _burst_reach(data: TdEnemyDef, tier: int) -> float:
 	var height := 44.0
 	if data != null:
@@ -302,35 +304,46 @@ func _burst_reach(data: TdEnemyDef, tier: int) -> float:
 	return height * (0.75 + float(clampi(tier, 0, 3)) * 0.08)
 
 
+func _big_live() -> int:
+	var now := _clock
+	var keep: Array[float] = []
+	for stamp in _big_until:
+		if stamp > now:
+			keep.append(stamp)
+	_big_until = keep
+	return keep.size()
+
+
 func _spawn_pop(at: Vector2, color: Color, tier: int, reach: float) -> void:
 	var rank := clampi(tier, 0, 3)
-	var span := maxf(reach, 24.0)
-	var droplets := 12 + rank * 3
-	var bits := 6 + rank * 2
-	var speed := span * 5.4
-	var life_lo := 0.28
-	var life_hi := minf(0.34 + float(rank) * 0.02, 0.4)
+	var span := maxf(reach, 18.0)
+	var crowd := 1.0
+	if rank >= 2:
+		var already := _big_live()
+		if already >= 2:
+			crowd = 0.4
+		elif already >= 1:
+			crowd = 0.65
+		_big_until.append(_clock + 0.32)
+	var droplets := maxi(int(round(float(8 + rank * 2) * crowd)), 4)
+	var speed := span * 2.6
+	var life_lo := 0.26
+	var life_hi := minf(0.30 + float(rank) * 0.02, 0.38)
+	var drop_r := maxf(lerpf(3.0, 5.6, float(rank) / 3.0) * crowd, 2.4)
 	for i in droplets:
-		var ang := TAU * float(i) / float(droplets) + randf_range(-0.12, 0.12)
-		var vel := Vector2.from_angle(ang) * randf_range(speed * 0.72, speed)
-		vel.y -= randf_range(0.0, span * 0.35)
-		_add_drop(at, vel, color, randf_range(span * 0.2, span * 0.32), 0, 720.0, randf_range(life_lo, life_hi))
-	var light := color.lightened(0.18)
-	for i in bits:
-		var ang := randf() * TAU
-		var vel := Vector2.from_angle(ang) * randf_range(speed * 0.55, speed * 0.9)
-		vel.y -= randf_range(0.0, span * 0.2)
-		var tint := color if i % 2 == 0 else light
-		_add_drop(at, vel, tint, randf_range(span * 0.12, span * 0.2), 1, 720.0, randf_range(life_lo, life_hi))
+		var ang := TAU * float(i) / float(droplets) + randf_range(-0.1, 0.1)
+		var vel := Vector2.from_angle(ang) * randf_range(speed * 0.65, speed)
+		vel.y -= randf_range(0.0, 28.0)
+		_add_drop(at, vel, color, randf_range(drop_r * 0.75, drop_r), 3, 720.0, randf_range(life_lo, life_hi))
 	_flashes.append({
 		"at": at,
 		"age": 0.0,
-		"life": 0.11,
+		"life": 0.09,
 		"color": Color.WHITE,
-		"r0": span * 0.42,
+		"r0": span * 0.72,
 		"r1": span,
 		"core": false,
-		"thick": maxf(span * 0.16, 4.0),
+		"thick": 3.2 + float(rank) * 0.35,
 	})
 
 
@@ -520,6 +533,8 @@ func _draw() -> void:
 				_confetti(at, radius, float(drop["ang"]), color)
 			2:
 				_diamond(at, radius, color)
+			3:
+				_disc(at, radius, color)
 			_:
 				_oct(at, radius, color)
 				if radius >= 3.2:
@@ -575,16 +590,26 @@ func _confetti(at: Vector2, radius: float, ang: float, color: Color) -> void:
 	]), color)
 
 
+func _disc(at: Vector2, radius: float, color: Color) -> void:
+	var center := at.round()
+	var rad := maxf(roundf(radius), 2.0)
+	var pts := PackedVector2Array()
+	for i in 14:
+		var ang := float(i) * TAU / 14.0
+		pts.append(center + Vector2(roundf(cos(ang) * rad), roundf(sin(ang) * rad)))
+	draw_colored_polygon(pts, color)
+
+
 func _ring(at: Vector2, radius: float, thick: float, color: Color) -> void:
 	var center := at.round()
 	var rad := maxf(radius, thick + 2.0)
-	var half := maxf(thick * 0.5, 2.0)
-	var steps := 10
+	var half := maxf(thick * 0.5, 1.5)
+	var steps := 16
 	for i in steps:
 		var ang := float(i) * TAU / float(steps)
 		var dir := Vector2(cos(ang), sin(ang))
 		var side := Vector2(-dir.y, dir.x)
-		var span := rad * sin(PI / float(steps)) + 1.5
+		var span := rad * sin(PI / float(steps)) + 0.6
 		var inner := dir * (rad - half)
 		var outer := dir * (rad + half)
 		draw_colored_polygon(PackedVector2Array([

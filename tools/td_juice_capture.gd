@@ -62,7 +62,7 @@ func _arrange(session: TdSession) -> void:
 	if map_name == "one_lane":
 		_build_pads(session, areas, [0, 2, 4, 5, 7])
 		_seed(session, 0)
-		_stand(session, Vector2(250, 170))
+		_stand(session, Vector2(80, 560))
 	else:
 		_build_at(session, [
 			Vector2(180, 450),
@@ -74,7 +74,7 @@ func _arrange(session: TdSession) -> void:
 		var paths := mini(session.lane_curves().size(), 3)
 		for path in paths:
 			_seed(session, path)
-		_stand(session, Vector2(200, 150))
+		_stand(session, Vector2(200, 640))
 	print("TD_JUICE_ARRANGE map=%s towers=%d foes=%d" % [map_name, session.towers.size(), session.enemies.size()])
 
 

@@ -34,7 +34,7 @@ func setup(id: int, session: TdSession) -> void:
 	})
 	if _body.sprite_frames.has_animation("run"):
 		_body.play("run")
-	var sh: Shader = load("res://shaders/hit_flash.gdshader")
+	var sh: Shader = load("res://shaders/td_hit_flash.gdshader")
 	_flash_mat = ShaderMaterial.new()
 	_flash_mat.shader = sh
 	_body.material = _flash_mat
@@ -47,7 +47,8 @@ func setup(id: int, session: TdSession) -> void:
 		shadow.position = Vector2(0, 6)
 		shadow.scale = Vector2(1.6, 0.6)
 		shadow.modulate = Color(0.08, 0.1, 0.16, 0.45)
-		shadow.z_index = -1
+		shadow.z_index = 0
+		shadow.show_behind_parent = true
 		add_child(shadow)
 		move_child(shadow, 0)
 
@@ -72,9 +73,8 @@ func _process(_delta: float) -> void:
 			_flash_mat.set_shader_parameter("flash", 1.0 if flashing else 0.0)
 		if flashing:
 			_flash_frames -= 1
-		var punch := 1.08 if flashing else 1.0
-		var sized := _art_scale * punch
-		_visual.scale = Vector2(sized * _facing, sized)
+		# Same frame and scale as the idle sprite. A punch would read as a blob.
+		_visual.scale = Vector2(_art_scale * _facing, _art_scale)
 		if flashing:
 			_visual.modulate = Color.WHITE
 		else:
