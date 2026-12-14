@@ -1,0 +1,113 @@
+[gd_resource type="Resource" script_class="TdMapDef" load_steps=21 format=3]
+
+[ext_resource type="Script" path="res://td/data/td_map_def.gd" id="1_map"]
+[ext_resource type="Script" path="res://td/data/td_point_list.gd" id="2_pts"]
+[ext_resource type="Script" path="res://td/data/td_prop_def.gd" id="3_prop"]
+
+[sub_resource type="Resource" id="lane0"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(32, 358, 250, 378, 520, 342, 790, 370, 1088, 360)
+
+[sub_resource type="Resource" id="pad_n0"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(154, 226, 266, 226, 266, 298, 154, 298)
+
+[sub_resource type="Resource" id="pad_s0"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(154, 450, 266, 450, 266, 522, 154, 522)
+
+[sub_resource type="Resource" id="pad_n1"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(374, 206, 486, 206, 486, 278, 374, 278)
+
+[sub_resource type="Resource" id="pad_s1"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(374, 430, 486, 430, 486, 502, 374, 502)
+
+[sub_resource type="Resource" id="pad_n2"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(594, 208, 706, 208, 706, 280, 594, 280)
+
+[sub_resource type="Resource" id="pad_s2"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(594, 432, 706, 432, 706, 504, 594, 504)
+
+[sub_resource type="Resource" id="pad_n3"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(814, 220, 926, 220, 926, 292, 814, 292)
+
+[sub_resource type="Resource" id="pad_s3"]
+script = ExtResource("2_pts")
+points = PackedVector2Array(814, 444, 926, 444, 926, 516, 814, 516)
+
+[sub_resource type="Resource" id="prop_barn"]
+script = ExtResource("3_prop")
+texture_path = "res://art/world/barn.png"
+position = Vector2(148, 88)
+sprite_scale = 0.15
+blocked = PackedVector2Array(88, 32, 210, 32, 210, 150, 88, 150)
+
+[sub_resource type="Resource" id="prop_silo"]
+script = ExtResource("3_prop")
+texture_path = "res://art/world/silo.png"
+position = Vector2(1196, 118)
+sprite_scale = 0.34
+blocked = PackedVector2Array(1148, 40, 1248, 40, 1248, 210, 1148, 210)
+
+[sub_resource type="Resource" id="prop_fence_a"]
+script = ExtResource("3_prop")
+texture_path = "res://art/world/fence.png"
+position = Vector2(500, 22)
+sprite_scale = 0.62
+
+[sub_resource type="Resource" id="prop_fence_b"]
+script = ExtResource("3_prop")
+texture_path = "res://art/world/fence.png"
+position = Vector2(780, 22)
+sprite_scale = 0.62
+
+[sub_resource type="Resource" id="prop_hay"]
+script = ExtResource("3_prop")
+texture_path = "res://art/world/hay_bale_0.png"
+position = Vector2(760, 658)
+sprite_scale = 0.52
+blocked = PackedVector2Array(710, 616, 812, 616, 812, 706, 710, 706)
+
+[sub_resource type="Resource" id="prop_tree"]
+script = ExtResource("3_prop")
+texture_path = "res://art/world/tree_0.png"
+position = Vector2(1188, 628)
+sprite_scale = 0.32
+blocked = PackedVector2Array(1148, 668, 1230, 668, 1230, 708, 1148, 708)
+
+[sub_resource type="Resource" id="prop_scare"]
+script = ExtResource("3_prop")
+texture_path = "res://art/world/scarecrow.png"
+position = Vector2(1216, 400)
+sprite_scale = 0.4
+blocked = PackedVector2Array(1184, 360, 1252, 360, 1252, 456, 1184, 456)
+
+[sub_resource type="Resource" id="prop_core"]
+script = ExtResource("3_prop")
+texture_path = ""
+position = Vector2(1088, 360)
+sprite_scale = 1.0
+blocked = PackedVector2Array(1052, 360, 1088, 324, 1124, 360, 1088, 396)
+
+[resource]
+script = ExtResource("1_map")
+id = &"one_lane"
+display_name = "One-Lane Test"
+blurb = "One lane from the west gate to the core. Starts with test gold and scrap. Press N to skip the wave."
+world_size = Vector2(1280, 720)
+core_position = Vector2(1088, 360)
+spawn_points = PackedVector2Array(300, 172, 540, 172, 150, 640, 470, 650)
+paths = Array[TdPointList]([SubResource("lane0")])
+build_areas = Array[TdPointList]([SubResource("pad_n0"), SubResource("pad_s0"), SubResource("pad_n1"), SubResource("pad_s1"), SubResource("pad_n2"), SubResource("pad_s2"), SubResource("pad_n3"), SubResource("pad_s3")])
+props = Array[TdPropDef]([SubResource("prop_barn"), SubResource("prop_silo"), SubResource("prop_fence_a"), SubResource("prop_fence_b"), SubResource("prop_hay"), SubResource("prop_tree"), SubResource("prop_scare"), SubResource("prop_core")])
+wave_path = "res://td/data/waves/one_lane_march.tres"
+start_gold = 9000
+start_scrap = 1200
+wave_skip = true
+pads_must_reach = true
+decor = PackedVector2Array(48, 180, 330, 150, 700, 130, 1000, 150, 40, 560, 990, 560, 600, 650)

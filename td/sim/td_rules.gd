@@ -128,6 +128,75 @@ static func _ring(point: Vector2, radius: float) -> Array[Vector2]:
 	return out
 
 
+static func layout_curves(layout: TdMapDef) -> Array[Curve2D]:
+	var out: Array[Curve2D] = []
+	if layout == null:
+		return out
+	for path in layout.paths:
+		var curve := Curve2D.new()
+		if path:
+			for point in path.points:
+				curve.add_point(point)
+		out.append(curve)
+	return out
+
+
+static func shortest_tower_range() -> float:
+	var best := 100000.0
+	for data in TdCatalog.towers():
+		if data:
+			best = minf(best, data.range_px)
+	return best
+
+
+static func distance_to_lanes(curves: Array[Curve2D], point: Vector2) -> float:
+	var best := 100000.0
+	for curve in curves:
+		if curve == null:
+			continue
+		var length := curve.get_baked_length()
+		var dist := 0.0
+		while dist <= length:
+			best = minf(best, curve.sample_baked(dist).distance_to(point))
+			dist += 4.0
+		best = minf(best, curve.sample_baked(length).distance_to(point))
+	return best
+
+
+## Every corner of a pad is inside the shortest tower range, and a tower
+## actually fits on the pad's center, clear of the lane.
+static func pad_range_errors(layout: TdMapDef) -> PackedStringArray:
+	var errors: PackedStringArray = []
+	if layout == null:
+		errors.append("no map")
+		return errors
+	var curves := layout_curves(layout)
+	var reach := shortest_tower_range()
+	var radius := 20.0
+	for data in TdCatalog.towers():
+		if data:
+			radius = maxf(radius, data.footprint)
+	var index := 0
+	for area in layout.build_areas:
+		if area == null or area.points.size() < 3:
+			errors.append("pad %d empty" % index)
+			index += 1
+			continue
+		var far := 0.0
+		var center := Vector2.ZERO
+		for point in area.points:
+			center += point
+			far = maxf(far, distance_to_lanes(curves, point))
+		center /= float(area.points.size())
+		if far > reach + 0.01:
+			errors.append("pad %d is %.0fpx from the lane, past %.0f" % [index, far, reach])
+		var placed := placement_error(layout, curves, {}, center, radius)
+		if placed != "":
+			errors.append("pad %d center %s" % [index, placed])
+		index += 1
+	return errors
+
+
 static func _dist_to_segment(point: Vector2, a: Vector2, b: Vector2) -> float:
 	var ab := b - a
 	var denom := ab.length_squared()

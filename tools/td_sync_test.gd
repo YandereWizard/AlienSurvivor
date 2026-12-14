@@ -17,6 +17,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	TdNet.apply_map("farm_test")
 	_check_menu()
 	_check_catalog()
 	_check_rules()
@@ -409,9 +410,13 @@ func _count_def(session: TdSession, id: StringName) -> int:
 func _check_menu() -> void:
 	var title := (load("res://scenes/ui/title.tscn") as PackedScene).instantiate()
 	add_child(title)
-	var front := title.get_node("Menu/TowerDefense") as Button
+	var host := title.get_node("Menu/Host") as Button
 	var legacy := title.get_node("LegacyMenu") as Control
-	_expect(front != null and front.visible and front.text == "TOWER DEFENSE", "front door is Tower Defense")
+	_expect(host != null and host.visible and host.text == "HOST", "front door hosts a lobby")
+	_expect((title.get_node("Menu/Join") as Button).text == "JOIN", "front door joins a lobby")
+	_expect((title.get_node("Menu/Settings") as Button).visible, "settings stays on the front menu")
+	_expect((title.get_node("Menu/Quit") as Button).text == "QUIT", "quit stays on the front menu")
+	_expect(title.get_node_or_null("Menu/MapFarm") != null and title.get_node_or_null("Menu/MapLane") != null, "map choices are on the front menu")
 	_expect(title.get_node_or_null("Menu/Level1") == null, "survivor levels are not on the front menu")
 	_expect(not legacy.visible and legacy.get_node("Level1") != null, "classic levels exist but are hidden")
 	_expect(not title.get_node("MetaLabel").visible, "survivor meta line hidden on the front menu")

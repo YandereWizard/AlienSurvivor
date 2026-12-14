@@ -32,6 +32,7 @@ var players: Dictionary = {}
 var enemies: Dictionary = {}
 var towers: Dictionary = {}
 var gold: int = 0
+var wave_index: int = 0
 var phase: int = PHASE_COMBAT
 var wipe_count: int = 0
 var fx: Array = []
@@ -50,6 +51,7 @@ var _next_tower: int = 1
 var _spawn_queue: Array[Dictionary] = []
 var _snap_acc: float = 0.0
 var _announced: bool = false
+var _march: TdWaveDef
 
 
 func _ready() -> void:
@@ -63,6 +65,10 @@ func setup(field: Node2D) -> void:
 	core_max_hp = balance.core_max_hp if balance else 100.0
 	core_hp = core_max_hp
 	gold = int(balance.starting_gold) if balance else 450
+	if layout and layout.start_gold >= 0:
+		gold = layout.start_gold
+	_march = TdCatalog.wave_for(layout)
+	wave_index = 0
 	_curves.clear()
 	if battlefield and battlefield.has_method("curves"):
 		for curve in battlefield.curves():
@@ -145,11 +151,12 @@ func _do_spawn(ids: Array[int]) -> void:
 
 func _arm_wave() -> void:
 	_spawn_queue.clear()
-	var march := TdCatalog.wave()
-	if march == null:
+	if _march == null:
+		_march = TdCatalog.wave_for(layout)
+	if _march == null:
 		return
-	for entry in march.entries:
-		if entry == null:
+	for entry in _march.entries:
+		if entry == null or int(entry.wave) != wave_index:
 			continue
 		for i in entry.count:
 			_spawn_queue.append({
@@ -551,6 +558,7 @@ func _pack_snapshot() -> PackedByteArray:
 		buf.put_float(float(zone.get("r", 24.0)))
 		buf.put_float(maxf(float(zone.get("until", 0.0)) - match_time, 0.0))
 	buf.put_u16(mini(team_xp, 65535))
+	buf.put_u8(mini(wave_index, 255))
 	return buf.data_array
 
 
@@ -694,6 +702,8 @@ func _unpack_snapshot(blob: PackedByteArray) -> void:
 	zones = next_zones
 	if buf.get_available_bytes() >= 2:
 		team_xp = int(buf.get_u16())
+	if buf.get_available_bytes() >= 1:
+		wave_index = int(buf.get_u8())
 
 
 @rpc("any_peer", "reliable")
@@ -714,6 +724,8 @@ func spawn_players(ids: Array) -> void:
 		var pos := points[i % maxi(points.size(), 1)] if points.size() else Vector2(200, 200)
 		var max_hp: float = pebble.max_hp if pebble else 5.0
 		var scrap: int = int(balance.starting_scrap) if balance else 0
+		if layout and layout.start_scrap >= 0:
+			scrap = layout.start_scrap
 		var weapon := TdNet.weapon_for(id)
 		players[id] = {
 			"pos": pos,
@@ -814,6 +826,38 @@ func ask_ability() -> void:
 		TdFight.try_cast(self, who)
 	else:
 		request_ability.rpc_id(1)
+
+
+func ask_next_wave() -> void:
+	if layout == null or not layout.wave_skip:
+		return
+	if not peer_connected(self):
+		return
+	if multiplayer.is_server():
+		_advance_wave()
+	else:
+		request_next_wave.rpc_id(1)
+
+
+func _advance_wave() -> void:
+	if _march == null:
+		_march = TdCatalog.wave_for(layout)
+	var count := _wave_total(_march)
+	wave_index = (wave_index + 1) % maxi(count, 1)
+	clear_field()
+	match_time = 0.0
+	phase = PHASE_COMBAT
+	_arm_wave()
+
+
+func _wave_total(march: TdWaveDef) -> int:
+	if march == null or march.entries.is_empty():
+		return 1
+	var top := 0
+	for entry in march.entries:
+		if entry:
+			top = maxi(top, int(entry.wave))
+	return top + 1
 
 
 func ask_priority(tower_id: int, priority: int) -> void:
@@ -925,6 +969,15 @@ func request_weapon(path_index: int) -> void:
 	if not multiplayer.is_server():
 		return
 	_accept_weapon(multiplayer.get_remote_sender_id(), path_index)
+
+
+@rpc("any_peer", "reliable")
+func request_next_wave() -> void:
+	if not multiplayer.is_server():
+		return
+	if layout == null or not layout.wave_skip:
+		return
+	_advance_wave()
 
 
 @rpc("any_peer", "reliable")

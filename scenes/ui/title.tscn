@@ -23,6 +23,7 @@ grow_vertical = 2
 color = Color(0.145098, 0.207843, 0.298039, 1)
 
 [node name="Stripe" type="ColorRect" parent="."]
+visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -33,12 +34,20 @@ color = Color(0.317647, 0.74902, 0.705882, 0.18)
 
 [node name="Portrait" type="TextureRect" parent="."]
 layout_mode = 0
-offset_left = 160.0
-offset_top = 210.0
-offset_right = 416.0
-offset_bottom = 466.0
+offset_left = 56.0
+offset_top = 430.0
+offset_right = 256.0
+offset_bottom = 630.0
 texture = ExtResource("3_port")
 stretch_mode = 5
+
+[node name="TitleCard" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 36.0
+offset_top = 40.0
+offset_right = 700.0
+offset_bottom = 300.0
+mouse_filter = 2
 
 [node name="TitleLabel" type="Label" parent="."]
 layout_mode = 0
@@ -62,63 +71,97 @@ theme_override_colors/font_color = Color(0.956863, 0.909804, 0.819608, 1)
 theme_override_colors/font_outline_color = Color(0.145098, 0.207843, 0.298039, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 26
-text = "THE ADORABLE INVADER"
+text = "TOWER DEFENSE"
 
 [node name="Blurb" type="Label" parent="."]
 layout_mode = 0
-offset_left = 148.0
-offset_top = 178.0
-offset_right = 740.0
-offset_bottom = 230.0
+offset_left = 48.0
+offset_top = 186.0
+offset_right = 700.0
+offset_bottom = 224.0
 theme_override_colors/font_color = Color(0.686275, 0.807843, 0.858824, 1)
 theme_override_font_sizes/font_size = 16
-text = "Co-op tower defense. Hold the lanes. Keep the core alive."
+text = "Online co-op for 2–4 players. Hold the lane. Keep the core alive."
 
 [node name="FrontPitch" type="Label" parent="."]
 layout_mode = 0
-offset_left = 148.0
-offset_top = 500.0
-offset_right = 720.0
-offset_bottom = 620.0
+offset_left = 48.0
+offset_top = 232.0
+offset_right = 700.0
+offset_bottom = 292.0
 theme_override_colors/font_color = Color(0.686275, 0.807843, 0.858824, 1)
 theme_override_font_sizes/font_size = 16
-text = "Host a lobby or join a friend.
-One shared core. Towers come next.
-WASD to move. Esc pauses everyone."
+text = "The host picks the map. Friends join with an IP and load the same one."
+
+[node name="FrontPanel" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 736.0
+offset_top = 28.0
+offset_right = 1240.0
+offset_bottom = 692.0
 
 [node name="Menu" type="VBoxContainer" parent="."]
 layout_mode = 0
-offset_left = 780.0
-offset_top = 230.0
-offset_right = 1140.0
-offset_bottom = 640.0
-theme_override_constants/separation = 12
+offset_left = 760.0
+offset_top = 48.0
+offset_right = 1216.0
+offset_bottom = 672.0
+theme_override_constants/separation = 8
 
-[node name="TowerDefense" type="Button" parent="Menu"]
-custom_minimum_size = Vector2(300, 72)
+[node name="MapLabel" type="Label" parent="Menu"]
 layout_mode = 2
-text = "TOWER DEFENSE"
+theme_override_colors/font_color = Color(0.952941, 0.780392, 0.368627, 1)
+theme_override_font_sizes/font_size = 14
+text = "MAP"
 
-[node name="TdHint" type="Label" parent="Menu"]
+[node name="MapFarm" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(420, 44)
+layout_mode = 2
+text = "FARM TEST"
+
+[node name="MapLane" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(420, 44)
+layout_mode = 2
+text = "ONE-LANE TEST"
+
+[node name="MapBlurb" type="Label" parent="Menu"]
+custom_minimum_size = Vector2(420, 52)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.686275, 0.807843, 0.858824, 1)
 theme_override_font_sizes/font_size = 13
-text = "2–4 PLAYERS  ·  ONLINE CO-OP"
+autowrap_mode = 3
+text = "Three dirt lanes meet at the core."
+
+[node name="Host" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(420, 64)
+layout_mode = 2
+text = "HOST"
+
+[node name="Join" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(420, 44)
+layout_mode = 2
+text = "JOIN"
+
+[node name="Address" type="LineEdit" parent="Menu"]
+custom_minimum_size = Vector2(420, 40)
+layout_mode = 2
+placeholder_text = "Host IP"
+text = "127.0.0.1"
+
+[node name="Settings" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(420, 44)
+layout_mode = 2
+text = "SETTINGS"
+
+[node name="Quit" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(420, 44)
+layout_mode = 2
+text = "QUIT"
 
 [node name="Legacy" type="Button" parent="Menu"]
 custom_minimum_size = Vector2(300, 48)
 layout_mode = 2
 text = "CLASSIC MODES"
-
-[node name="Settings" type="Button" parent="Menu"]
-custom_minimum_size = Vector2(300, 48)
-layout_mode = 2
-text = "SETTINGS"
-
-[node name="Quit" type="Button" parent="Menu"]
-custom_minimum_size = Vector2(300, 48)
-layout_mode = 2
-text = "QUIT"
 
 [node name="LegacyMenu" type="VBoxContainer" parent="."]
 visible = false
@@ -192,12 +235,28 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 24.0
-offset_top = -48.0
-offset_right = 900.0
-offset_bottom = -16.0
+offset_top = -36.0
+offset_right = 720.0
+offset_bottom = -8.0
 theme_override_colors/font_color = Color(0.686275, 0.807843, 0.858824, 1)
 theme_override_font_sizes/font_size = 14
-text = "WASD / arrows / stick to move  ·  Esc pause  ·  F1 debug  ·  Music: Dark Fantasy Studio"
+text = "N skips a wave on One-Lane Test  ·  Esc pauses a match"
+
+[node name="Credit" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -500.0
+offset_top = -26.0
+offset_right = -44.0
+offset_bottom = -4.0
+theme_override_colors/font_color = Color(0.686275, 0.807843, 0.858824, 1)
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 2
+text = "Music: Dark Fantasy Studio"
 
 [node name="SettingsLayer" type="Control" parent="."]
 layout_mode = 1
@@ -238,7 +297,7 @@ text = "RESET META"
 
 [node name="SettingsPanel" parent="SettingsLayer" instance=ExtResource("2_settings")]
 layout_mode = 0
-offset_left = 48.0
-offset_top = 470.0
+offset_left = 64.0
+offset_top = 168.0
 offset_right = 560.0
-offset_bottom = 700.0
+offset_bottom = 470.0

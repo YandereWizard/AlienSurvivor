@@ -18,6 +18,11 @@ var _solo: bool = false
 var _started: bool = false
 var _weapon: String = "zapper"
 var _weapon_buttons: Array[Button] = []
+var _map_name: Label
+var _map_caption: Label
+var _map_buttons: Array[Button] = []
+var _shot_when: String = ""
+var _shot_hold: float = 0.0
 
 
 func _ready() -> void:
@@ -52,8 +57,8 @@ func _build() -> void:
 	if ResourceLoader.exists("res://art/characters/pebble9/portrait.png"):
 		var portrait := TextureRect.new()
 		portrait.texture = load("res://art/characters/pebble9/portrait.png")
-		portrait.position = Vector2(120, 180)
-		portrait.size = Vector2(280, 280)
+		portrait.position = Vector2(64, 188)
+		portrait.size = Vector2(230, 230)
 		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		add_child(portrait)
@@ -62,7 +67,7 @@ func _build() -> void:
 	_add_label("Co-op lobby  ·  2–4 players  ·  %s" % TdNet.make_transport().display_name(), Vector2(146, 156), 620, 28, Color("AFCEDB"))
 	var panel := Panel.new()
 	panel.position = Vector2(720, 150)
-	panel.size = Vector2(500, 530)
+	panel.size = Vector2(500, 470)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.12, 0.16, 0.22, 0.92)
 	style.border_color = Color("51BFB4")
@@ -86,15 +91,16 @@ func _build() -> void:
 	add_child(_address)
 	_host_btn = _button("HOST", Vector2(744, 304), _on_host)
 	_join_btn = _button("JOIN", Vector2(744, 360), _on_join)
-	_count = _add_label("0 / 4 players", Vector2(744, 416), 452, 22, Color("F3C75E"), 28)
-	_roster = _add_label("Everyone plays Pebble-9. Same weapon is fine.", Vector2(744, 448), 452, 16, Color("AFCEDB"), 36)
+	_count = _add_label("0 / 4 players", Vector2(48, 556), 640, 20, Color("F3C75E"), 24)
+	_roster = _add_label("Everyone plays Pebble-9. Same weapon is fine.", Vector2(48, 582), 640, 16, Color("AFCEDB"), 78)
 	_roster.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_add_weapon_row()
-	_start = _button("START RUN", Vector2(744, 552), _on_start)
+	_start = _button("START RUN", Vector2(744, 484), _on_start)
 	_start.disabled = true
-	var back := _button("BACK", Vector2(744, 608), _on_back)
+	var back := _button("BACK", Vector2(744, 540), _on_back)
 	back.modulate = Color(0.85, 0.9, 0.95)
-	_add_label("Start alone to walk the test map. Co-op needs 2–4.", Vector2(120, 668), 580, 20, Color("AFCEDB"), 36)
+	_add_map_row()
+	_add_label("Everyone loads the host's map. Start alone to walk it.", Vector2(48, 668), 640, 16, Color("AFCEDB"), 22)
 
 
 func _add_label(text: String, pos: Vector2, width: float, font_size: int, color: Color, height: float = -1.0) -> Label:
@@ -126,14 +132,15 @@ func _button(text: String, pos: Vector2, cb: Callable) -> Button:
 func _parse_args() -> void:
 	var args := OS.get_cmdline_user_args()
 	var address := "127.0.0.1"
+	var do_host := false
+	var do_join := false
 	var i := 0
 	while i < args.size():
 		var arg := String(args[i])
 		if arg == "--td-host":
-			_on_host()
+			do_host = true
 		elif arg == "--td-join":
-			_address.text = address
-			_on_join()
+			do_join = true
 		elif arg == "--td-address" and i + 1 < args.size():
 			i += 1
 			address = String(args[i])
@@ -141,6 +148,8 @@ func _parse_args() -> void:
 		elif arg.begins_with("--td-address="):
 			address = arg.trim_prefix("--td-address=")
 			_address.text = address
+		elif arg.begins_with("--td-map="):
+			TdNet.apply_map(arg.trim_prefix("--td-map="))
 		elif arg == "--td-solo":
 			_solo = true
 		elif arg == "--td-autostart":
@@ -153,6 +162,8 @@ func _parse_args() -> void:
 			TdNet.shot_path = arg.trim_prefix("--td-shot=")
 		elif arg.begins_with("--td-shot-lobby="):
 			_shot_lobby = arg.trim_prefix("--td-shot-lobby=")
+		elif arg.begins_with("--td-shot-when="):
+			_shot_when = arg.trim_prefix("--td-shot-when=")
 		elif arg.begins_with("--td-report="):
 			TdNet.report_path = arg.trim_prefix("--td-report=")
 		elif arg == "--td-build":
@@ -163,15 +174,45 @@ func _parse_args() -> void:
 			TdNet.showcase_dir = arg.trim_prefix("--td-showcase=")
 		elif arg == "--td-upgrade-demo":
 			TdNet.upgrade_demo = true
+		elif arg == "--td-lane-demo":
+			TdNet.lane_demo = true
 		i += 1
+	_refresh_map_ui()
+	if do_host:
+		_on_host()
+	elif do_join:
+		_address.text = address
+		_on_join()
+	elif TdNet.queue_host:
+		TdNet.queue_host = false
+		_on_host()
+	elif TdNet.queue_join:
+		TdNet.queue_join = false
+		_address.text = TdNet.join_address
+		_on_join()
 
 
 func _process(delta: float) -> void:
 	if _shot_lobby != "" and not _shot_done:
 		_shot_t += delta
-		if _shot_t > 0.45:
-			_shot_done = true
-			_save_lobby()
+		var ready := _shot_t > 0.45
+		if _shot_when != "":
+			var named := _map_name != null and _map_name.text.findn(_shot_when) >= 0
+			var host_has_peer := multiplayer.has_multiplayer_peer() and multiplayer.is_server() and multiplayer.get_peers().size() >= 1
+			var client_in := multiplayer.has_multiplayer_peer() and not multiplayer.is_server()
+			ready = named and (host_has_peer or client_in)
+			if _shot_t > 8.0:
+				ready = true
+		if ready:
+			_shot_hold += delta
+			var hold := 1.5 if multiplayer.has_multiplayer_peer() and multiplayer.is_server() else 0.35
+			if _shot_when == "":
+				hold = 0.0
+			if _shot_hold >= hold:
+				_shot_done = true
+				_save_lobby()
+		else:
+			_shot_hold = 0.0
 	if _hosting and TdSession.peer_connected(self) and multiplayer.is_server() and not _started and (_solo or _auto_start):
 		var peers := multiplayer.get_peers().size()
 		if _solo or peers >= 1:
@@ -219,7 +260,7 @@ func _on_start() -> void:
 		return
 	_started = true
 	AudioMgr.play_ui()
-	TdNet.travel_to_match.rpc()
+	TdNet.travel_to_match.rpc(String(TdNet.map_id))
 
 
 func _on_back() -> void:
@@ -260,24 +301,29 @@ func _publish_roster() -> void:
 	lines.append("Pebble-9   ·   %s   ·   host" % _weapon_label(TdNet.weapon_for(multiplayer.get_unique_id())))
 	for peer in multiplayer.get_peers():
 		lines.append("Pebble-9   ·   %s" % _weapon_label(TdNet.weapon_for(int(peer))))
-	show_roster.rpc(lines)
+	show_roster.rpc(lines, String(TdNet.map_id))
 
 
 func _add_weapon_row() -> void:
 	var ids := ["zapper", "disintegrator", "probe"]
 	var labels := ["ZAPPER", "DISINTEGRATOR", "PROBE"]
+	var widths: Array[int] = [128, 196, 120]
+	var x := 744.0
 	for i in ids.size():
 		var button := Button.new()
 		button.text = labels[i]
-		button.position = Vector2(744 + i * 152, 492)
-		button.custom_minimum_size = Vector2(146, 44)
-		button.size = Vector2(146, 44)
+		button.position = Vector2(x, 424)
+		button.custom_minimum_size = Vector2(widths[i], 44)
+		button.size = Vector2(widths[i], 44)
 		UiStyle.polish_button(button)
+		button.custom_minimum_size = Vector2(widths[i], 44)
+		button.size = Vector2(widths[i], 44)
 		button.add_theme_font_size_override("font_size", 12)
 		button.set_meta("weapon_id", ids[i])
 		button.pressed.connect(_on_weapon.bind(ids[i]))
 		add_child(button)
 		_weapon_buttons.append(button)
+		x += float(widths[i]) + 6.0
 	_tint_weapons()
 
 
@@ -310,10 +356,7 @@ func _weapon_label(id: StringName) -> String:
 
 func _tint_weapons() -> void:
 	for button in _weapon_buttons:
-		if String(button.get_meta("weapon_id", "")) == _weapon:
-			button.modulate = Color("F3C75E")
-		else:
-			button.modulate = Color.WHITE
+		_paint_choice(button, String(button.get_meta("weapon_id", "")) == _weapon)
 
 
 @rpc("any_peer", "reliable")
@@ -327,9 +370,79 @@ func pick_weapon(id: String) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func show_roster(lines: PackedStringArray) -> void:
+func show_roster(lines: PackedStringArray, chosen_map: String = "") -> void:
+	if chosen_map != "":
+		TdNet.apply_map(chosen_map)
 	_roster.text = "\n".join(lines)
 	_count.text = "%d / %d players" % [lines.size(), TdNet.max_players()]
+	_refresh_map_ui()
+
+
+func _add_map_row() -> void:
+	_map_caption = _add_label("MAP", Vector2(48, 432), 640, 14, Color("AFCEDB"), 18)
+	_map_name = _add_label("Farm Test", Vector2(48, 452), 660, 28, Color("F3C75E"), 36)
+	var x := 48.0
+	for data in TdCatalog.maps():
+		var button := Button.new()
+		button.text = data.display_name.to_upper()
+		button.position = Vector2(x, 500)
+		button.custom_minimum_size = Vector2(300, 44)
+		button.size = Vector2(300, 44)
+		UiStyle.polish_button(button)
+		button.add_theme_font_size_override("font_size", 14)
+		button.set_meta("map_id", String(data.id))
+		var pick := String(data.id)
+		button.pressed.connect(_on_map.bind(pick))
+		add_child(button)
+		_map_buttons.append(button)
+		x += 312.0
+	_refresh_map_ui()
+
+
+func _on_map(id: String) -> void:
+	if _client_locked():
+		return
+	AudioMgr.play_ui()
+	TdNet.apply_map(id)
+	_refresh_map_ui()
+	if _hosting and multiplayer.is_server():
+		_publish_roster()
+
+
+func _paint_choice(button: Button, selected: bool) -> void:
+	button.modulate = Color.WHITE
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("F3C75E") if selected else Color("51BFB4")
+	box.border_color = Color("25354C")
+	box.set_border_width_all(3)
+	box.set_corner_radius_all(8)
+	box.content_margin_left = 8
+	box.content_margin_right = 8
+	button.add_theme_stylebox_override("normal", box)
+	button.add_theme_stylebox_override("hover", box)
+	button.add_theme_stylebox_override("pressed", box)
+	button.add_theme_stylebox_override("disabled", box)
+	button.add_theme_stylebox_override("focus", box)
+	button.add_theme_color_override("font_color", Color("25354C"))
+	button.add_theme_color_override("font_disabled_color", Color("25354C"))
+
+
+func _client_locked() -> bool:
+	return TdSession.peer_connected(self) and not multiplayer.is_server()
+
+
+func _refresh_map_ui() -> void:
+	var layout := TdCatalog.map()
+	var locked := _client_locked()
+	if _map_caption:
+		_map_caption.text = "HOST'S MAP" if locked else "MAP"
+	if _map_name and layout:
+		_map_name.text = layout.display_name
+	for button in _map_buttons:
+		var id := String(button.get_meta("map_id", ""))
+		var on := layout != null and id == String(layout.id)
+		button.disabled = locked
+		_paint_choice(button, on)
 
 
 func _local_ip() -> String:
