@@ -74,21 +74,63 @@ func _paint_grass(size: Vector2) -> void:
 			spr.position = Vector2(x, y)
 			spr.z_index = -40
 			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			spr.modulate = _grass_tint(x + tex.get_width() * 0.5, y + tex.get_height() * 0.5)
+			spr.modulate = Color(1.05, 1.07, 1.02)
 			add_child(spr)
 			y += tex.get_height()
 		x += tex.get_width()
-	var wash := GroundWash.new()
-	wash.world_size = size
+	# One smooth field, sampled per pixel. A per-tile tint left vertical steps.
+	var wash := Sprite2D.new()
+	var img := _grass_wash_image(size)
+	wash.texture = ImageTexture.create_from_image(img)
+	wash.centered = false
+	wash.scale = Vector2(size.x / float(img.get_width()), size.y / float(img.get_height()))
+	wash.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	wash.z_index = -39
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+	wash.material = mat
 	add_child(wash)
 
 
-func _grass_tint(x: float, y: float) -> Color:
-	var broad := sin(x * 0.0031 + 0.6) * 0.5 + sin(y * 0.0027 + 1.3) * 0.5
-	var cross := sin((x + y) * 0.0015 + 0.4)
-	var gain := clampf(1.0 + broad * 0.08 + cross * 0.045, 0.86, 1.12)
-	return Color(gain * 0.97, gain, gain * 0.9)
+## Low-frequency value noise, blurred by drawing it small and filtering linear.
+func _grass_wash_image(size: Vector2) -> Image:
+	var w := 320
+	var h := maxi(int(round(float(w) * size.y / maxf(size.x, 1.0))), 8)
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for py in h:
+		for px in w:
+			var wx := (float(px) + 0.5) / float(w) * size.x
+			var wy := (float(py) + 0.5) / float(h) * size.y
+			var rx := wx * 0.86 + wy * 0.50
+			var ry := wy * 0.86 - wx * 0.50
+			var n := _value_noise(rx, ry, 340.0) * 0.62 + _value_noise(rx + 90.0, ry - 40.0, 150.0) * 0.38
+			var t := smoothstep(0.30, 0.86, n)
+			var shade := lerpf(0.78, 1.0, t)
+			img.set_pixel(px, py, Color(shade * lerpf(0.97, 1.0, n), shade, shade * lerpf(0.92, 0.99, n)))
+	return img
+
+
+func _value_noise(x: float, y: float, cell: float) -> float:
+	var gx := x / cell
+	var gy := y / cell
+	var x0 := int(floor(gx))
+	var y0 := int(floor(gy))
+	var tx := gx - float(x0)
+	var ty := gy - float(y0)
+	tx = tx * tx * (3.0 - 2.0 * tx)
+	ty = ty * ty * (3.0 - 2.0 * ty)
+	var v00 := _hash2(x0, y0)
+	var v10 := _hash2(x0 + 1, y0)
+	var v01 := _hash2(x0, y0 + 1)
+	var v11 := _hash2(x0 + 1, y0 + 1)
+	return lerpf(lerpf(v00, v10, tx), lerpf(v01, v11, tx), ty)
+
+
+func _hash2(ix: int, iy: int) -> float:
+	var n := ix * 374761393 + iy * 668265263
+	n = (n ^ (n >> 13)) * 1274126177
+	n = n ^ (n >> 16)
+	return float(absi(n % 1000003)) / 1000003.0
 
 
 func _paint_lane(curve: Curve2D, index: int) -> void:
@@ -235,33 +277,3 @@ func _paint_decor(layout: TdMapDef) -> void:
 		spr.z_index = -16
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		add_child(spr)
-
-
-class GroundWash extends Node2D:
-	var world_size := Vector2(1280, 720)
-
-
-	func _draw() -> void:
-		var size := world_size
-		var patches: Array = [
-			[Vector2(size.x * 0.16, size.y * 0.74), Vector2(240, 150), Color(0.72, 0.82, 0.38)],
-			[Vector2(size.x * 0.70, size.y * 0.20), Vector2(280, 170), Color(0.34, 0.46, 0.18)],
-			[Vector2(size.x * 0.46, size.y * 0.52), Vector2(320, 140), Color(0.55, 0.64, 0.28)],
-			[Vector2(size.x * 0.86, size.y * 0.68), Vector2(200, 130), Color(0.40, 0.52, 0.20)],
-			[Vector2(size.x * 0.28, size.y * 0.24), Vector2(220, 160), Color(0.48, 0.58, 0.22)],
-		]
-		for patch in patches:
-			_blob(patch[0], patch[1], patch[2])
-
-
-	func _blob(center: Vector2, radii: Vector2, tint: Color) -> void:
-		# Many faint rings. Each ring's own alpha stays tiny so the edge
-		# does not draw a contour, and the center darkens by stacking.
-		var rings := 42
-		for i in rings:
-			var t := float(i) / float(rings - 1)
-			var scale := radii * lerpf(1.0, 0.1, t)
-			var alpha := lerpf(0.004, 0.016, t * t)
-			draw_set_transform(center, 0.0, scale)
-			draw_circle(Vector2.ZERO, 1.0, Color(tint.r, tint.g, tint.b, alpha))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
