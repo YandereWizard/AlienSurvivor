@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="TdMapDef" load_steps=20 format=3]
+[gd_resource type="Resource" script_class="TdMapDef" load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://td/data/td_map_def.gd" id="1_map"]
 [ext_resource type="Script" path="res://td/data/td_point_list.gd" id="2_pts"]
@@ -43,43 +43,30 @@ points = PackedVector2Array(946, 473, 1050, 473, 1050, 537, 946, 537)
 [sub_resource type="Resource" id="prop_barn"]
 script = ExtResource("3_prop")
 texture_path = "res://art/world/barn.png"
-position = Vector2(72, 46)
-sprite_scale = 0.11
-blocked = PackedVector2Array(36, 20, 110, 20, 110, 88, 36, 88)
-
-[sub_resource type="Resource" id="prop_fence"]
-script = ExtResource("3_prop")
-texture_path = "res://art/world/fence.png"
-position = Vector2(214, 30)
-sprite_scale = 0.52
+position = Vector2(585, 95)
+sprite_scale = 0.2
+blocked = PackedVector2Array(520, 70, 650, 70, 650, 168, 520, 168)
 
 [sub_resource type="Resource" id="prop_hay"]
 script = ExtResource("3_prop")
 texture_path = "res://art/world/hay_bale_0.png"
-position = Vector2(310, 662)
-sprite_scale = 0.48
-blocked = PackedVector2Array(270, 630, 352, 630, 352, 700, 270, 700)
+position = Vector2(160, 640)
+sprite_scale = 0.72
+blocked = PackedVector2Array(110, 600, 220, 600, 220, 700, 110, 700)
 
 [sub_resource type="Resource" id="prop_tree"]
 script = ExtResource("3_prop")
 texture_path = "res://art/world/tree_0.png"
-position = Vector2(620, 658)
-sprite_scale = 0.26
-blocked = PackedVector2Array(596, 690, 646, 690, 646, 712, 596, 712)
-
-[sub_resource type="Resource" id="prop_scare"]
-script = ExtResource("3_prop")
-texture_path = "res://art/world/scarecrow.png"
-position = Vector2(980, 656)
-sprite_scale = 0.36
-blocked = PackedVector2Array(954, 620, 1008, 620, 1008, 700, 954, 700)
+position = Vector2(800, 630)
+sprite_scale = 0.42
+blocked = PackedVector2Array(770, 680, 830, 680, 830, 712, 770, 712)
 
 [sub_resource type="Resource" id="prop_silo"]
 script = ExtResource("3_prop")
 texture_path = "res://art/world/silo.png"
-position = Vector2(1164, 630)
-sprite_scale = 0.2
-blocked = PackedVector2Array(1140, 580, 1190, 580, 1190, 680, 1140, 680)
+position = Vector2(1160, 130)
+sprite_scale = 0.36
+blocked = PackedVector2Array(1118, 50, 1204, 50, 1204, 220, 1118, 220)
 
 [sub_resource type="Resource" id="prop_core"]
 script = ExtResource("3_prop")
@@ -95,13 +82,13 @@ display_name = "One-Lane Test"
 blurb = "One lane from the west edge to the core. Starts with test gold and scrap. Press N to skip the wave."
 world_size = Vector2(1280, 720)
 core_position = Vector2(1216, 360)
-spawn_points = PackedVector2Array(48, 230, 1120, 168, 430, 668, 860, 668)
+spawn_points = PackedVector2Array(360, 640, 300, 160, 860, 140, 1120, 660)
 paths = Array[TdPointList]([SubResource("lane0")])
 build_areas = Array[TdPointList]([SubResource("pad_n0"), SubResource("pad_s0"), SubResource("pad_n1"), SubResource("pad_s1"), SubResource("pad_n2"), SubResource("pad_s2"), SubResource("pad_n3"), SubResource("pad_s3")])
-props = Array[TdPropDef]([SubResource("prop_barn"), SubResource("prop_fence"), SubResource("prop_hay"), SubResource("prop_tree"), SubResource("prop_scare"), SubResource("prop_silo"), SubResource("prop_core")])
+props = Array[TdPropDef]([SubResource("prop_barn"), SubResource("prop_hay"), SubResource("prop_tree"), SubResource("prop_silo"), SubResource("prop_core")])
 wave_path = "res://td/data/waves/one_lane_march.tres"
 start_gold = 9000
 start_scrap = 1200
 wave_skip = true
 pads_must_reach = true
-decor = PackedVector2Array(40, 160, 360, 150, 560, 150, 820, 140, 140, 600, 500, 600, 1100, 180)
+decor = PackedVector2Array(40, 500, 480, 180, 700, 160, 1080, 480)

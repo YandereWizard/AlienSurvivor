@@ -133,12 +133,24 @@ static func layout_curves(layout: TdMapDef) -> Array[Curve2D]:
 	if layout == null:
 		return out
 	for path in layout.paths:
-		var curve := Curve2D.new()
-		if path:
-			for point in path.points:
-				curve.add_point(point)
-		out.append(curve)
+		var points := path.points if path else PackedVector2Array()
+		out.append(smooth_curve(points))
 	return out
+
+
+## Catmull-Rom through the map's control points. The battlefield draws this
+## curve and the session walks it, so host and client share one path.
+static func smooth_curve(points: PackedVector2Array) -> Curve2D:
+	var curve := Curve2D.new()
+	curve.bake_interval = 2.0
+	var n := points.size()
+	for i in n:
+		var prev: Vector2 = points[i] if i == 0 else points[i - 1]
+		var next: Vector2 = points[i] if i == n - 1 else points[i + 1]
+		var out_h := (next - prev) / 6.0
+		var in_h := (prev - next) / 6.0
+		curve.add_point(points[i], in_h, out_h)
+	return curve
 
 
 static func shortest_tower_range() -> float:

@@ -109,6 +109,7 @@ func _spawn_core(layout: TdMapDef) -> void:
 
 func _build_hud() -> void:
 	var hud := $HUD as CanvasLayer
+	_add_letterbox(hud)
 	_core_label = _label(hud, Vector2(16, 12), 420, "CORE")
 	_core_label.add_theme_font_size_override("font_size", 22)
 	_core_label.add_theme_color_override("font_color", Color("F3C75E"))
@@ -175,6 +176,32 @@ func _build_hud() -> void:
 		TdNet.leave_to_title()
 	)
 	_defeat_layer.add_child(defeat_leave)
+
+
+## The camera letterboxes the map. These panels are that same navy, kept
+## above the grass so the HUD text does not sit on the field.
+func _add_letterbox(hud: CanvasLayer) -> void:
+	var screen := get_viewport().get_visible_rect().size
+	if screen.x < 32.0:
+		screen = Vector2(1280, 720)
+	var world := Vector2(1280, 720)
+	var layout := TdCatalog.map()
+	if layout:
+		world = layout.world_size
+	var avail_x := maxf(screen.x - TdShop.PANEL_W, 320.0)
+	var zoom_v := minf(avail_x / world.x, screen.y / world.y)
+	var bar_h := ceilf(maxf((screen.y - world.y * zoom_v) * 0.5, 0.0))
+	_hud_bar(hud, 0.0, bar_h, screen.x)
+	_hud_bar(hud, screen.y - bar_h, bar_h, screen.x)
+
+
+func _hud_bar(hud: Node, y: float, height: float, width: float) -> void:
+	var bar := ColorRect.new()
+	bar.color = Color("25354C")
+	bar.position = Vector2(0.0, y)
+	bar.size = Vector2(width, height)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(bar)
 
 
 func _label(parent: Node, pos: Vector2, width: float, text: String) -> Label:
