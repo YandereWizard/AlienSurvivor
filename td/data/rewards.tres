@@ -12,7 +12,7 @@ scope = &"team"
 stat = &"attack_speed"
 mode = &"mul"
 amount = 1.15
-icon_path = "res://art/td/towers/machine_gun_base.png"
+icon_path = "res://art/ui/reward_icons/quick_calcs.png"
 accent = Color(0.317647, 0.74902, 0.705882, 1)
 
 [sub_resource type="Resource" id="team_core"]
@@ -24,7 +24,7 @@ scope = &"team"
 stat = &"core_hp"
 mode = &"mul"
 amount = 1.25
-icon_path = "res://art/ui/heart.png"
+icon_path = "res://art/ui/reward_icons/core_plating.png"
 accent = Color(0.937255, 0.462745, 0.368627, 1)
 
 [sub_resource type="Resource" id="team_gold"]
@@ -36,7 +36,7 @@ scope = &"team"
 stat = &"next_gold"
 mode = &"add"
 amount = 400.0
-icon_path = "res://art/td/towers/cannon_base.png"
+icon_path = "res://art/ui/reward_icons/supply_drop.png"
 accent = Color(0.952941, 0.780392, 0.368627, 1)
 
 [sub_resource type="Resource" id="team_xp"]
@@ -48,7 +48,7 @@ scope = &"team"
 stat = &"tower_xp"
 mode = &"mul"
 amount = 1.25
-icon_path = "res://art/ui/upgrade_icons/probe_mark.png"
+icon_path = "res://art/ui/reward_icons/field_notes.png"
 accent = Color(0.533333, 0.47451, 0.768627, 1)
 
 [sub_resource type="Resource" id="team_range"]
@@ -60,7 +60,7 @@ scope = &"team"
 stat = &"tower_range"
 mode = &"mul"
 amount = 1.12
-icon_path = "res://art/td/towers/frost_base.png"
+icon_path = "res://art/ui/reward_icons/wide_lenses.png"
 accent = Color(0.686275, 0.807843, 0.858824, 1)
 
 [sub_resource type="Resource" id="self_speed"]
@@ -72,7 +72,7 @@ scope = &"self"
 stat = &"move_speed"
 mode = &"mul"
 amount = 1.15
-icon_path = "res://art/characters/pebble9/face_cute.png"
+icon_path = "res://art/ui/reward_icons/swift_boots.png"
 accent = Color(0.317647, 0.74902, 0.705882, 1)
 
 [sub_resource type="Resource" id="self_lightning"]
@@ -84,7 +84,7 @@ scope = &"self"
 stat = &"lightning"
 mode = &"mul"
 amount = 1.25
-icon_path = "res://art/ui/upgrade_icons/zapper.png"
+icon_path = "res://art/ui/reward_icons/charged_coils.png"
 accent = Color(0.686275, 0.807843, 0.858824, 1)
 
 [sub_resource type="Resource" id="self_weapon"]
@@ -96,7 +96,7 @@ scope = &"self"
 stat = &"weapon_damage"
 mode = &"mul"
 amount = 1.2
-icon_path = "res://art/ui/upgrade_icons/zapper_damage.png"
+icon_path = "res://art/ui/reward_icons/hot_barrel.png"
 accent = Color(0.937255, 0.462745, 0.368627, 1)
 
 [sub_resource type="Resource" id="self_cd"]
@@ -108,7 +108,7 @@ scope = &"self"
 stat = &"ability_cd"
 mode = &"mul"
 amount = 0.8
-icon_path = "res://art/ui/upgrade_icons/zapper_stun.png"
+icon_path = "res://art/ui/reward_icons/coolant_loop.png"
 accent = Color(0.533333, 0.47451, 0.768627, 1)
 
 [sub_resource type="Resource" id="self_hp"]
@@ -120,7 +120,7 @@ scope = &"self"
 stat = &"max_hp"
 mode = &"add"
 amount = 2.0
-icon_path = "res://art/ui/heart.png"
+icon_path = "res://art/ui/reward_icons/thick_suit.png"
 accent = Color(0.952941, 0.780392, 0.368627, 1)
 
 [resource]

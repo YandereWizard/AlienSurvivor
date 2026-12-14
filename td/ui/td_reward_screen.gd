@@ -3,15 +3,16 @@ extends CanvasLayer
 ## Map-clear rewards. Team cards are a live vote. Personal cards are private.
 ## Keyboard 1/2/3 and the D-pad / A button both work. The host owns the result.
 
-const CARD_W := 348.0
-const CARD_H := 376.0
+const CARD_W := 332.0
+const CARD_H := 284.0
+const ROW_Y := 176.0
 
 var session: TdSession
 
 var _title: Label
 var _sub: Label
 var _timer: Label
-var _status: Label
+var _status: HBoxContainer
 var _hint: Label
 var _row: HBoxContainer
 var _continue: Button
@@ -63,47 +64,43 @@ func _signature() -> String:
 
 
 func _build_chrome() -> void:
+	# One navy veil over the whole frame. A second solid bar reads as a stripe.
 	var dim := ColorRect.new()
-	dim.color = Color(0.145, 0.208, 0.298, 0.92)
+	var veil := Color("25354C")
+	veil.a = 0.88
+	dim.color = veil
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(dim)
-	# Solid navy behind the header and the footer so the type never sits on grass.
-	var top := ColorRect.new()
-	top.color = Color("25354C")
-	top.position = Vector2.ZERO
-	top.size = Vector2(1280, 122)
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(top)
-	var bottom := ColorRect.new()
-	bottom.color = Color("25354C")
-	bottom.position = Vector2(0, 504)
-	bottom.size = Vector2(1280, 216)
-	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bottom)
 
-	var kicker := _label(Vector2(36, 26), Vector2(240, 36), "STAGE CLEAR", 16, Color("AFCEDB"))
+	var kicker := _label(Vector2(36, 28), Vector2(240, 36), "STAGE CLEAR", 16, Color("AFCEDB"))
 	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_title = _label(Vector2(240, 18), Vector2(800, 44), "TEAM REWARD", 32, Color("F3C75E"))
-	_timer = _label(Vector2(1000, 26), Vector2(244, 36), "TIME  20s", 22, Color("F3C75E"))
+	_title = _label(Vector2(240, 22), Vector2(800, 44), "TEAM REWARD", 32, Color("F3C75E"))
+	_timer = _label(Vector2(1000, 28), Vector2(244, 36), "TIME  20s", 22, Color("F3C75E"))
 	_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_sub = _label(Vector2(80, 68), Vector2(1120, 52), "", 16, Color("F4E8D1"))
+	_sub = _label(Vector2(80, 72), Vector2(1120, 44), "", 16, Color("F4E8D1"))
 	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	_row = HBoxContainer.new()
-	_row.position = Vector2(0, 124)
+	_row.position = Vector2(0, ROW_Y)
 	_row.size = Vector2(1280, CARD_H)
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_row.add_theme_constant_override("separation", 22)
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_row)
 
-	_status = _label(Vector2(80, 512), Vector2(1120, 32), "", 18, Color("F4E8D1"))
-	_hint = _label(Vector2(80, 546), Vector2(1120, 28), "", 15, Color("AFCEDB"))
+	_status = HBoxContainer.new()
+	_status.position = Vector2(40, 508)
+	_status.size = Vector2(1200, 32)
+	_status.alignment = BoxContainer.ALIGNMENT_CENTER
+	_status.add_theme_constant_override("separation", 0)
+	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_status)
+	_hint = _label(Vector2(80, 548), Vector2(1120, 28), "", 15, Color("AFCEDB"))
 
 	_continue = Button.new()
 	_continue.text = "CONTINUE"
-	_continue.position = Vector2(470, 588)
+	_continue.position = Vector2(470, 596)
 	_continue.custom_minimum_size = Vector2(340, 52)
 	_continue.visible = false
 	_continue.focus_mode = Control.FOCUS_ALL
@@ -181,11 +178,11 @@ func _make_card(id: String, index: int) -> Button:
 
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 16
-	box.offset_top = 12
-	box.offset_right = -16
-	box.offset_bottom = -12
-	box.add_theme_constant_override("separation", 6)
+	box.offset_left = 14
+	box.offset_top = 10
+	box.offset_right = -14
+	box.offset_bottom = -8
+	box.add_theme_constant_override("separation", 4)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(box)
 
@@ -203,17 +200,17 @@ func _make_card(id: String, index: int) -> Button:
 	box.add_child(tag)
 
 	var badge := Control.new()
-	badge.custom_minimum_size = Vector2(CARD_W - 32, 118)
+	badge.custom_minimum_size = Vector2(CARD_W - 28, 76)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var plate := ColorRect.new()
-	plate.color = Color(accent.r, accent.g, accent.b, 0.22)
-	plate.position = Vector2((CARD_W - 32 - 112) * 0.5, 3)
-	plate.size = Vector2(112, 112)
+	plate.color = Color(accent.r, accent.g, accent.b, 0.34)
+	plate.position = Vector2((CARD_W - 28 - 72) * 0.5, 2)
+	plate.size = Vector2(72, 72)
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_child(plate)
 	var icon := TextureRect.new()
-	icon.position = plate.position + Vector2(8, 8)
-	icon.size = Vector2(96, 96)
+	icon.position = plate.position + Vector2(4, 4)
+	icon.size = Vector2(64, 64)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -226,7 +223,7 @@ func _make_card(id: String, index: int) -> Button:
 	var title := Label.new()
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.custom_minimum_size = Vector2(CARD_W - 32, 48)
+	title.custom_minimum_size = Vector2(CARD_W - 28, 28)
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", Color("F4E8D1"))
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -237,30 +234,29 @@ func _make_card(id: String, index: int) -> Button:
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size = Vector2(CARD_W - 32, 72)
-	body.add_theme_font_size_override("font_size", 16)
+	body.custom_minimum_size = Vector2(CARD_W - 28, 44)
+	body.add_theme_font_size_override("font_size", 15)
 	body.add_theme_color_override("font_color", Color("AFCEDB"))
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.text = data.blurb if data else ""
 	box.add_child(body)
 
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(spacer)
+	var preview := Label.new()
+	preview.name = "Preview"
+	preview.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	preview.custom_minimum_size = Vector2(CARD_W - 28, 22)
+	preview.add_theme_font_size_override("font_size", 15)
+	preview.add_theme_color_override("font_color", Color("F3C75E"))
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview.text = _preview(data)
+	box.add_child(preview)
 
-	var votes := RichTextLabel.new()
-	votes.name = "VoteLine"
-	votes.bbcode_enabled = true
-	votes.scroll_active = false
-	votes.fit_content = true
-	votes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	votes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	votes.custom_minimum_size = Vector2(CARD_W - 32, 36)
-	votes.add_theme_font_size_override("normal_font_size", 18)
-	votes.add_theme_color_override("default_color", Color("F4E8D1"))
+	var votes := HBoxContainer.new()
+	votes.name = "VoteRow"
+	votes.alignment = BoxContainer.ALIGNMENT_CENTER
+	votes.add_theme_constant_override("separation", 14)
+	votes.custom_minimum_size = Vector2(CARD_W - 28, 26)
 	votes.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	votes.text = " "
 	box.add_child(votes)
 
 	if index >= 0:
@@ -281,55 +277,46 @@ func _refresh_copy() -> void:
 			_title.text = "TEAM REWARD"
 			_sub.text = "Vote for one. Everyone shares the winner. A tie follows the host's vote, then the left card."
 			_hint.text = "1   2   3      or      D-pad / arrows, then A or Enter"
-			_status.text = _waiting(session.reward_votes, "voted")
+			_set_waiting(session.reward_votes, "voted")
 		TdSession.REWARD_SELF:
 			_title.text = "YOUR REWARD"
 			_sub.text = "Team took %s. This one is only yours. A timeout takes the left card." % winner
 			_hint.text = "1   2   3      or      D-pad / arrows, then A or Enter"
-			_status.text = _waiting(session.reward_picks, "chosen")
+			_set_waiting(session.reward_picks, "chosen")
 		_:
 			_title.text = "REWARDS LOCKED"
 			_sub.text = "These last the rest of the run. Continue restarts the map so you can see them."
 			_hint.text = "Enter, Space, or A continues"
-			_status.text = _locked_line()
+			_set_status_plain(_locked_line())
 
 
 func _refresh_votes() -> void:
-	if session.reward_step != TdSession.REWARD_TEAM:
-		for card in _cards:
-			var line := card.find_child("VoteLine", true, false) as RichTextLabel
-			if line:
-				line.text = " "
-		return
 	var me := _me()
+	var show := session.reward_step == TdSession.REWARD_TEAM
 	for card in _cards:
-		var index := int(card.get_meta("index", -1))
-		var line := card.find_child("VoteLine", true, false) as RichTextLabel
-		if line == null:
+		var row := card.find_child("VoteRow", true, false) as HBoxContainer
+		if row == null:
 			continue
+		_clear_box(row)
+		var index := int(card.get_meta("index", -1))
 		var mine := false
-		var bits: PackedStringArray = []
-		var ids: Array = session.reward_votes.keys()
-		ids.sort_custom(func(a: Variant, b: Variant) -> bool:
-			return _slot(int(a)) < _slot(int(b))
-		)
-		for id in ids:
-			if int(session.reward_votes[id]) != index:
-				continue
-			var slot := _slot(int(id))
-			var col: Color = TdSession.SLOT_COLORS[slot % TdSession.SLOT_COLORS.size()]
-			var who := "P%d" % (slot + 1)
-			if int(id) == me:
-				mine = true
-				who = "YOU"
-			bits.append("[color=#%s]%s[/color]" % [col.to_html(false), who])
-		line.text = "  ".join(bits) if not bits.is_empty() else " "
+		if show:
+			var ids: Array = session.reward_votes.keys()
+			ids.sort_custom(func(a: Variant, b: Variant) -> bool:
+				return _slot(int(a)) < _slot(int(b))
+			)
+			for id in ids:
+				if int(session.reward_votes[id]) != index:
+					continue
+				if int(id) == me:
+					mine = true
+				_add_voter(row, int(id))
 		var accent: Color = card.get_meta("accent", Color("51BFB4"))
 		_paint(card, accent, card.has_focus(), mine)
 
 
-func _waiting(done: Dictionary, word: String) -> String:
-	var pending: PackedStringArray = []
+func _set_waiting(done: Dictionary, word: String) -> void:
+	var pending: Array[int] = []
 	var ids: Array = session.players.keys()
 	ids.sort_custom(func(a: Variant, b: Variant) -> bool:
 		return _slot(int(a)) < _slot(int(b))
@@ -337,31 +324,166 @@ func _waiting(done: Dictionary, word: String) -> String:
 	for id in ids:
 		if done.has(id):
 			continue
-		if int(id) == _me():
-			pending.append("you")
-		else:
-			pending.append("P%d" % (_slot(int(id)) + 1))
+		pending.append(int(id))
+	_clear_box(_status)
 	if pending.is_empty():
-		return "Everyone has %s." % word
-	if pending.size() == 1:
-		return "Waiting on %s." % pending[0]
-	var last := String(pending[pending.size() - 1])
-	var head := ", ".join(pending.slice(0, pending.size() - 1))
-	return "Waiting on %s and %s." % [head, last]
+		_add_status("Everyone has %s." % word, Color("F4E8D1"))
+		return
+	_add_status("Waiting on ", Color("F4E8D1"))
+	for i in pending.size():
+		if i > 0:
+			var conj := " and " if i == pending.size() - 1 else ", "
+			_add_status(conj, Color("F4E8D1"))
+		var peer := pending[i]
+		_add_status(_who(peer, true), _slot_color(peer))
+	_add_status(".", Color("F4E8D1"))
+
+
+func _set_status_plain(text: String) -> void:
+	_clear_box(_status)
+	_add_status(text, Color("F4E8D1"))
 
 
 func _locked_line() -> String:
 	var waiting: PackedStringArray = []
-	for id in session.players.keys():
+	var ids: Array = session.players.keys()
+	ids.sort_custom(func(a: Variant, b: Variant) -> bool:
+		return _slot(int(a)) < _slot(int(b))
+	)
+	for id in ids:
 		if int(id) == _me():
 			continue
+		var name := _who(int(id), false)
 		if session.reward_picks.has(id):
-			waiting.append("P%d locked a reward" % (_slot(int(id)) + 1))
+			waiting.append("%s locked a reward" % name)
 		else:
-			waiting.append("P%d has not picked" % (_slot(int(id)) + 1))
+			waiting.append("%s has not picked" % name)
 	if waiting.is_empty():
 		return "Ready when you are."
 	return "  ·  ".join(waiting)
+
+
+func _add_voter(row: HBoxContainer, peer: int) -> void:
+	var col := _slot_color(peer)
+	var chip := HBoxContainer.new()
+	chip.add_theme_constant_override("separation", 6)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pip := Panel.new()
+	pip.custom_minimum_size = Vector2(12, 12)
+	pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var dot := StyleBoxFlat.new()
+	dot.bg_color = col
+	dot.set_corner_radius_all(6)
+	pip.add_theme_stylebox_override("panel", dot)
+	chip.add_child(pip)
+	var lab := Label.new()
+	lab.text = _who(peer, false)
+	lab.add_theme_font_size_override("font_size", 16)
+	lab.add_theme_color_override("font_color", col)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(lab)
+	row.add_child(chip)
+
+
+func _add_status(text: String, color: Color) -> void:
+	var lab := Label.new()
+	lab.text = text
+	lab.add_theme_font_size_override("font_size", 18)
+	lab.add_theme_color_override("font_color", color)
+	lab.add_theme_color_override("font_outline_color", Color("1A2740"))
+	lab.add_theme_constant_override("outline_size", 4)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status.add_child(lab)
+
+
+func _clear_box(node: Node) -> void:
+	if node == null:
+		return
+	for child in node.get_children():
+		node.remove_child(child)
+		child.free()
+
+
+## The local player is "you". The server is "Host". Everyone else keeps
+## the P2 / P3 tag drawn above their pawn, in that same slot color.
+func _who(peer: int, sentence: bool) -> String:
+	if peer == _me():
+		return "you" if sentence else "You"
+	if peer == 1:
+		return "Host"
+	return "P%d" % (_slot(peer) + 1)
+
+
+func _slot_color(peer: int) -> Color:
+	var slot := _slot(peer)
+	return TdSession.SLOT_COLORS[slot % TdSession.SLOT_COLORS.size()]
+
+
+func _preview(data: TdRewardDef) -> String:
+	if data == null or session == null or session.run == null:
+		return ""
+	var me := _me()
+	var gun := TdCatalog.tower(&"machine_gun")
+	var pebble := TdCatalog.character(&"pebble")
+	var range_base := gun.range_px if gun else 260.0
+	var rate_base := gun.fire_rate if gun else 5.0
+	var speed_base := pebble.speed if pebble else 168.0
+	var hp_base := pebble.max_hp if pebble else 5.0
+	match String(data.stat):
+		"tower_range":
+			var now := range_base * session.run.team_mul(&"tower_range")
+			return "Range  %s  ->  %s" % [_whole(now), _whole(_next_value(now, data))]
+		"attack_speed":
+			var now := rate_base * session.run.team_mul(&"attack_speed")
+			return "Fire rate  %s  ->  %s" % [_tenth(now), _tenth(_next_value(now, data))]
+		"core_hp":
+			var base := session.balance.core_max_hp if session.balance else 100.0
+			var now := base * session.run.team_mul(&"core_hp")
+			return "Core  %s  ->  %s" % [_whole(now), _whole(_next_value(now, data))]
+		"next_gold":
+			var base_gold := session.balance.starting_gold if session.balance else 450
+			if session.layout and session.layout.start_gold >= 0:
+				base_gold = session.layout.start_gold
+			var now := float(base_gold) + session.run.team_add(&"next_gold")
+			return "Start gold  %s  ->  %s" % [_whole(now), _whole(_next_value(now, data))]
+		"tower_xp":
+			var now := session.run.team_mul(&"tower_xp")
+			return "XP  x%s  ->  x%s" % [_hundredth(now), _hundredth(_next_value(now, data))]
+		"move_speed":
+			var now := speed_base * session.run.self_mul(me, &"move_speed")
+			return "Speed  %s  ->  %s" % [_whole(now), _whole(_next_value(now, data))]
+		"lightning":
+			var now := session.run.self_mul(me, &"lightning")
+			return "Lightning  x%s  ->  x%s" % [_hundredth(now), _hundredth(_next_value(now, data))]
+		"weapon_damage":
+			var now := session.run.self_mul(me, &"weapon_damage")
+			return "Damage  x%s  ->  x%s" % [_hundredth(now), _hundredth(_next_value(now, data))]
+		"ability_cd":
+			var now := 30.0 * session.run.self_mul(me, &"ability_cd")
+			return "Cooldown  %ss  ->  %ss" % [_whole(now), _whole(_next_value(now, data))]
+		"max_hp":
+			var now := hp_base + session.run.self_add(me, &"max_hp")
+			return "Health  %s  ->  %s" % [_whole(now), _whole(_next_value(now, data))]
+	return ""
+
+
+func _next_value(now: float, data: TdRewardDef) -> float:
+	if data.mode == &"add":
+		return now + data.amount
+	return now * data.amount
+
+
+func _whole(value: float) -> String:
+	return str(int(round(value)))
+
+
+func _tenth(value: float) -> String:
+	return "%.1f" % value
+
+
+func _hundredth(value: float) -> String:
+	return "%.2f" % value
 
 
 func _offer_ids() -> PackedStringArray:
