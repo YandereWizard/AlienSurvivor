@@ -16,6 +16,11 @@ const FX_SURGE := 10
 const FX_LANCE := 11
 const FX_HEAL := 12
 const FX_GOLD := 13
+const FX_POP := 14
+const FX_HIT_ZAP := 15
+const FX_HIT_BOLT := 16
+const FX_HIT_LANCE := 17
+const FX_HIT_GOLD := 18
 const FX_CAP := 32
 
 
@@ -209,7 +214,7 @@ static func _impact(session: TdSession, shot: Dictionary, dest: Vector2) -> void
 		var already: Array = payload.get("hit", [])
 		if eid >= 0 and not (eid in already):
 			_hurt(session, eid, float(payload["dmg"]), owner, tower_id, flags)
-		_puff(session, FX_BLAST, dest, 1.1)
+		_puff(session, hit_kind(int(shot.get("kind", FX_BOLT))), dest, 1.0)
 	elif op == "splash":
 		var radius := float(payload["radius"])
 		var dmg := float(payload["dmg"])
@@ -250,6 +255,7 @@ static func _graze(session: TdSession, shot: Dictionary, pos: Vector2) -> bool:
 			continue
 		hit.append(eid)
 		payload["hit"] = hit
+		_puff(session, hit_kind(int(shot.get("kind", FX_BOLT))), pos, 0.75)
 		var flags := {
 			"from_tower": bool(payload.get("from_tower", false)),
 			"crack": bool(payload.get("crack", false)),
@@ -419,6 +425,20 @@ static func _score(priority: int, st: Dictionary, dist: float) -> float:
 	return float(st["progress"])
 
 
+static func hit_kind(shot_kind: int) -> int:
+	match shot_kind:
+		FX_ZAP:
+			return FX_HIT_ZAP
+		FX_LANCE:
+			return FX_HIT_LANCE
+		FX_GOLD:
+			return FX_HIT_GOLD
+		FX_SHELL:
+			return FX_BLAST
+		_:
+			return FX_HIT_BOLT
+
+
 static func _better(priority: int, score: float, best: float) -> bool:
 	if priority == TdRules.PRIORITY_CLOSEST or priority == TdRules.PRIORITY_LAST:
 		return score < best
@@ -494,5 +514,10 @@ static func _rebuild_fx(session: TdSession, delta: float) -> void:
 			live.append(puff)
 	session.impacts = kept
 	while live.size() > FX_CAP:
-		live.pop_front()
+		var drop := 0
+		for i in live.size():
+			if int(live[i].get("kind", 0)) != FX_POP:
+				drop = i
+				break
+		live.remove_at(drop)
 	session.fx = live

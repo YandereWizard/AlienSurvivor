@@ -280,6 +280,7 @@ func _tower_at(at: Vector2) -> int:
 func _cycle_target() -> void:
 	if not session.towers.has(selected):
 		return
+	AudioMgr.play_ui()
 	var current := int(session.towers[selected]["priority"])
 	session.ask_priority(selected, (current + 1) % TdRules.PRIORITY_NAMES.size())
 
@@ -306,6 +307,7 @@ func _pips(have: int) -> String:
 
 
 func _sell() -> void:
+	AudioMgr.play_ui()
 	session.ask_sell(selected)
 	selected = -1
 

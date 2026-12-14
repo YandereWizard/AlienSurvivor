@@ -28,4 +28,6 @@ Combat, UI, and pickup SFX are **synthesized in-repo** (procedural waveforms). O
 
 Layered hits use a short transient + body + tail, with in-engine pitch / volume jitter and per-id voice caps.
 
+Tower-defense one-shots in `audio/td/` are the same kind of synthesis (`tools/gen_td_sfx.py`), also **CC0 1.0**. Bubble pops are a click transient, a falling wet body, and a short sparkle, with four pitch variants in each of four sizes. The UI bus carries button clicks; Master still scales SFX, Music, and UI.
+
 The Pixel Spaceships pack has **no audio**; SFX stay procedural but are mixed to match the punch of those explosion frames.

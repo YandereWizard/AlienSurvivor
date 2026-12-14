@@ -48,6 +48,10 @@ func _ready() -> void:
 	fx.name = "Fx"
 	fx.setup(session)
 	$World.add_child(fx)
+	var juice := TdJuice.new()
+	juice.name = "Juice"
+	$World.add_child(juice)
+	juice.setup(session, cam)
 	shop = TdShop.new()
 	shop.name = "Shop"
 	$HUD.add_child(shop)

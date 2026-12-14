@@ -9,6 +9,9 @@ var _body: AnimatedSprite2D
 var _visual: Node2D
 var _facing: float = 1.0
 var _bar_y: float = -48.0
+var _art_scale: float = 1.0
+var _flash: float = 0.0
+var _prev_hp: float = -1.0
 
 
 func setup(id: int, session: TdSession) -> void:
@@ -20,7 +23,8 @@ func setup(id: int, session: TdSession) -> void:
 	if data == null:
 		return
 	_visual = Node2D.new()
-	_visual.scale = Vector2(data.art_scale, data.art_scale)
+	_art_scale = data.art_scale
+	_visual.scale = Vector2(_art_scale, _art_scale)
 	_visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_visual)
 	_body = AnimatedSprite2D.new()
@@ -54,19 +58,31 @@ func _process(_delta: float) -> void:
 	if absf(dir.x) > 0.02:
 		_facing = signf(dir.x)
 	if _visual:
-		_visual.scale.x = absf(_visual.scale.x) * _facing
+		var hp := float(st.get("hp", 0.0))
+		if _prev_hp >= 0.0 and hp < _prev_hp - 0.2:
+			_flash = 0.08
+		_prev_hp = hp
+		_flash = maxf(_flash - minf(_delta, 0.05), 0.0)
+		var punch := 1.0 + sin(clampf(_flash / 0.08, 0.0, 1.0) * PI) * 0.07
+		var sized := _art_scale * punch
+		_visual.scale = Vector2(sized * _facing, sized)
 		var slowed := bool(st.get("slowed", false)) or float(st.get("slow_until", 0.0)) > _session.match_time
 		var burning := bool(st.get("burning", false)) or float(st.get("burn_until", 0.0)) > _session.match_time
 		var frozen := bool(st.get("frozen", false)) or float(st.get("freeze_until", 0.0)) > _session.match_time
+		var tint := Color.WHITE
 		if frozen:
-			_visual.modulate = Color(0.72, 0.94, 1.0)
+			tint = Color(0.72, 0.94, 1.0)
 		elif burning:
-			_visual.modulate = Color("FFB089")
+			tint = Color("FFB089")
 		elif slowed:
-			_visual.modulate = Color("B7F3FF")
-		else:
-			_visual.modulate = Color.WHITE
+			tint = Color("B7F3FF")
+		var kick := clampf(_flash / 0.08, 0.0, 1.0)
+		_visual.modulate = tint.lerp(Color.WHITE, kick * 0.9)
 	queue_redraw()
+
+
+func flash_left() -> float:
+	return _flash
 
 
 func _draw() -> void:
