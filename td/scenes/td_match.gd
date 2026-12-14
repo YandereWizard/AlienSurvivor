@@ -317,7 +317,9 @@ func _refresh_boss() -> void:
 	_boss_fill.visible = found
 	_boss_note.visible = found
 	_scrap_label.visible = not found
-	_banner_label.position.y = 108.0 if found else 40.0
+	# Keep the banner in the bottom letterbox so it does not cover the crown.
+	_banner_label.position.y = 654.0 if found else 40.0
+	_hint_label.position.y = 690.0 if found else 680.0
 	_core_label.size.x = 270.0 if found else 420.0
 	_boss_name.position = Vector2(340, 0)
 	_boss_name.size.x = 400.0

@@ -7,7 +7,7 @@ func _ready() -> void:
 	print("SHOT_READY")
 	var cap := Timer.new()
 	cap.one_shot = true
-	cap.wait_time = 40.0
+	cap.wait_time = 55.0
 	cap.timeout.connect(func() -> void:
 		print("SHOT_TIMEOUT")
 		get_tree().quit(1)
@@ -42,22 +42,26 @@ func _go() -> void:
 	session._accept_build(TdCatalog.tower_index(&"frost"), Vector2(600, 560))
 	session._accept_build(TdCatalog.tower_index(&"tesla"), Vector2(1000, 160))
 	var book := TdCatalog.wave_for(session.layout)
-	var picked := _pick_elite_wave(book)
 	session.clear_field()
-	session.run_seed = int(picked["seed"])
-	session.wave_index = int(picked["wave"])
-	session._arm_wave()
-	print("SHOT elite wave %d seed %d %s" % [session.wave_index + 1, session.run_seed, picked["sig"]])
+	session.wave_index = 9
+	_spawn_showcase(session)
+	print("SHOT elite showcase")
 	if not await _until(func() -> bool:
 		_hold_fire(session)
-		return _elite_mid(session)
-	, 16.0):
-		push_error("elite wave did not reach the lane")
+		return _elites_ready(session)
+	, 18.0):
+		push_error("elites did not reach the lane")
+		_report_lane(session, "elites-fail")
 		get_tree().quit(1)
 		return
+	for id in session.enemies.keys():
+		var st: Dictionary = session.enemies[id]
+		if st["def_id"] == &"elite_burst":
+			st["burst_until"] = session.match_time + 8.0
 	_freeze(session)
 	_report_lane(session, "elites")
-	await _frames(8)
+	_report_crowns(session, "elites")
+	await _frames(10)
 	await _shot("/opt/cursor/artifacts/td_elites_wave.png")
 	session.clear_field()
 	session.wave_index = book.boss_wave
@@ -65,28 +69,22 @@ func _go() -> void:
 	print("SHOT boss wave %d" % (session.wave_index + 1))
 	if not await _until(func() -> bool:
 		_hold_fire(session)
-		return _boss_mid(session)
-	, 16.0):
-		push_error("boss did not reach the lane")
+		session.core_hp = session.core_max_hp
+		return _boss_ready(session)
+	, 22.0):
+		push_error("boss did not clear the HUD")
+		_report_crowns(session, "boss-fail")
 		get_tree().quit(1)
 		return
 	_freeze(session)
-	var boss_id := _boss_id(session)
-	session.enemies[boss_id]["pulse_cd"] = 0.02
-	if not await _until(func() -> bool:
-		_hold_fire(session)
-		_freeze(session)
-		return session.telegraph_left > 0.7
-	, 4.0):
-		push_error("telegraph did not start")
-		get_tree().quit(1)
-		return
 	_report_lane(session, "boss")
-	await _frames(4)
+	_report_crowns(session, "boss")
+	await _frames(6)
 	await _shot("/opt/cursor/artifacts/td_boss_fight.png")
 	if not await _until(func() -> bool:
 		_hold_fire(session)
 		_freeze(session)
+		session.core_hp = session.core_max_hp
 		return session.lock_left > 1.0
 	, 4.0):
 		push_error("tower lock did not start")
@@ -98,39 +96,44 @@ func _go() -> void:
 	get_tree().quit(0)
 
 
-func _pick_elite_wave(book: TdWaveDef) -> Dictionary:
-	var best := {"seed": 1, "wave": 6, "sig": "", "score": -1}
-	for seed in range(1, 48):
-		for wave in range(6, book.boss_wave):
-			var jobs := TdWaveRoll.compose(book, seed, wave, 3)
-			var sig := TdWaveRoll.signature(jobs)
-			if sig.find("elite_") < 0:
-				continue
-			var score := sig.length()
-			if sig.find("elite_shield") >= 0:
-				score += 20
-			if sig.find("elite_aura") >= 0 or sig.find("elite_burst") >= 0 or sig.find("elite_split") >= 0:
-				score += 10
-			if score > int(best["score"]):
-				best = {"seed": seed, "wave": wave, "sig": sig, "score": score}
-	return best
+func _spawn_showcase(session: TdSession) -> void:
+	# One of each type on the real curves. Same-lane pairs stay far enough
+	# apart that a faster one does not catch a slower one.
+	session.spawn_enemy(&"elite_shield", 0, 0.34, -1.0)
+	session.spawn_enemy(&"elite_burst", 1, 0.06, -1.0)
+	session.spawn_enemy(&"elite_aura", 2, 0.10, -1.0)
+	session.spawn_enemy(&"elite_split", 2, 0.42, -1.0)
 
 
-func _elite_mid(session: TdSession) -> bool:
+func _elites_ready(session: TdSession) -> bool:
+	var need := {"elite_shield": false, "elite_burst": false, "elite_aura": false, "elite_split": false}
+	var floor_y := session.hud_floor_y()
 	for id in session.enemies.keys():
-		var data := TdCatalog.enemy(session.enemies[id]["def_id"])
-		if data and data.elite and data.ability != &"boss":
-			var p := float(session.enemies[id]["progress"])
-			if p >= 0.32 and p <= 0.7:
-				return true
-	return false
+		var st: Dictionary = session.enemies[id]
+		var key := String(st["def_id"])
+		if not need.has(key):
+			continue
+		var data := TdCatalog.enemy(st["def_id"])
+		var at := session.enemy_world_pos(int(id))
+		var top := TdEnemyView.crown_world_y(data, at.y)
+		var p := float(st["progress"])
+		if top < floor_y + 10.0 or p < 0.16 or p > 0.74:
+			return false
+		need[key] = true
+	for key in need.keys():
+		if not bool(need[key]):
+			return false
+	return true
 
 
-func _boss_mid(session: TdSession) -> bool:
+func _boss_ready(session: TdSession) -> bool:
 	var id := _boss_id(session)
-	if id < 0:
+	if id < 0 or session.telegraph_left < 0.45:
 		return false
-	return float(session.enemies[id]["progress"]) >= 0.36
+	var st: Dictionary = session.enemies[id]
+	var data := TdCatalog.enemy(st["def_id"])
+	var top := TdEnemyView.crown_world_y(data, session.enemy_world_pos(id).y)
+	return top >= session.hud_floor_y() + 20.0
 
 
 func _boss_id(session: TdSession) -> int:
@@ -151,6 +154,20 @@ func _hold_fire(session: TdSession) -> void:
 func _freeze(session: TdSession) -> void:
 	for id in session.enemies.keys():
 		session.enemies[id]["speed"] = 0.0
+
+
+func _report_crowns(session: TdSession, tag: String) -> void:
+	var floor_y := session.hud_floor_y()
+	for id in session.enemies.keys():
+		var st: Dictionary = session.enemies[id]
+		var data := TdCatalog.enemy(st["def_id"])
+		if data == null or not data.elite:
+			continue
+		var at := session.enemy_world_pos(int(id))
+		var top := TdEnemyView.crown_world_y(data, at.y)
+		print("SHOT crown %s %s rise=%.1f top=%.1f floor=%.1f gap=%.1f p=%.2f" % [
+			tag, String(st["def_id"]), TdEnemyView.sprite_rise(data), top, floor_y, top - floor_y, float(st["progress"]),
+		])
 
 
 func _report_lane(session: TdSession, tag: String) -> void:

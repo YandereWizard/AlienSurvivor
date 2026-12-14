@@ -416,14 +416,21 @@ func spawn_enemy(def_id: StringName, path_index: int, progress: float, speed_ove
 		"phase": 0,
 		"pulse_cd": 2.6 if data.ability == &"boss" else 0.0,
 	}
-	if data.ability == &"boss":
-		announce_kind = 1
-		announce_left = 3.4
+	# The entrance banner waits until the crown is under the HUD. See TdElites.
 	return id
 
 
 func lane_curves() -> Array[Curve2D]:
 	return _curves
+
+
+## World y a crown must clear so the whole sprite sits under the top HUD bar.
+func hud_floor_y() -> float:
+	var screen := get_viewport().get_visible_rect().size
+	if screen.y < 32.0:
+		screen = Vector2(1280, 720)
+	var world := layout.world_size if layout else Vector2(1280, 720)
+	return TdRules.hud_floor_y(world, screen)
 
 
 func enemy_world_pos(id: int) -> Vector2:

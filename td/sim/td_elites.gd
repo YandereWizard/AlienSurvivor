@@ -168,6 +168,16 @@ static func _aura(session: TdSession, id: int, st: Dictionary, data: TdEnemyDef,
 static func _pulse(session: TdSession, st: Dictionary, data: TdEnemyDef, delta: float) -> void:
 	if session.telegraph_left > 0.0 or session.lock_left > 0.0:
 		return
+	# Walk in from the lane entrance. The clock can finish off-screen,
+	# but the telegraph waits until the crown is below the HUD.
+	if not _boss_visible(session, st, data):
+		st["pulse_cd"] = maxf(float(st.get("pulse_cd", 0.0)) - delta, 0.0)
+		return
+	if not bool(st.get("entered", false)):
+		st["entered"] = true
+		if float(st.get("pulse_cd", 0.0)) > 0.8:
+			session.announce_kind = 1
+			session.announce_left = minf(float(st["pulse_cd"]), 2.4)
 	st["pulse_cd"] = float(st.get("pulse_cd", 0.0)) - delta
 	if float(st["pulse_cd"]) > 0.0:
 		return
@@ -181,6 +191,11 @@ static func _pulse(session: TdSession, st: Dictionary, data: TdEnemyDef, delta: 
 	session.announce_kind = 3
 	session.announce_left = data.ability_b
 	st["pulse_cd"] = maxf(period, data.ability_b + 0.4)
+
+
+static func _boss_visible(session: TdSession, st: Dictionary, data: TdEnemyDef) -> bool:
+	var at := session.sample(int(st["path"]), float(st["progress"]))
+	return TdEnemyView.crown_world_y(data, at.y) >= session.hud_floor_y()
 
 
 static func _queue_minions(st: Dictionary, data: TdEnemyDef) -> void:

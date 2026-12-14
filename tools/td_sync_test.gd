@@ -466,7 +466,8 @@ func _check_elites() -> bool:
 		return false
 	_host_session.clear_field()
 	var boss_def := TdCatalog.enemy(&"king_cluster")
-	var kid := _host_session.spawn_enemy(&"king_cluster", 0, 0.3, 0.0)
+	# Far enough along the lane that the crown is below the HUD. Speed 0 keeps it there.
+	var kid := _host_session.spawn_enemy(&"king_cluster", 0, 0.5, 0.0)
 	_host_session.enemies[kid]["hp"] = boss_def.max_hp * 0.5
 	_host_session.enemies[kid]["phase"] = 0
 	_host_session.enemies[kid]["pulse_cd"] = 50.0

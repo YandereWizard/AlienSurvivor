@@ -209,6 +209,13 @@ static func pad_range_errors(layout: TdMapDef) -> PackedStringArray:
 	return errors
 
 
+## World y just under the top letterbox. The shop panel is 248px, matching TdShop.
+static func hud_floor_y(world: Vector2, screen: Vector2, air: float = 18.0) -> float:
+	var avail_x := maxf(screen.x - 248.0, 320.0)
+	var zoom := minf(avail_x / maxf(world.x, 1.0), screen.y / maxf(world.y, 1.0))
+	return air / maxf(zoom, 0.05)
+
+
 static func _dist_to_segment(point: Vector2, a: Vector2, b: Vector2) -> float:
 	var ab := b - a
 	var denom := ab.length_squared()
